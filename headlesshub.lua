@@ -155,22 +155,33 @@ local function mkSound(name, id, vol, pitch)
     SFX[name] = new("Sound", { Name = "HH_" .. name, SoundId = id, Volume = vol, PlaybackSpeed = pitch, Parent = SoundService })
     SFX[name]:SetAttribute("base", vol)
 end
-mkSound("click", "rbxasset://sounds/clickfast.wav", 0.7, 1.05)
-mkSound("hover", "rbxasset://sounds/clickfast.wav", 0.16, 1.9)
-mkSound("open",  "rbxasset://sounds/electronicpingshort.wav", 0.22, 1.5)
-mkSound("close", "rbxasset://sounds/electronicpingshort.wav", 0.14, 1.15)
+mkSound("click", "rbxasset://sounds/clickfast.wav", 0.75, 1.22)
+mkSound("thock", "rbxasset://sounds/clickfast.wav", 0.6, 0.6)
+mkSound("hover", "rbxasset://sounds/clickfast.wav", 0.14, 2.1)
+mkSound("open",  "rbxasset://sounds/electronicpingshort.wav", 0.2, 1.6)
+mkSound("close", "rbxasset://sounds/electronicpingshort.wav", 0.12, 1.2)
+-- a click = crisp high tick + soft low "thock" layered together
+local COMBOS = { click = { "click", "thock" }, on = { "click", "thock" }, off = { "click", "thock" } }
+local PITCH = { on = 1.18, off = 0.86 }
+local Debris = game:GetService("Debris")
 local lastHover = 0
 local function play(name)
     if not Saved.uiSounds then return end
-    local s = SFX[name]
-    if not s then return end
     if name == "hover" then
         if tick() - lastHover < 0.045 then return end
         lastHover = tick()
     end
-    s.Volume = s:GetAttribute("base") * Saved.uiVol * 1.6
-    s.TimePosition = 0
-    s:Play()
+    for _, n in ipairs(COMBOS[name] or { name }) do
+        local s = SFX[n]
+        if s then
+            local c = s:Clone()
+            c.Volume = s:GetAttribute("base") * Saved.uiVol * 1.6
+            c.PlaybackSpeed = s.PlaybackSpeed * (PITCH[name] or 1) * (0.97 + math.random() * 0.06)
+            c.Parent = SoundService
+            c:Play()
+            Debris:AddItem(c, 2)
+        end
+    end
 end
 
 ------------------------------------------------------------------ icons (drawn with frames)
@@ -299,8 +310,8 @@ local function ripple(c, x, y)
 end
 local function press(c)
     local sc = c:FindFirstChild("PressScale") or new("UIScale", { Name = "PressScale", Parent = c })
-    tw(sc, 0.08, { Scale = 0.97 })
-    task.delay(0.08, function() tw(sc, 0.3, { Scale = 1 }, Enum.EasingStyle.Back) end)
+    tw(sc, 0.06, { Scale = 0.94 }, Enum.EasingStyle.Quad)
+    task.delay(0.06, function() tw(sc, 0.55, { Scale = 1 }, Enum.EasingStyle.Elastic) end)
 end
 
 local function section(parent, text)
@@ -341,7 +352,8 @@ local function toggle(o)
         if not silent and o.cb then task.spawn(o.cb, v) end
     end
     c.MouseButton1Click:Connect(function()
-        play("click")
+        play(obj.Value and "off" or "on")
+        press(c)
         tw(knob, 0.1, { Size = UDim2.fromOffset(23, 18) })
         task.delay(0.1, function() tw(knob, 0.25, { Size = UDim2.fromOffset(18, 18) }) end)
         obj:Set(not obj.Value)
@@ -1014,8 +1026,35 @@ onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.
 local LogoInner = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39),
     BackgroundColor3 = Color3.fromRGB(30, 30, 36), Parent = Logo }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(140, 140, 150)) }) })
-LogoIcon = makeIcon("updown", LogoInner, 20, Color3.fromRGB(235, 235, 240))
-LogoIcon.Position = UDim2.fromScale(0.5, 0.5)
+LogoIcon = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39),
+    BackgroundTransparency = 1, Parent = LogoInner })
+local W = Color3.fromRGB(240, 240, 245)
+local function part(x, y, w, h, r)
+    return new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = W,
+        BorderSizePixel = 0, Parent = LogoIcon }, { corner(r), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 178)) }) })
+end
+part(19.5, 17.5, 5, 3, 1)      -- neck stump (no head!)
+part(19.5, 20, 13, 11, 3)      -- torso
+part(10.8, 20.5, 4, 9.5, 2)    -- left arm
+part(28.2, 20.5, 4, 9.5, 2)    -- right arm
+part(16.6, 31.5, 5.2, 5, 1.5)  -- legs
+part(22.4, 31.5, 5.2, 5, 1.5)
+local halo = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(19.5, 9.5), Size = UDim2.fromOffset(14, 5),
+    BackgroundTransparency = 1, Parent = LogoIcon }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+local haloStroke = new("UIStroke", { Thickness = 2, Color = Theme.Accent, Parent = halo })
+local haloGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 9),
+    BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.8, BorderSizePixel = 0, Parent = halo }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+local spark = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(29, 6), Size = UDim2.fromOffset(3.5, 3.5), Rotation = 45,
+    BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = LogoIcon })
+onAccent(function(a) haloStroke.Color = a haloGlow.BackgroundColor3 = a end)
+bind(RunService.RenderStepped, function()
+    local t = tick()
+    halo.Position = UDim2.fromOffset(19.5, 9.5 + math.sin(t * 2.4) * 1.3)
+    haloGlow.BackgroundTransparency = 0.72 + math.sin(t * 2.4) * 0.12
+    local s = (math.sin(t * 3.1) + 1) / 2
+    spark.Size = UDim2.fromOffset(1.5 + s * 3, 1.5 + s * 3)
+    spark.BackgroundTransparency = 0.6 - s * 0.6
+end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
 HubVer = label(Side, "v5 · sidebar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
@@ -1167,7 +1206,13 @@ for _, t in ipairs(TABS) do
         btn.MouseButton1Click:Connect(function()
             play("click")
             hideTip()
-            tw(icScale, 0.08, { Scale = base * 0.85 })
+            local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(18, 18),
+                BackgroundTransparency = 1, Parent = btn }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                new("UIStroke", { Color = Theme.Accent, Thickness = 2.5, Transparency = 0.1 }) })
+            tw(ring, 0.45, { Size = UDim2.fromOffset(52, 52) })
+            tw(ring.UIStroke, 0.45, { Transparency = 1, Thickness = 0.5 })
+            task.delay(0.46, function() ring:Destroy() end)
+            tw(icScale, 0.07, { Scale = base * 0.78 }, Enum.EasingStyle.Quad)
             task.delay(0.08, function() b.refresh(b.hovered) end)
             openTab(t.id)
         end)
@@ -1211,7 +1256,8 @@ Logo.MouseButton1Click:Connect(function()
     SB.Collapsed = not SB.Collapsed
     if SB.Collapsed then closePanel() end
     tw(SideWrap, 0.5, { Size = UDim2.fromOffset(sideWidth(), SB.Collapsed and 56 or FULL_H) })
-    tw(LogoIcon, 0.45, { Rotation = SB.Collapsed and 180 or 0 }, Enum.EasingStyle.Back)
+    LogoScale.Scale = 0.8
+    tw(LogoScale, 0.6, { Scale = 1.08 }, Enum.EasingStyle.Elastic)
 end)
 
 ------------------------------------------------------------------ SHADERS WINDOW
@@ -1244,7 +1290,7 @@ local SWBody = new("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.n
 bind(RunService.RenderStepped, function(dt) if ShaderWin.Visible then SWSun.Rotation = (SWSun.Rotation + dt * 25) % 360 end end)
 
 local function updateShaderStatus()
-    SWStatus.Text = Shader.On and ("On · " .. Shader.Preset) or "Off — flip the switch to turn on"
+    SWStatus.Text = Shader.On and ("On · " .. Shader.Preset) or "Off — pick a preset or flip the switch"
     SWStatus.TextColor3 = Shader.On and Theme.Accent or Theme.Sub
 end
 onAccent(function() updateShaderStatus() end)
@@ -1277,7 +1323,7 @@ for _, p in ipairs(PRESET_UI) do
             if Shader.On then Shader.apply() notify("Preset", name .. " applied.") else Toggles.Shaders:Set(true) end
             updateShaderStatus()
         elseif Shader.On and Shader.Preset == name then
-            presetToggles[name]:Set(true, true)
+            Toggles.Shaders:Set(false)
         end
     end })
 end
