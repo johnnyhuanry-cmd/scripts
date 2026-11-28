@@ -893,6 +893,10 @@ local PRESETS = {
     },
 }
 
+Shader.Intensity = 1
+Shader.Time = nil
+Shader.Last = "Realistic"
+local SCALE_KEYS = { Intensity = true, Contrast = true, Saturation = true, Density = true, Haze = true, Glare = true, FarIntensity = true }
 function Shader.capture()
     Shader.Saved = {}
     for _, p in ipairs(LPROPS) do
@@ -913,6 +917,7 @@ end
 function Shader.clearFx()
     for _, o in ipairs(Shader.Made) do pcall(function() o:Destroy() end) end
     Shader.Made = {}
+    Shader.FxBase = {}
     Shader.SunParts = nil
 end
 function Shader.restore()
@@ -924,18 +929,35 @@ function Shader.restore()
     Shader.Hidden = {}
     Shader.Saved = nil
 end
+function Shader.scaleFx()
+    for _, e in ipairs(Shader.FxBase or {}) do
+        for k, v in pairs(e[2]) do
+            if SCALE_KEYS[k] and type(v) == "number" then pcall(function() e[1][k] = v * Shader.Intensity end) end
+        end
+    end
+end
 function Shader.apply()
+    if not Shader.On then return end
+    if not Shader.Preset then
+        -- shaders stay ON, but with no preset picked the game looks normal
+        if Shader.Saved then Shader.restore() end
+        return
+    end
+    if not Shader.Saved then Shader.capture() end
     local pr = PRESETS[Shader.Preset]
     Shader.clearFx()
-    if Shader.Saved then for p, v in pairs(Shader.Saved) do pcall(function() Lighting[p] = v end) end end
+    for p, v in pairs(Shader.Saved) do pcall(function() Lighting[p] = v end) end
     for p, v in pairs(pr.props) do pcall(function() Lighting[p] = v end) end
+    if Shader.Time then pcall(function() Lighting.ClockTime = Shader.Time end) end
     for _, f in ipairs(pr.fx) do
         local o = Instance.new(f[1])
         o.Name = "HH_" .. f[1]
         for k, v in pairs(f[2]) do pcall(function() o[k] = v end) end
         o.Parent = Lighting
         table.insert(Shader.Made, o)
+        table.insert(Shader.FxBase, { o, f[2] })
     end
+    Shader.scaleFx()
     local sky = Shader.BaseSky and Shader.BaseSky:Clone() or Instance.new("Sky")
     sky.Name = "HH_Sky"
     for k, v in pairs(pr.sky or {}) do pcall(function() sky[k] = v end) end
@@ -956,34 +978,31 @@ function Shader.apply()
     end
 end
 function Shader.enable()
-    if Shader.On then Shader.apply() return end
     if FB.on and Toggles.Fullbright then Toggles.Fullbright:Set(false) end
     Shader.On = true
-    Shader.capture()
     Shader.apply()
 end
 function Shader.disable()
-    if not Shader.On then return end
     Shader.On = false
-    Shader.restore()
+    if Shader.Saved then Shader.restore() end
 end
 local shTick = 0
 bind(RunService.RenderStepped, function(dt)
-    if not Shader.On then return end
+    if not (Shader.On and Shader.Preset) then return end
     if Shader.SunParts then
         local cam = workspace.CurrentCamera
-        local dir = Lighting:GetSunDirection()
-        local base = cam.CFrame.Position + dir * 650
+        local base = cam.CFrame.Position + Lighting:GetSunDirection() * 650
         local pulse = 1 + math.sin(tick() * 1.6) * 0.06
-        for i, s in ipairs(Shader.SunParts) do
-            s[1].CFrame = CFrame.new(base)
-            if i > 1 then s[1].Size = Vector3.new(s[2], s[2], s[2]) * pulse end
+        for i, sp in ipairs(Shader.SunParts) do
+            sp[1].CFrame = CFrame.new(base)
+            if i > 1 then sp[1].Size = Vector3.new(sp[2], sp[2], sp[2]) * pulse end
         end
     end
     shTick = shTick + dt
     if shTick > 0.5 then
         shTick = 0
         for p, v in pairs(PRESETS[Shader.Preset].props) do
+            if p == "ClockTime" and Shader.Time then v = Shader.Time end
             local ok, cur = pcall(function() return Lighting[p] end)
             if ok and cur ~= v then pcall(function() Lighting[p] = v end) end
         end
@@ -1057,7 +1076,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v5 · sidebar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v5.2 · premium", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1084,11 +1103,57 @@ local function hideTip()
     task.delay(0.19, function() if my == tipId then Tip.Visible = false end end)
 end
 
+-- fancy helpers: animated gradient border + floating light motes
+local function glowBorder(target, r, z)
+    local g = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = z, Visible = false, Parent = Gui }, { corner(r + 2) })
+    local gs = new("UIScale", { Parent = g })
+    local grad = new("UIGradient", { Parent = g, Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.25, 0.9), NumberSequenceKeypoint.new(0.5, 0.35),
+        NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 0.15) }) })
+    onAccent(function(a) grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, a) }) end)
+    local ts = target:FindFirstChildOfClass("UIScale")
+    bind(RunService.RenderStepped, function(dt)
+        g.Visible = target.Visible
+        if not g.Visible then return end
+        local ap = target.AnchorPoint
+        g.AnchorPoint = ap
+        g.Size = target.Size + UDim2.fromOffset(4, 4)
+        g.Position = target.Position + UDim2.fromOffset((ap.X * 2 - 1) * 2, (ap.Y * 2 - 1) * 2)
+        if ts then gs.Scale = ts.Scale end
+        g.BackgroundTransparency = target.GroupTransparency
+        grad.Rotation = (grad.Rotation + dt * 70) % 360
+    end)
+end
+local function addMotes(parent, height, count)
+    local motes = {}
+    for i = 1, count do
+        local m = new("Frame", { Size = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = parent },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        motes[i] = { f = m, x = math.random(), y = math.random(), s = 0.05 + math.random() * 0.08, p = math.random() * 6.28, sz = 1.5 + math.random() * 2.5 }
+    end
+    bind(RunService.RenderStepped, function(dt)
+        if not parent.Visible then return end
+        local t0 = tick()
+        for _, m in ipairs(motes) do
+            m.y = m.y - m.s * dt
+            if m.y < 0 then m.y = 1 m.x = math.random() end
+            m.f.Position = UDim2.new(m.x + math.sin(t0 * 0.8 + m.p) * 0.015, 0, 0, m.y * height)
+            m.f.Size = UDim2.fromOffset(m.sz, m.sz)
+            m.f.BackgroundTransparency = 0.3 + 0.68 * (1 - m.y)
+        end
+    end)
+end
+
 -- panel
 local Panel = new("CanvasGroup", { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(340, 480), BackgroundColor3 = Theme.Bg,
     GroupTransparency = 1, Visible = false, Parent = Gui }, { corner(18) })
 innerBorder(Panel, 18, 0.1)
 local PanelScale = new("UIScale", { Parent = Panel })
+local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
+    { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.78, 1) }) })
+onAccent(function(a) PTint.BackgroundColor3 = a end)
+addMotes(Panel, 140, 16)
+glowBorder(Panel, 18, 0)
 local HeadIconBox = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Theme.Accent, Parent = Panel }, {
     corner(11), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
 onAccent(function(a) HeadIconBox.BackgroundColor3 = a end)
@@ -1124,7 +1189,7 @@ local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
     Panel.Size = UDim2.fromOffset(math.min(340, vp.X - sideWidth() - 50), math.min(480, vp.Y - 40))
 end
-local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end end
+local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
 local function closePanel()
     if not PanelOpen then return end
@@ -1148,6 +1213,17 @@ local function openTab(id)
     for pid, pg in pairs(Pages) do pg.Visible = (pid == id) end
     local pg = Pages[id]
     if PageHooks[id] then task.spawn(PageHooks[id]) end
+    do -- cards pop in one after another
+        local items = {}
+        for _, ch in ipairs(pg:GetChildren()) do if ch:IsA("GuiObject") then items[#items + 1] = ch end end
+        table.sort(items, function(p, q) return p.LayoutOrder < q.LayoutOrder end)
+        for k, ch in ipairs(items) do
+            if k > 16 then break end
+            local sc = ch:FindFirstChild("PressScale") or new("UIScale", { Name = "PressScale", Parent = ch })
+            sc.Scale = 0.9
+            task.delay(0.04 + k * 0.03, function() tw(sc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
+        end
+    end
     fitPanel()
     if not PanelOpen then
         PanelOpen = true
@@ -1168,10 +1244,30 @@ local function openTab(id)
     local hs = new("UIScale", { Scale = 0.6, Parent = HeadIconBox })
     tw(hs, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
     task.delay(0.41, function() hs:Destroy() end)
+    SB.moveSel()
 end
 PClose.MouseEnter:Connect(function() play("hover") tw(PClose, 0.15, { BackgroundColor3 = Theme.Bad }) paint(PCloseIc, Color3.new(1, 1, 1)) end)
 PClose.MouseLeave:Connect(function() tw(PClose, 0.2, { BackgroundColor3 = Theme.Card }) paint(PCloseIc, Theme.Sub) end)
 PClose.MouseButton1Click:Connect(function() play("click") closePanel() end)
+
+-- sliding selection highlight (glides between tabs)
+local Sel = new("Frame", { Name = "Sel", Position = UDim2.fromOffset(8, 60), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Theme.Accent,
+    BackgroundTransparency = 1, BorderSizePixel = 0, Parent = Side }, { corner(12) })
+local SelBar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -7, 0.5, 0), Size = UDim2.fromOffset(3, 0),
+    BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Sel }, { corner(2) })
+onAccent(function(a) Sel.BackgroundColor3 = a SelBar.BackgroundColor3 = a end)
+function SB.moveSel()
+    local b = PanelOpen and CurrentTab and TabBtns[CurrentTab]
+    local w = SB.Expanded and sideWidth() - 16 or 40
+    if b then
+        if Sel.BackgroundTransparency > 0.95 then Sel.Position = b.btn.Position Sel.Size = UDim2.fromOffset(w, 40) end
+        tw(Sel, 0.5, { Position = b.btn.Position, Size = UDim2.fromOffset(w, 40), BackgroundTransparency = 0.8 }, Enum.EasingStyle.Back)
+        tw(SelBar, 0.45, { Size = UDim2.fromOffset(3, 18) }, Enum.EasingStyle.Back)
+    else
+        tw(Sel, 0.25, { BackgroundTransparency = 1, Size = UDim2.fromOffset(w, 40) })
+        tw(SelBar, 0.25, { Size = UDim2.fromOffset(3, 0) })
+    end
+end
 
 -- build sidebar buttons
 local y = 60
@@ -1194,11 +1290,10 @@ for _, t in ipairs(TABS) do
             BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = btn }, { corner(2) })
         function b.refresh(hov)
             local active = CurrentTab == t.id
-            tw(btn, 0.22, { BackgroundColor3 = active and Theme.Accent or Theme.Card2, BackgroundTransparency = active and 0.82 or (hov and 0.1 or 1) })
+            tw(btn, 0.22, { BackgroundColor3 = Theme.Card2, BackgroundTransparency = (hov and not active) and 0.1 or 1 })
             local col = active and Theme.Accent or (hov and Color3.new(1, 1, 1) or Theme.Icon)
             paint(ic, col, 0.22)
             tw(lbl, 0.22, { TextColor3 = col })
-            tw(ind, 0.3, { Size = UDim2.fromOffset(3, active and 18 or 0), BackgroundColor3 = Theme.Accent }, Enum.EasingStyle.Back)
             tw(icScale, 0.25, { Scale = base * ((hov or active) and 1.12 or 1) }, Enum.EasingStyle.Back)
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
@@ -1227,6 +1322,23 @@ local ExpBtn = new("TextButton", { Text = "", AutoButtonColor = false, Position 
 local ExpIc = makeIcon("chev", ExpBtn, 14, Theme.Sub)
 ExpIc.Position = UDim2.fromOffset(20, 13)
 local FULL_H = y + 34
+do
+    local b = TabBtns.Players
+    local badge = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 2, 0, 0), Size = UDim2.fromOffset(17, 17), BackgroundColor3 = Theme.Accent,
+        Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 9, Font = Enum.Font.GothamBold, ZIndex = 3, Parent = b.btn },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Bar, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+    local bs = new("UIScale", { Parent = badge })
+    onAccent(function(a) badge.BackgroundColor3 = a end)
+    local function upd()
+        local n = #Players:GetPlayers()
+        badge.Text = n > 99 and "99+" or tostring(n)
+        bs.Scale = 0.4
+        tw(bs, 0.5, { Scale = 1 }, Enum.EasingStyle.Elastic)
+    end
+    upd()
+    bind(Players.PlayerAdded, upd)
+    bind(Players.PlayerRemoving, function() task.defer(upd) end)
+end
 SideWrap.Size = UDim2.fromOffset(SB.W, FULL_H)
 
 ExpBtn.MouseEnter:Connect(function() play("hover") tw(ExpBtn, 0.15, { BackgroundTransparency = 0.1 }) paint(ExpIc, Color3.new(1, 1, 1)) showTip(ExpBtn, "Expand") end)
@@ -1246,6 +1358,7 @@ ExpBtn.MouseButton1Click:Connect(function()
     tw(HubTitle, 0.4, { TextTransparency = SB.Expanded and 0 or 1 })
     tw(HubVer, 0.5, { TextTransparency = SB.Expanded and 0 or 1 })
     if PanelOpen then tw(Panel, 0.45, { Position = UDim2.new(1, panelX(), 0.5, 0) }) end
+    SB.moveSel()
 end)
 
 Logo.MouseEnter:Connect(function() play("hover") tw(LogoScale, 0.25, { Scale = 1.08 }, Enum.EasingStyle.Back) showTip(Logo, SB.Collapsed and "Open menu" or "Minimize") end)
@@ -1267,6 +1380,7 @@ ShaderWin = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position =
     BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 5, Parent = Gui }, { corner(20) })
 innerBorder(ShaderWin, 20, 0.1)
 local SWScale = new("UIScale", { Parent = ShaderWin })
+glowBorder(ShaderWin, 20, 4)
 local SWGlow = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = ShaderWin }, {
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
 onAccent(function(a) SWGlow.BackgroundColor3 = a end)
@@ -1283,20 +1397,27 @@ local SWClose = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPo
 local SWCloseIc = makeIcon("close", SWClose, 13, Theme.Sub)
 SWCloseIc.Position = UDim2.fromScale(0.5, 0.5)
 draggable(SWHead, ShaderWin)
-local SWBody = new("Frame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 1, -72), BackgroundTransparency = 1, Parent = ShaderWin }, {
+addMotes(ShaderWin, 120, 12)
+local SWBody = new("ScrollingFrame", { Position = UDim2.fromOffset(0, 72), Size = UDim2.new(1, 0, 1, -72), BackgroundTransparency = 1, BorderSizePixel = 0,
+    ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Stroke, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y, Parent = ShaderWin }, {
     new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-    new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }),
+    new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 16) }),
 })
 bind(RunService.RenderStepped, function(dt) if ShaderWin.Visible then SWSun.Rotation = (SWSun.Rotation + dt * 25) % 360 end end)
 
 local function updateShaderStatus()
-    SWStatus.Text = Shader.On and ("On · " .. Shader.Preset) or "Off — pick a preset or flip the switch"
+    if not Shader.On then SWStatus.Text = "Off — pick a preset or flip the switch"
+    elseif Shader.Preset then SWStatus.Text = "On · " .. Shader.Preset
+    else SWStatus.Text = "On · no preset selected" end
     SWStatus.TextColor3 = Shader.On and Theme.Accent or Theme.Sub
 end
 onAccent(function() updateShaderStatus() end)
 local presetToggles = {}
-toggle({ parent = SWBody, id = "Shaders", text = "Shaders", desc = "Master switch for all presets", cb = function(v)
+local timeSlider, intSlider
+toggle({ parent = SWBody, id = "Shaders", text = "Shaders", desc = "Master switch · presets below", cb = function(v)
     if v then
+        if not Shader.Preset then Shader.Preset = Shader.Last end
         Shader.enable()
         for n, t in pairs(presetToggles) do t:Set(n == Shader.Preset, true) end
         notify("Shaders on", Shader.Preset .. " preset applied.")
@@ -1309,29 +1430,108 @@ toggle({ parent = SWBody, id = "Shaders", text = "Shaders", desc = "Master switc
 end })
 section(SWBody, "PRESETS")
 local PRESET_UI = {
-    { "Realistic", "Soft shadows, bloom and natural color", ColorSequence.new(C(120, 170, 230), C(240, 230, 210)) },
-    { "Cartoony",  "Bright, punchy, saturated colors",       ColorSequence.new(C(90, 220, 255), C(255, 240, 90)) },
-    { "Aesthetic", "Pastel sky with a huge glowing sun",     ColorSequence.new(C(255, 160, 220), C(160, 130, 255)) },
-    { "Sunset",    "Golden hour, warm haze, long shadows",   ColorSequence.new(C(255, 120, 70), C(140, 80, 170)) },
+    { "Realistic", "Natural light & bloom",   ColorSequence.new(C(70, 130, 210), C(235, 225, 200)) },
+    { "Cartoony",  "Bright & punchy",         ColorSequence.new(C(40, 200, 255), C(255, 235, 70)) },
+    { "Aesthetic", "Pastel sky, giant sun",   ColorSequence.new(C(255, 140, 210), C(140, 110, 255)) },
+    { "Sunset",    "Golden hour glow",        ColorSequence.new(C(255, 110, 60), C(120, 60, 160)) },
 }
-for _, p in ipairs(PRESET_UI) do
+local tileGrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = SWBody }, {
+    new("UIGridLayout", { CellSize = UDim2.new(0.5, -5, 0, 88), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
+local function presetTile(i, p, cb)
+    local t = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), LayoutOrder = i, ClipsDescendants = true, Parent = tileGrid },
+        { corner(14), new("UIGradient", { Color = p[3], Rotation = 35 }) })
+    local st = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = t })
+    -- little sun emblem
+    local orb = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(24, 24), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.1, Parent = t }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local orbGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(24, 24), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.75, Parent = t }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = t },
+        { corner(14), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.25) }) })
+    local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = t }, { corner(14) })
+    label(t, p[1], 15, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -20, 0, 18), ZIndex = 2 })
+    label(t, p[2], 11, Color3.fromRGB(230, 230, 235), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -20, 0, 14), ZIndex = 2, TextTruncate = Enum.TextTruncate.AtEnd })
+    local chip = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(36, 18), BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 0.5, Text = "OFF", TextColor3 = Color3.fromRGB(220, 220, 225), TextSize = 10, Font = Enum.Font.GothamBold, ZIndex = 2, Parent = t }, { corner(9) })
+    local obj = { Value = false }
+    local function visual()
+        local on = obj.Value
+        tw(st, 0.3, { Transparency = on and 0 or 1 })
+        tw(dim, 0.3, { BackgroundTransparency = on and 1 or 0.45 })
+        tw(chip, 0.3, { BackgroundColor3 = on and Color3.new(1, 1, 1) or Color3.new(0, 0, 0), BackgroundTransparency = on and 0 or 0.5, TextColor3 = on and Color3.fromRGB(20, 20, 25) or Color3.fromRGB(220, 220, 225) })
+        chip.Text = on and "ON" or "OFF"
+        tw(orb, 0.45, { Size = on and UDim2.fromOffset(18, 18) or UDim2.fromOffset(14, 14) }, Enum.EasingStyle.Back)
+    end
+    function obj:Set(v, silent)
+        v = not not v
+        if v == obj.Value then return end
+        obj.Value = v
+        visual()
+        if not silent then task.spawn(cb, v) end
+    end
+    t.MouseEnter:Connect(function() play("hover") if not obj.Value then tw(dim, 0.2, { BackgroundTransparency = 0.25 }) tw(st, 0.2, { Transparency = 0.6 }) end end)
+    t.MouseLeave:Connect(function() if not obj.Value then tw(dim, 0.25, { BackgroundTransparency = 0.45 }) tw(st, 0.25, { Transparency = 1 }) end end)
+    t.MouseButton1Click:Connect(function()
+        play(obj.Value and "off" or "on")
+        press(t)
+        local m = UIS:GetMouseLocation()
+        ripple(t, m.X, m.Y)
+        obj:Set(not obj.Value)
+    end)
+    bind(RunService.RenderStepped, function()
+        if not ShaderWin.Visible then return end
+        local s2 = 26 + math.sin(tick() * 2 + i) * 4 + (obj.Value and 8 or 0)
+        orbGlow.Size = UDim2.fromOffset(s2, s2)
+    end)
+    return obj
+end
+for i, p in ipairs(PRESET_UI) do
     local name = p[1]
-    presetToggles[name] = toggle({ parent = SWBody, text = p[1], desc = p[2], swatch = p[3], cb = function(v)
+    presetToggles[name] = presetTile(i, p, function(v)
         if v then
             for n, t in pairs(presetToggles) do if n ~= name then t:Set(false, true) end end
-            Shader.Preset = name
-            if Shader.On then Shader.apply() notify("Preset", name .. " applied.") else Toggles.Shaders:Set(true) end
-            updateShaderStatus()
-        elseif Shader.On and Shader.Preset == name then
-            Toggles.Shaders:Set(false)
+            Shader.Preset, Shader.Last, Shader.Time = name, name, nil
+            if timeSlider then timeSlider:Set(PRESETS[name].props.ClockTime) end
+            if Shader.On then Shader.apply() notify("Preset on", name) else Toggles.Shaders:Set(true) end
+        elseif Shader.Preset == name then
+            -- turning a preset off leaves the Shaders switch alone
+            Shader.Preset = nil
+            Shader.apply()
+            notify("Preset off", name .. " turned off · Shaders still on")
         end
-    end })
+        updateShaderStatus()
+    end)
 end
+section(SWBody, "TUNING")
+intSlider = slider(SWBody, "Intensity", 0, 200, 100, 5, "%", function(v)
+    Shader.Intensity = v / 100
+    Shader.scaleFx()
+end)
+local function clockFmt(v)
+    local hh = math.floor(v) % 24
+    local mm = math.floor((v - math.floor(v)) * 60 + 0.5) % 60
+    local ap = hh >= 12 and "PM" or "AM"
+    local h12 = hh % 12
+    if h12 == 0 then h12 = 12 end
+    return string.format("%d:%02d %s", h12, mm, ap)
+end
+timeSlider = slider(SWBody, "Time of Day", 0, 24, PRESETS.Realistic.props.ClockTime, 0.25, "", function(v)
+    Shader.Time = v
+    if Shader.On and Shader.Preset then pcall(function() Lighting.ClockTime = v end) end
+end, clockFmt)
+button(SWBody, "Reset tuning", "Back to the preset's own look", function()
+    Shader.Intensity, Shader.Time = 1, nil
+    intSlider:Set(100)
+    timeSlider:Set(PRESETS[Shader.Preset or Shader.Last].props.ClockTime)
+    Shader.apply()
+end)
 updateShaderStatus()
 
 openShaders = function()
     if ShaderWin.Visible and ShaderWin.GroupTransparency < 0.5 then return end
     play("open")
+    local vp = workspace.CurrentCamera.ViewportSize
+    ShaderWin.Size = UDim2.fromOffset(math.min(340, vp.X - 30), math.min(560, vp.Y - 30))
     ShaderWin.Visible = true
     ShaderWin.GroupTransparency = 1
     SWScale.Scale = 0.86
@@ -2117,6 +2317,31 @@ ENV.HeadlessHubCleanup = cleanup
 ------------------------------------------------------------------ intro
 for _, b in pairs(TabBtns) do b.icScale.Scale = 0 end
 LogoScale.Scale = 0
+do
+    local splash = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(300, 128),
+        BackgroundColor3 = Theme.Bg, GroupTransparency = 1, ZIndex = 30, Parent = Gui }, { corner(20) })
+    innerBorder(splash, 20, 0.1)
+    local ss = new("UIScale", { Scale = 0.8, Parent = splash })
+    local tint = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = splash },
+        { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
+    addMotes(splash, 128, 14)
+    local title = label(splash, "HEADLESS HUB", 28, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Center })
+    local tg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Theme.Accent) }), Parent = title })
+    label(splash, "welcome back, " .. LP.DisplayName, 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    local track = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(1, -80, 0, 4), BackgroundColor3 = Theme.Card2, Parent = splash }, { corner(2) })
+    local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = track }, { corner(2) })
+    tw(splash, 0.35, { GroupTransparency = 0 })
+    tw(ss, 0.55, { Scale = 1 }, Enum.EasingStyle.Back)
+    tg.Offset = Vector2.new(-1, 0)
+    tw(tg, 1.3, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
+    tw(fill, 1.1, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+    play("open")
+    task.wait(1.35)
+    tw(splash, 0.35, { GroupTransparency = 1 })
+    tw(ss, 0.35, { Scale = 1.08 })
+    task.delay(0.36, function() splash:Destroy() end)
+    local _ = tint
+end
 tw(SideWrap, 0.7, { Position = UDim2.new(1, -14, 0.5, 0) }, Enum.EasingStyle.Back)
 task.delay(0.25, function()
     tw(LogoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -2125,9 +2350,8 @@ task.delay(0.25, function()
         if type(t) == "table" then
             i = i + 1
             local b = TabBtns[t.id]
-            task.delay(i * 0.04, function() tw(b.icScale, 0.45, { Scale = b.base }, Enum.EasingStyle.Back) end)
+            task.delay(i * 0.04, function() tw(b.icScale, 0.45, { Scale = b.base }, Enum.EasingStyle.Back) play("hover") end)
         end
     end
-    play("open")
 end)
-notify("Headless Hub v5 loaded", "Press " .. Saved.key .. " to hide · try !shaders in Commands", 4.5)
+notify("Headless Hub v5.2 loaded", "Press " .. Saved.key .. " to hide · try !shaders in Commands", 4.5)
