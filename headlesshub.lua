@@ -674,6 +674,7 @@ local function tpTo(plr)
     local root = getRoot()
     local tr = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if not root or not tr then notify("Can't teleport", plr.DisplayName .. " has no character right now.") return end
+    State.LastPos = root.CFrame
     root.CFrame = tr.CFrame * CFrame.new(0, 0, 3)
     tpEffect(tr.Position - Vector3.new(0, 2.9, 0))
     notify("Teleported", "to " .. plr.DisplayName)
@@ -1502,6 +1503,7 @@ for i, p in ipairs(PRESET_UI) do
         updateShaderStatus()
     end)
 end
+SB.presets = presetToggles
 section(SWBody, "TUNING")
 intSlider = slider(SWBody, "Intensity", 0, 200, 100, 5, "%", function(v)
     Shader.Intensity = v / 100
@@ -1592,6 +1594,585 @@ local Commands = {
     { name = "serverhop",  desc = "Jump to a different server",        alias = { "hop", "shop" }, run = serverHop },
     { name = "reset",      desc = "Respawn your character",            alias = { "re" }, run = function() local h = getHum() if h then h.Health = 0 end end },
 }
+------------------------------------------------------------------ EXTRA COMMANDS (118)
+do
+    local function add(t) Commands[#Commands + 1] = t end
+    local function num(s, def) local n = tonumber(((s or ""):match("%-?%d+%.?%d*"))) return n or def end
+    local function needChar() local r, h = getRoot(), getHum() if not (r and h) then notify("No character", "Wait until you spawn.") end return r, h end
+    local function tpCF(cf)
+        local r = needChar()
+        if not r then return end
+        State.LastPos = r.CFrame
+        r.CFrame = cf
+        r.AssemblyLinearVelocity = Vector3.new()
+        tpEffect(cf.Position - Vector3.new(0, 2.9, 0))
+    end
+    local function rootOf(p) return p and p.Character and p.Character:FindFirstChild("HumanoidRootPart") end
+    local function fmtV(v) return string.format("%.1f, %.1f, %.1f", v.X, v.Y, v.Z) end
+    local function UGS() local u pcall(function() u = UserSettings():GetService("UserGameSettings") end) return u end
+    local LocalParts = {}
+    local Attach = { r = 8, speed = 2 }
+    local AirPart, AirLevel
+    local SpinBAV
+    local XRay = {}
+    local SavedPos, PrevVol
+    local Anim = {}
+    local FC = { on = false }
+
+    -- one loop for follow / orbit / headsit / piggyback / stare / tpwalk / airwalk
+    bind(RunService.Heartbeat, function(dt)
+        local r, h = getRoot(), getHum()
+        if not (r and h) then return end
+        if Attach.mode then
+            local tr = rootOf(Attach.plr)
+            if not tr then Attach.mode = nil h.Sit = false notify("Stopped", "Your target left or has no character.")
+            elseif Attach.mode == "follow" then
+                if (tr.Position - r.Position).Magnitude > 6 then h:MoveTo(tr.Position - tr.CFrame.LookVector * 3) end
+            elseif Attach.mode == "orbit" then
+                Attach.a = (Attach.a or 0) + dt * Attach.speed
+                local pos = tr.Position + Vector3.new(math.cos(Attach.a) * Attach.r, 0, math.sin(Attach.a) * Attach.r)
+                r.CFrame = CFrame.new(pos, tr.Position)
+                r.AssemblyLinearVelocity = Vector3.new()
+            elseif Attach.mode == "headsit" then
+                local head = Attach.plr.Character:FindFirstChild("Head") or tr
+                h.Sit = true
+                r.CFrame = head.CFrame * CFrame.new(0, 1.7, 0.2)
+                r.AssemblyLinearVelocity = Vector3.new()
+            elseif Attach.mode == "piggyback" then
+                h.Sit = true
+                r.CFrame = tr.CFrame * CFrame.new(0, 0.7, 1.3)
+                r.AssemblyLinearVelocity = Vector3.new()
+            end
+        end
+        if Attach.stare then
+            local tr = rootOf(Attach.stare)
+            if tr then r.CFrame = CFrame.new(r.Position, Vector3.new(tr.Position.X, r.Position.Y, tr.Position.Z)) end
+        end
+        if State.TPWalk and h.MoveDirection.Magnitude > 0 then r.CFrame = r.CFrame + h.MoveDirection * State.TPWalk * dt end
+        if AirPart then
+            local off = (h.RigType == Enum.HumanoidRigType.R6) and 3 or (r.Size.Y / 2 + h.HipHeight)
+            if not AirLevel then AirLevel = r.Position.Y - off end
+            if not UIS:GetFocusedTextBox() then
+                if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then AirLevel = AirLevel - 25 * dt end
+                if UIS:IsKeyDown(Enum.KeyCode.E) then AirLevel = AirLevel + 25 * dt end
+            end
+            AirPart.CFrame = CFrame.new(r.Position.X, AirLevel - 0.5, r.Position.Z)
+        end
+    end)
+    local function stopAttach()
+        Attach.mode, Attach.plr = nil, nil
+        local h = getHum()
+        if h then h.Sit = false end
+    end
+    local function attach(mode, p)
+        if not rootOf(p) then notify("Can't do that", p.DisplayName .. " has no character.") return end
+        Attach.mode, Attach.plr, Attach.a = mode, p, 0
+        notify(mode:sub(1, 1):upper() .. mode:sub(2), p.DisplayName .. " · !unattach to stop")
+    end
+
+    local function playAnim(r15, r6, looped)
+        local h = getHum()
+        if not h then return end
+        local animator = h:FindFirstChildOfClass("Animator") or h
+        if Anim.track then pcall(function() Anim.track:Stop(0.2) end) end
+        local a = Instance.new("Animation")
+        a.AnimationId = "rbxassetid://" .. ((h.RigType == Enum.HumanoidRigType.R15) and r15 or r6)
+        local ok, track = pcall(function() return animator:LoadAnimation(a) end)
+        if not ok then notify("Animation failed") return end
+        track.Priority = Enum.AnimationPriority.Action
+        track.Looped = looped
+        track:Play(0.2)
+        Anim.track = track
+    end
+
+    local function setQuality(v)
+        local u = UGS()
+        pcall(function() u.SavedQualityLevel = Enum.SavedQualitySetting["QualityLevel" .. v] end)
+        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel["Level" .. string.format("%02d", math.clamp(math.floor(v * 2.1), 1, 21))] end)
+    end
+    local function preset(name)
+        if SB.presets and SB.presets[name] then
+            if SB.presets[name].Value then notify("Already on", name) else SB.presets[name]:Set(true) end
+        end
+    end
+    local function setFreecam(v)
+        local cam = workspace.CurrentCamera
+        FC.on = v
+        if FC.conn then FC.conn:Disconnect() FC.conn = nil end
+        local r = getRoot()
+        if v then
+            local look = cam.CFrame.LookVector
+            FC.pos = cam.CFrame.Position
+            FC.yaw = math.atan2(-look.X, -look.Z)
+            FC.pitch = math.asin(math.clamp(look.Y, -1, 1))
+            cam.CameraType = Enum.CameraType.Scriptable
+            if r and not r.Anchored then r.Anchored = true FC.anch = true end
+            FC.conn = RunService.RenderStepped:Connect(function(dt)
+                local mv = Vector3.new()
+                if not UIS:GetFocusedTextBox() then
+                    if UIS:IsKeyDown(Enum.KeyCode.W) then mv = mv + Vector3.new(0, 0, -1) end
+                    if UIS:IsKeyDown(Enum.KeyCode.S) then mv = mv + Vector3.new(0, 0, 1) end
+                    if UIS:IsKeyDown(Enum.KeyCode.A) then mv = mv + Vector3.new(-1, 0, 0) end
+                    if UIS:IsKeyDown(Enum.KeyCode.D) then mv = mv + Vector3.new(1, 0, 0) end
+                    if UIS:IsKeyDown(Enum.KeyCode.E) then mv = mv + Vector3.new(0, 1, 0) end
+                    if UIS:IsKeyDown(Enum.KeyCode.Q) then mv = mv + Vector3.new(0, -1, 0) end
+                end
+                if UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+                    UIS.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+                    local d = UIS:GetMouseDelta()
+                    FC.yaw = FC.yaw - d.X * 0.004
+                    FC.pitch = math.clamp(FC.pitch - d.Y * 0.004, -1.5, 1.5)
+                else
+                    UIS.MouseBehavior = Enum.MouseBehavior.Default
+                end
+                local rot = CFrame.Angles(0, FC.yaw, 0) * CFrame.Angles(FC.pitch, 0, 0)
+                local spd = UIS:IsKeyDown(Enum.KeyCode.LeftShift) and 140 or 45
+                FC.pos = FC.pos + rot:VectorToWorldSpace(mv) * spd * dt
+                cam.CFrame = CFrame.new(FC.pos) * rot
+            end)
+            notify("Freecam on", "WASD + Q/E · hold right-click to look · Shift = fast")
+        else
+            cam.CameraType = Enum.CameraType.Custom
+            UIS.MouseBehavior = Enum.MouseBehavior.Default
+            if FC.anch and r then r.Anchored = false end
+            FC.anch = false
+            notify("Freecam off")
+        end
+    end
+    onCleanup(function()
+        if FC.on then setFreecam(false) end
+        stopAttach()
+        if AirPart then AirPart:Destroy() end
+        if SpinBAV then SpinBAV:Destroy() end
+        for _, p in ipairs(LocalParts) do pcall(function() p:Destroy() end) end
+        for p in pairs(XRay) do pcall(function() p.LocalTransparencyModifier = 0 end) end
+        State.TPWalk = nil
+    end)
+    local function flipT(id, label2)
+        local t = Toggles[id]
+        if t then t:Set(not t.Value) notify(label2 or id, t.Value and "On" or "Off") end
+    end
+    local function hop(sortOrder, label2)
+        notify(label2, "Searching servers...")
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return HttpService:JSONDecode(game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=%s&limit=100&excludeFullGames=true"):format(game.PlaceId, sortOrder)))
+            end)
+            if not ok or type(res) ~= "table" or not res.data then notify("Failed", "Couldn't reach the server list.") return end
+            local best
+            for _, sv in ipairs(res.data) do
+                if sv.id ~= game.JobId and (sv.playing or 0) > 0 and (sv.playing or 0) < (sv.maxPlayers or 0) then
+                    if not best or sv.playing < best.playing then best = sv end
+                end
+            end
+            if not best then notify("No servers", "Nothing else open right now.") return end
+            notify("Joining", best.playing .. " players in that server")
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, LP)
+        end)
+    end
+    local EMOTES = {
+        dance = { 507771019, 182435998, true }, dance2 = { 507776043, 182491037, true }, dance3 = { 507777268, 182491065, true },
+        wave = { 507770239, 128777973, false }, point = { 507770453, 128853357, false }, cheer = { 507770677, 129423030, false },
+        laugh = { 507770818, 129423131, false },
+    }
+
+    ---------------------------------------------------------------- movement
+    add({ name = "speed", usage = "speed", arg = "value", desc = "Set your walk speed", alias = { "ws", "walkspeed" }, run = function(a) State.WS = num(a, 16) notify("Walk speed", tostring(State.WS)) end })
+    add({ name = "jumppower", usage = "power", arg = "value", desc = "Set your jump power", alias = { "jp" }, run = function(a) State.JP = num(a, 50) notify("Jump power", tostring(State.JP)) end })
+    add({ name = "gravity", usage = "amount", arg = "value", desc = "Set gravity (default 196.2)", alias = { "grav" }, run = function(a) State.Grav = num(a, DefaultGravity) notify("Gravity", tostring(State.Grav)) end })
+    add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a) local _, h = needChar() if h then h.HipHeight = num(a, 2) end end })
+    add({ name = "flyspeed", usage = "speed", arg = "value", desc = "Set fly speed", run = function(a) State.FlySpeed = num(a, 70) notify("Fly speed", tostring(State.FlySpeed)) end })
+    add({ name = "normal", desc = "Reset speed, jump, gravity & tpwalk", alias = { "unspeed" }, run = function()
+        State.WS, State.JP, State.Grav, State.TPWalk = nil, nil, nil, nil
+        local h = getHum()
+        if h then h.WalkSpeed = 16 h.JumpPower = 50 end
+        workspace.Gravity = DefaultGravity
+        notify("Movement reset")
+    end })
+    add({ name = "unfly", desc = "Stop flying", run = function() if Toggles.Fly then Toggles.Fly:Set(false) end end })
+    add({ name = "clip", desc = "Turn noclip off", alias = { "unnoclip" }, run = function() if Toggles.Noclip then Toggles.Noclip:Set(false) end end })
+    add({ name = "sit", desc = "Sit down", run = function() local _, h = needChar() if h then h.Sit = true end end })
+    add({ name = "stand", desc = "Stand back up", alias = { "unsit" }, run = function() local _, h = needChar() if h then h.Sit = false h.Jump = true end end })
+    add({ name = "lay", desc = "Lie down flat", run = function()
+        local r, h = needChar()
+        if not r then return end
+        h.Sit = true
+        task.wait(0.1)
+        r.CFrame = r.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
+    end })
+    add({ name = "jumpnow", desc = "Jump once (even mid-air)", run = function() local _, h = needChar() if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end })
+    add({ name = "freeze", desc = "Freeze yourself in place", alias = { "anchor" }, run = function() local r = needChar() if r then r.Anchored = true notify("Frozen", "!unfreeze to move again") end end })
+    add({ name = "unfreeze", desc = "Unfreeze yourself", alias = { "unanchor" }, run = function() local r = needChar() if r then r.Anchored = false end end })
+    add({ name = "tpwalk", usage = "speed", arg = "value", desc = "Teleport-walk faster than walkspeed", run = function(a) State.TPWalk = num(a, 3) * 10 notify("TP walk", "Speed " .. num(a, 3)) end })
+    add({ name = "untpwalk", desc = "Stop tp walk", run = function() State.TPWalk = nil end })
+    add({ name = "spin", usage = "speed", arg = "value", optional = true, desc = "Spin your character", run = function(a)
+        local r = needChar()
+        if not r then return end
+        if SpinBAV then SpinBAV:Destroy() end
+        SpinBAV = new("BodyAngularVelocity", { MaxTorque = Vector3.new(0, math.huge, 0), AngularVelocity = Vector3.new(0, num(a, 20), 0), P = 1e5, Parent = r })
+    end })
+    add({ name = "unspin", desc = "Stop spinning", run = function() if SpinBAV then SpinBAV:Destroy() SpinBAV = nil end end })
+    add({ name = "dash", desc = "Burst forward", run = function()
+        local r = needChar()
+        if r then r.AssemblyLinearVelocity = r.CFrame.LookVector * 130 + Vector3.new(0, 12, 0) end
+    end })
+    add({ name = "platform", desc = "Spawn a platform under you (only you see it)", run = function()
+        local r = needChar()
+        if not r then return end
+        local p = new("Part", { Name = "HH_Platform", Anchored = true, Size = Vector3.new(10, 1, 10), Material = Enum.Material.Neon, Color = Theme.Accent, Transparency = 0.4,
+            CFrame = CFrame.new(r.Position - Vector3.new(0, 3.6, 0)), Parent = workspace })
+        LocalParts[#LocalParts + 1] = p
+    end })
+    add({ name = "airwalk", desc = "Walk on air · Ctrl down, E up", run = function()
+        if AirPart then AirPart:Destroy() AirPart, AirLevel = nil, nil notify("Airwalk off") return end
+        AirPart = new("Part", { Name = "HH_Air", Anchored = true, Size = Vector3.new(7, 1, 7), Transparency = 1, Parent = workspace })
+        notify("Airwalk on", "Ctrl to go down · E to go up · run again to stop")
+    end })
+    add({ name = "clearparts", desc = "Remove platforms you spawned", run = function()
+        for _, p in ipairs(LocalParts) do pcall(function() p:Destroy() end) end
+        LocalParts = {}
+    end })
+    add({ name = "refresh", desc = "Respawn right where you are", alias = { "rf" }, run = function()
+        local r, h = needChar()
+        if not r then return end
+        local cf = r.CFrame
+        h.Health = 0
+        local ch = LP.CharacterAdded:Wait()
+        local nr = ch:WaitForChild("HumanoidRootPart", 10)
+        task.wait(0.25)
+        if nr then nr.CFrame = cf end
+    end })
+    add({ name = "infjump", desc = "Toggle infinite jump", run = function() flipT("InfJump", "Infinite jump") end })
+    add({ name = "antiafk", desc = "Toggle anti-AFK", run = function() flipT("AntiAFK", "Anti-AFK") end })
+
+    ---------------------------------------------------------------- teleport
+    add({ name = "tppos", usage = "x y z", arg = "value", desc = "Teleport to coordinates", run = function(a)
+        local x, y, z = a:match("(%-?[%d%.]+)[,%s]+(%-?[%d%.]+)[,%s]+(%-?[%d%.]+)")
+        if not z then notify("Usage", "!tppos 100 20 -50") return end
+        tpCF(CFrame.new(tonumber(x), tonumber(y), tonumber(z)))
+    end })
+    add({ name = "tpup", usage = "studs", arg = "value", optional = true, desc = "Teleport straight up", run = function(a) local r = needChar() if r then tpCF(r.CFrame + Vector3.new(0, num(a, 25), 0)) end end })
+    add({ name = "tpdown", usage = "studs", arg = "value", optional = true, desc = "Teleport straight down", run = function(a) local r = needChar() if r then tpCF(r.CFrame - Vector3.new(0, num(a, 10), 0)) end end })
+    add({ name = "tpforward", usage = "studs", arg = "value", optional = true, desc = "Teleport forward", alias = { "tpf" }, run = function(a) local r = needChar() if r then tpCF(r.CFrame + r.CFrame.LookVector * num(a, 20)) end end })
+    add({ name = "back", desc = "Go back to before your last teleport", run = function() if State.LastPos then tpCF(State.LastPos) else notify("Nowhere to go back to") end end })
+    add({ name = "savepos", desc = "Remember this spot", alias = { "sp" }, run = function() local r = needChar() if r then SavedPos = r.CFrame notify("Position saved", "!loadpos to return") end end })
+    add({ name = "loadpos", desc = "Return to your saved spot", alias = { "lp" }, run = function() if SavedPos then tpCF(SavedPos) else notify("No saved position", "Use !savepos first") end end })
+    add({ name = "spawn", desc = "Teleport to a spawn point", run = function()
+        local best = LP.RespawnLocation
+        if not best then
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("SpawnLocation") then
+                    if not best or (d.TeamColor == LP.TeamColor and not d.Neutral) then best = d end
+                end
+            end
+        end
+        if best then tpCF(best.CFrame + Vector3.new(0, 4, 0)) else notify("No spawn found") end
+    end })
+    add({ name = "tprandom", desc = "Teleport to a random player", run = function()
+        local list = {}
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and rootOf(p) then list[#list + 1] = p end end
+        if #list == 0 then notify("Nobody to teleport to") return end
+        tpTo(list[math.random(#list)])
+    end })
+    add({ name = "walkto", usage = "player", arg = "player", ask = "Who do you want to walk to?", desc = "Walk over to a player", run = function(p)
+        local tr, _, h = rootOf(p), nil, getHum()
+        if tr and h then h:MoveTo(tr.Position) notify("Walking to", p.DisplayName) end
+    end })
+    add({ name = "follow", arg = "player", ask = "Who do you want to follow?", desc = "Keep walking behind a player", run = function(p) attach("follow", p) end })
+    add({ name = "orbit", arg = "player", ask = "Who do you want to orbit?", desc = "Circle around a player", run = function(p) attach("orbit", p) end })
+    add({ name = "headsit", arg = "player", ask = "Whose head do you want to sit on?", desc = "Sit on a player's head", run = function(p) attach("headsit", p) end })
+    add({ name = "piggyback", arg = "player", ask = "Who gives you a piggyback?", desc = "Ride on a player's back", run = function(p) attach("piggyback", p) end })
+    add({ name = "unattach", desc = "Stop follow / orbit / headsit / piggyback", alias = { "unfollow", "unorbit", "unheadsit" }, run = function() stopAttach() notify("Stopped") end })
+    add({ name = "stare", arg = "player", ask = "Who do you want to stare at?", desc = "Always face a player", run = function(p) Attach.stare = p notify("Staring at", p.DisplayName) end })
+    add({ name = "unstare", desc = "Stop staring", run = function() Attach.stare = nil end })
+    add({ name = "setwp", usage = "name", arg = "value", optional = true, desc = "Save a waypoint here", run = function(a)
+        local r = needChar()
+        if not r then return end
+        local key = tostring(game.PlaceId)
+        Saved.waypoints[key] = Saved.waypoints[key] or {}
+        local list = Saved.waypoints[key]
+        local name = a ~= "" and a or ("Spot " .. (#list + 1))
+        table.insert(list, { n = name, x = r.Position.X, y = r.Position.Y, z = r.Position.Z })
+        save()
+        if SB.wpBuild then SB.wpBuild(true) end
+        notify("Waypoint saved", name)
+    end })
+    add({ name = "wp", usage = "name", arg = "value", desc = "Teleport to a saved waypoint", alias = { "waypoint" }, run = function(a)
+        local list = Saved.waypoints[tostring(game.PlaceId)] or {}
+        a = a:lower()
+        for _, w in ipairs(list) do
+            if w.n:lower():sub(1, #a) == a then tpCF(CFrame.new(w.x, w.y, w.z)) return end
+        end
+        notify("No waypoint", "Nothing called \"" .. a .. "\"")
+    end })
+    add({ name = "coords", desc = "Show & copy your position", alias = { "pos" }, run = function()
+        local r = needChar()
+        if r then copy(fmtV(r.Position)) notify("Position (copied)", fmtV(r.Position)) end
+    end })
+    add({ name = "copypos", desc = "Copy a CFrame line for scripts", run = function()
+        local r = needChar()
+        if r then copy(("CFrame.new(%s)"):format(fmtV(r.Position))) notify("Copied", "CFrame copied to clipboard") end
+    end })
+
+    ---------------------------------------------------------------- camera
+    add({ name = "fov", usage = "degrees", arg = "value", desc = "Set field of view", run = function(a) State.FOV = math.clamp(num(a, 70), 1, 120) end })
+    add({ name = "resetcam", desc = "Fix your camera back to normal", alias = { "fixcam" }, run = function()
+        if FC.on then setFreecam(false) end
+        State.FOV = nil
+        local cam = workspace.CurrentCamera
+        cam.FieldOfView = 70
+        cam.CameraType = Enum.CameraType.Custom
+        local h = getHum()
+        if h then cam.CameraSubject = h end
+        LP.CameraMode = Enum.CameraMode.Classic
+    end })
+    add({ name = "thirdperson", desc = "Unlock third person", alias = { "3p" }, run = function()
+        LP.CameraMode = Enum.CameraMode.Classic
+        LP.CameraMaxZoomDistance = math.max(LP.CameraMaxZoomDistance, 40)
+    end })
+    add({ name = "firstperson", desc = "Lock first person", alias = { "1p" }, run = function() LP.CameraMode = Enum.CameraMode.LockFirstPerson end })
+    add({ name = "maxzoom", usage = "studs", arg = "value", desc = "Set how far you can zoom out", run = function(a) LP.CameraMaxZoomDistance = num(a, 400) end })
+    add({ name = "nocamclip", desc = "Toggle seeing through walls with the camera", alias = { "invisicam" }, run = function()
+        local on = LP.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam
+        pcall(function() LP.DevCameraOcclusionMode = on and Enum.DevCameraOcclusionMode.Invisicam or Enum.DevCameraOcclusionMode.Zoom end)
+        notify("Camera clip", on and "Camera goes through walls" or "Normal")
+    end })
+    add({ name = "freecam", desc = "Toggle free camera", alias = { "fc" }, run = function() setFreecam(not FC.on) end })
+    add({ name = "lookat", arg = "player", ask = "Who do you want to look at?", desc = "Point your camera at a player", run = function(p)
+        local tr = rootOf(p)
+        local cam = workspace.CurrentCamera
+        if tr then cam.CFrame = CFrame.new(cam.CFrame.Position, tr.Position) end
+    end })
+
+    ---------------------------------------------------------------- world & visuals
+    add({ name = "day", desc = "Make it daytime", run = function() Lighting.ClockTime = 14 end })
+    add({ name = "night", desc = "Make it night", run = function() Lighting.ClockTime = 0 end })
+    add({ name = "time", usage = "0-24", arg = "value", desc = "Set the time of day", run = function(a) Lighting.ClockTime = num(a, 14) % 24 end })
+    add({ name = "brightness", usage = "amount", arg = "value", desc = "Set lighting brightness", run = function(a) Lighting.Brightness = num(a, 2) end })
+    add({ name = "nofog", desc = "Remove fog and haze", run = function()
+        Lighting.FogEnd, Lighting.FogStart = 1e6, 1e6
+        for _, o in ipairs(Lighting:GetChildren()) do if o:IsA("Atmosphere") then o.Density = 0 o.Haze = 0 end end
+    end })
+    add({ name = "noshadows", desc = "Turn shadows off", run = function() Lighting.GlobalShadows = false end })
+    add({ name = "shadows", desc = "Turn shadows on", run = function() Lighting.GlobalShadows = true end })
+    add({ name = "xray", desc = "Toggle see-through walls", run = function()
+        if next(XRay) then
+            for p in pairs(XRay) do pcall(function() p.LocalTransparencyModifier = 0 end) end
+            XRay = {}
+            notify("X-ray off")
+            return
+        end
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("BasePart") then
+                local m = d:FindFirstAncestorOfClass("Model")
+                if not (m and m:FindFirstChildOfClass("Humanoid")) then
+                    d.LocalTransparencyModifier = 0.6
+                    XRay[d] = true
+                end
+            end
+        end
+        notify("X-ray on", "Run again to turn off")
+    end })
+    add({ name = "hidenames", desc = "Hide everyone's name tags", run = function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            local h = p ~= LP and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+            if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
+        end
+    end })
+    add({ name = "shownames", desc = "Show name tags again", run = function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            local h = p ~= LP and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+            if h and not Hidden[p] then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+        end
+    end })
+    add({ name = "noparticles", desc = "Turn off particles & effects", run = function()
+        local n = 0
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") or d:IsA("Beam") then d.Enabled = false n = n + 1 end
+        end
+        notify("Particles off", n .. " effects disabled")
+    end })
+    add({ name = "boostfps", desc = "Simplify the map for more FPS", alias = { "fpsboost" }, run = function()
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if not (LP.Character and d:IsDescendantOf(LP.Character)) then
+                if d:IsA("BasePart") then d.Material = Enum.Material.SmoothPlastic d.Reflectance = 0
+                elseif d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1
+                elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") then d.Enabled = false end
+            end
+        end
+        Lighting.GlobalShadows = false
+        setQuality(1)
+        notify("FPS boosted", "Rejoin to undo")
+    end })
+    add({ name = "quality", usage = "1-10", arg = "value", desc = "Set graphics quality", alias = { "graphics" }, run = function(a) setQuality(math.clamp(math.floor(num(a, 5)), 1, 10)) notify("Graphics", "Quality " .. math.clamp(math.floor(num(a, 5)), 1, 10)) end })
+    add({ name = "realistic", desc = "Realistic shaders", run = function() preset("Realistic") end })
+    add({ name = "cartoony", desc = "Cartoony shaders", run = function() preset("Cartoony") end })
+    add({ name = "aesthetic", desc = "Aesthetic shaders with a big sun", run = function() preset("Aesthetic") end })
+    add({ name = "sunset", desc = "Sunset shaders", run = function() preset("Sunset") end })
+    add({ name = "noshaders", desc = "Turn all shaders off", alias = { "unshaders" }, run = function() if Toggles.Shaders then Toggles.Shaders:Set(false) end end })
+    add({ name = "headless", desc = "Hide your own head (only you see it)", run = function()
+        local head = LP.Character and LP.Character:FindFirstChild("Head")
+        if not head then return end
+        head.Transparency = 1
+        for _, d in ipairs(head:GetChildren()) do if d:IsA("Decal") then d.Transparency = 1 end end
+        notify("Headless", "Client-side · resets when you respawn")
+    end })
+    add({ name = "nohats", desc = "Hide your accessories (only you see it)", run = function()
+        if not LP.Character then return end
+        for _, a in ipairs(LP.Character:GetChildren()) do
+            if a:IsA("Accessory") then local hd = a:FindFirstChild("Handle") if hd then hd.Transparency = 1 end end
+        end
+    end })
+
+    ---------------------------------------------------------------- audio
+    add({ name = "volume", usage = "0-100", arg = "value", desc = "Set game volume", alias = { "vol" }, run = function(a)
+        local u = UGS()
+        local v = math.clamp(num(a, 100), 0, 100)
+        if not pcall(function() u.MasterVolume = v / 100 end) then notify("Volume", "Use the Settings slider on this executor") return end
+        notify("Game volume", v .. "%")
+    end })
+    add({ name = "mute", desc = "Mute the game", run = function()
+        local u = UGS()
+        pcall(function() PrevVol = u.MasterVolume u.MasterVolume = 0 end)
+        notify("Muted", "!unmute to restore")
+    end })
+    add({ name = "unmute", desc = "Unmute the game", run = function() local u = UGS() pcall(function() u.MasterVolume = PrevVol or 1 end) end })
+    add({ name = "music", usage = "audio id", arg = "value", desc = "Play music by ID", alias = { "play" }, run = function(a)
+        local s = SoundService:FindFirstChild("HH_Music")
+        local id = a:match("%d+")
+        if not (s and id) then notify("Usage", "!music 1837849285") return end
+        s:Stop()
+        s.SoundId = "rbxassetid://" .. id
+        s:Play()
+        notify("Playing", "Audio " .. id)
+    end })
+    add({ name = "stopmusic", desc = "Stop hub music", run = function() local s = SoundService:FindFirstChild("HH_Music") if s then s:Stop() end end })
+
+    ---------------------------------------------------------------- players & social
+    add({ name = "friend", arg = "player", ask = "Who do you want to friend?", desc = "Send a friend request", alias = { "fr" }, run = function(p)
+        if sendFriend(p) then SentTo[p.UserId] = true notify("Friend request sent", "to " .. p.DisplayName) else notify("Couldn't send request") end
+    end })
+    add({ name = "friendall", desc = "Friend request everyone here", run = function()
+        local n = 0
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and not FriendCache[p.UserId] and not SentTo[p.UserId] then
+                if sendFriend(p) then SentTo[p.UserId] = true n = n + 1 end
+                task.wait(0.3)
+            end
+        end
+        notify("Friend requests", "Sent " .. n)
+    end })
+    add({ name = "profile", arg = "player", ask = "Whose profile?", desc = "Open a player's avatar & profile", alias = { "inspect", "examine" }, run = function(p)
+        pcall(function() game:GetService("GuiService"):InspectPlayerFromUserId(p.UserId) end)
+    end })
+    add({ name = "copyname", arg = "player", ask = "Copy whose username?", desc = "Copy a username", run = function(p) copy(p.Name) notify("Copied", p.Name) end })
+    add({ name = "copyid", arg = "player", ask = "Copy whose user ID?", desc = "Copy a user ID", run = function(p) copy(tostring(p.UserId)) notify("Copied", tostring(p.UserId)) end })
+    add({ name = "info", arg = "player", ask = "Info about who?", desc = "Account age, ID and team", alias = { "whois" }, run = function(p)
+        notify(p.DisplayName .. " (@" .. p.Name .. ")", ("ID %d · %d days old · %s"):format(p.UserId, p.AccountAge, p.Team and p.Team.Name or "no team"), 6)
+    end })
+    add({ name = "block", arg = "player", ask = "Who do you want to block?", desc = "Open the block prompt", run = function(p) pcall(function() StarterGui:SetCore("PromptBlockPlayer", p) end) end })
+    add({ name = "unblock", arg = "player", ask = "Who do you want to unblock?", desc = "Open the unblock prompt", run = function(p) pcall(function() StarterGui:SetCore("PromptUnblockPlayer", p) end) end })
+    add({ name = "count", desc = "How many players are here", alias = { "players" }, run = function() notify("Players", #Players:GetPlayers() .. " / " .. Players.MaxPlayers) end })
+    add({ name = "say", usage = "message", arg = "value", desc = "Send a chat message", alias = { "chat" }, run = function(a)
+        if a == "" then return end
+        local ok = pcall(function()
+            local ch = game:GetService("TextChatService").TextChannels:FindFirstChild("RBXGeneral")
+            ch:SendAsync(a)
+        end)
+        if not ok then
+            pcall(function()
+                game:GetService("ReplicatedStorage").DefaultChatSystemChatEvents.SayMessageRequest:FireServer(a, "All")
+            end)
+        end
+    end })
+
+    ---------------------------------------------------------------- emotes
+    for _, e in ipairs({ "dance", "dance2", "dance3", "wave", "point", "cheer", "laugh" }) do
+        local d = EMOTES[e]
+        add({ name = e, desc = (d[3] and "Looping " or "Play the ") .. e .. " emote" .. (d[3] and " · !stopanims to stop" or ""), run = function() playAnim(d[1], d[2], d[3]) end })
+    end
+    add({ name = "stopanims", desc = "Stop emotes & animations", alias = { "undance" }, run = function()
+        local h = getHum()
+        local an = h and (h:FindFirstChildOfClass("Animator") or h)
+        if an then for _, t in ipairs(an:GetPlayingAnimationTracks()) do t:Stop(0.2) end end
+    end })
+
+    ---------------------------------------------------------------- tools
+    add({ name = "equipall", desc = "Hold every tool at once", run = function()
+        local ch = LP.Character
+        if not ch then return end
+        for _, t in ipairs(LP.Backpack:GetChildren()) do if t:IsA("Tool") then t.Parent = ch end end
+    end })
+    add({ name = "unequip", desc = "Put away your tools", run = function() local h = getHum() if h then h:UnequipTools() end end })
+    add({ name = "tools", desc = "List the tools you have", run = function()
+        local names = {}
+        for _, t in ipairs(LP.Backpack:GetChildren()) do if t:IsA("Tool") then names[#names + 1] = t.Name end end
+        notify("Tools (" .. #names .. ")", #names > 0 and table.concat(names, ", ") or "Backpack is empty", 6)
+    end })
+    add({ name = "deletetool", desc = "Tool: click parts to delete them (only for you)", alias = { "btools" }, run = function()
+        local t = new("Tool", { Name = "Delete", RequiresHandle = false, CanBeDropped = false, ToolTip = "Click a part to delete it (client-side)" })
+        t.Activated:Connect(function()
+            local p = Mouse.Target
+            if p and not p:IsA("Terrain") then
+                local m = p:FindFirstAncestorOfClass("Model")
+                if not (m and m:FindFirstChildOfClass("Humanoid")) then tpEffect(p.Position) p:Destroy() end
+            end
+        end)
+        t.Parent = LP.Backpack
+        notify("Delete tool added", "Only you see the parts disappear")
+    end })
+
+    ---------------------------------------------------------------- server & game
+    add({ name = "smallserver", desc = "Join the emptiest server", alias = { "small" }, run = function() hop("Asc", "Small server") end })
+    add({ name = "copyplaceid", desc = "Copy this game's place ID", run = function() copy(tostring(game.PlaceId)) notify("Copied", tostring(game.PlaceId)) end })
+    add({ name = "copyjobid", desc = "Copy this server's job ID", run = function() copy(game.JobId) notify("Copied", "Job ID") end })
+    add({ name = "gameinfo", desc = "Game name and creator", run = function()
+        local ok, info = pcall(function() return Marketplace:GetProductInfo(game.PlaceId) end)
+        if ok and info then notify(info.Name, "by " .. (info.Creator and info.Creator.Name or "?") .. " · place " .. game.PlaceId, 6) end
+    end })
+    add({ name = "ping", desc = "Show your ping", run = function() notify("Ping", getPing() .. " ms") end })
+    add({ name = "fps", desc = "Show your FPS", run = function() notify("FPS", tostring(Stat.fps)) end })
+    add({ name = "uptime", desc = "How long this server has been up", run = function()
+        local s = math.floor(workspace.DistributedGameTime)
+        notify("Server uptime", string.format("%dh %02dm %02ds", math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60))
+    end })
+    add({ name = "joinplace", usage = "place id", arg = "value", desc = "Teleport to another game", run = function(a)
+        local id = tonumber(a:match("%d+") or "")
+        if id then notify("Teleporting", "Place " .. id) TeleportService:Teleport(id, LP) end
+    end })
+    add({ name = "leave", desc = "Leave the game", alias = { "exit" }, run = function() LP:Kick("You left with Headless Hub.") end })
+    add({ name = "fpscap", usage = "fps", arg = "value", desc = "Cap or uncap FPS (0 = unlimited)", run = function(a)
+        if setfpscap then setfpscap(num(a, 0)) notify("FPS cap", num(a, 0) == 0 and "Unlimited" or tostring(num(a, 0))) else notify("Not supported", "Your executor has no setfpscap") end
+    end })
+
+    ---------------------------------------------------------------- hub
+    add({ name = "cmds", desc = "Open the Commands tab", alias = { "help", "commands" }, run = function() openTab("Commands") end })
+    add({ name = "open", usage = "tab", arg = "value", desc = "Open a tab by name", run = function(a)
+        a = a:lower()
+        for id in pairs(TabById) do
+            if id:lower():sub(1, #a) == a then openTab(id) return end
+        end
+        notify("No tab", a)
+    end })
+    add({ name = "hidehub", desc = "Hide the hub (press your key to show)", run = function() if SB.setVisible then SB.setVisible(false) end end })
+    add({ name = "unload", desc = "Turn everything off & remove the hub", alias = { "destroy" }, run = function() if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end end })
+    add({ name = "theme", usage = "color", arg = "value", desc = "violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
+        a = a:lower()
+        for i, c in ipairs(ACCENTS) do
+            if c[1]:lower():sub(1, #a) == a then setAccent(i) notify("Theme", c[1]) return end
+        end
+        notify("Unknown color", "Try violet, crimson, ocean, mint, amber or snow")
+    end })
+    add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
+    add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
+    add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
+        if not a:match("^[%d%s%+%-%*/%%%^%(%)%.]+$") then notify("Calc", "Only numbers and + - * / ^ % ( )") return end
+        local f = loadstring and loadstring("return " .. a)
+        local ok, res = pcall(function() return f() end)
+        if ok and res then copy(tostring(res)) notify(a .. " =", tostring(res) .. "  (copied)") else notify("Calc", "Couldn't solve that") end
+    end })
+end
+
 local function findCommand(c)
     if c == "" then return nil end
     for _, cmd in ipairs(Commands) do
@@ -1629,7 +2210,7 @@ local function runChat(msg)
     local c, rest = parse(msg)
     local cmd = findCommand(c)
     if not cmd then notify("Unknown command", "!" .. c) return end
-    if cmd.arg and rest == "" then notify("Usage", "!" .. cmd.name .. " <player>") return end
+    if cmd.arg and not cmd.optional and rest == "" then notify("Usage", "!" .. cmd.name .. " <" .. (cmd.usage or cmd.arg) .. ">") return end
     startCommand(cmd, rest)
 end
 bind(LP.Chatted, runChat)
@@ -1659,7 +2240,7 @@ do
         hoverable(c)
         local nm = label(c, "!" .. cmd.name, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -100, 0, 18), RichText = true })
         onAccent(function(a) nm.TextColor3 = a end)
-        if cmd.arg then nm.Text = "!" .. cmd.name .. ' <font color="#8a8a96">&lt;player&gt;</font>' end
+        if cmd.arg then nm.Text = "!" .. cmd.name .. ' <font color="#8a8a96">&lt;' .. (cmd.usage or cmd.arg) .. '&gt;</font>' end
         label(c, cmd.desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -100, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         local enter = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -38, 0.5, 0), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Theme.Card2,
             Text = "ENTER", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.GothamBold, Visible = false, Parent = c }, { corner(6) })
@@ -1769,7 +2350,7 @@ do
             if cmd ~= pickCmd or not hasSpace then closePicker() filter() else buildPick(rest) end
         else
             local cmd = hasSpace and findCommand(c)
-            if cmd and cmd.arg then openPicker(cmd) else filter() end
+            if cmd and cmd.arg == "player" then openPicker(cmd) else filter() end
         end
     end)
 
@@ -1779,7 +2360,7 @@ do
             press(e.card)
             local m = UIS:GetMouseLocation()
             ripple(e.card, m.X, m.Y)
-            if e.cmd.arg then
+            if e.cmd.arg and not e.cmd.optional then
                 tb.Text = "!" .. e.cmd.name .. " "
                 if not UIS.TouchEnabled then tb:CaptureFocus() tb.CursorPosition = #tb.Text + 1 end
             else
@@ -1800,7 +2381,7 @@ do
         end
         local cmd = findCommand(c) or (visibleCards[1] and visibleCards[1].cmd)
         if not cmd then if c ~= "" then notify("Unknown command", "!" .. c) end return end
-        if cmd.arg and rest == "" then
+        if cmd.arg and not cmd.optional and rest == "" then
             tb.Text = "!" .. cmd.name .. " "
             task.defer(function() tb:CaptureFocus() tb.CursorPosition = #tb.Text + 1 end)
             return
@@ -1812,7 +2393,7 @@ do
     bind(Players.PlayerRemoving, function() task.defer(function() if pickCmd then buildPick(select(2, parse(tb.Text))) end end) end)
     PageHooks.Commands = function() if not pickCmd then filter(true) end end
     filter(false)
-    hint.Text = "Tap a command or press Enter · also works in chat"
+    hint.Text = #Commands .. " commands · tap one or press Enter · works in chat too"
 end
 
 ------------------------------------------------------------------ MAIN PAGE
@@ -2061,6 +2642,7 @@ do
         empty.Visible = #wps == 0
     end
     build(false)
+    SB.wpBuild = build
 end
 
 ------------------------------------------------------------------ MUSIC PAGE
@@ -2288,6 +2870,7 @@ local function setVisible(v)
         tw(SideWrap, 0.4, { Position = UDim2.new(1, sideWidth() + 30, 0.5, 0) })
     end
 end
+SB.setVisible = setVisible
 bind(UIS.InputBegan, function(i, gp)
     if gp or UIS:GetFocusedTextBox() then return end
     if SB.keyWaiting and SB.keyWaiting() then return end
