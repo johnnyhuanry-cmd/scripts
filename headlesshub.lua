@@ -754,9 +754,9 @@ bind(RunService.RenderStepped, function(dt)
         if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) or State.flyDown then dir = dir - Vector3.new(0, 1, 0) end
     end
     if dir.Magnitude > 1 then dir = dir.Unit end
-    Fly.vel = Fly.vel:Lerp(dir * State.FlySpeed, math.clamp(dt * 7, 0, 1))
+    Fly.vel = Fly.vel:Lerp(dir * State.FlySpeed, math.clamp(dt * (State.FlySmooth == false and 40 or 7), 0, 1))
     Fly.bv.Velocity = Fly.vel
-    local tilt = CFrame.Angles(math.rad(-math.clamp(Fly.vel.Magnitude / math.max(State.FlySpeed, 1), 0, 1) * 12), 0, 0)
+    local tilt = CFrame.Angles(math.rad(-math.clamp(Fly.vel.Magnitude / math.max(State.FlySpeed, 1), 0, 1) * (State.FlyTilt == false and 0 or 12)), 0, 0)
     Fly.bg.CFrame = cam.CFrame * tilt
 end)
 local function setFly(v)
@@ -1267,7 +1267,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v9.6 · !char", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v9.7 · fly menu", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1914,7 +1914,8 @@ local Commands = {
     { name = "to",         desc = "Teleport to a player",              arg = "player", ask = "Who do you want to teleport to?", alias = { "tp", "goto" }, run = function(p) tpTo(p) end },
     { name = "spectate",   desc = "Watch a player's camera",           arg = "player", ask = "Who do you want to spectate?", alias = { "view" }, run = function(p) spectate(p) end },
     { name = "unspectate", desc = "Stop spectating",                   alias = { "unview" }, run = function() spectate(nil) notify("Stopped spectating") end },
-    { name = "fly",        desc = "Toggle fly",                        run = function() flip("Fly") end },
+    { name = "fly",        desc = "Open the fly menu and start flying", run = function() if State.openFlyGui then State.openFlyGui(true) else flip("Fly") end end },
+    { name = "flygui",     desc = "Open the fly menu (speed, up/down, options)", alias = { "flymenu" }, run = function() if State.openFlyGui then State.openFlyGui(false) end end },
     { name = "noclip",     desc = "Toggle noclip",                     run = function() flip("Noclip") end },
     { name = "clicktp",    desc = "Toggle the Click TP tool",          run = function() flip("ClickTP") end },
     { name = "esp",        desc = "Toggle player ESP",                 run = function() flip("ESP") end },
@@ -2155,7 +2156,6 @@ local Commands = {
         h.HipHeight = num(a, 2)
         Active.add("hh", "Hip height " .. h.HipHeight, function() local h2 = getHum() if h2 then h2.HipHeight = HHDefault or 2 end HHDefault = nil end)
     end })
-    add({ name = "flyspeed", usage = "speed", arg = "value", desc = "Set fly speed", run = function(a) State.FlySpeed = num(a, 70) notify("Fly speed", tostring(State.FlySpeed)) end })
     add({ name = "normal", desc = "Reset speed, jump, gravity & tpwalk", alias = { "unspeed" }, run = function()
         State.WS, State.JP, State.Grav, State.TPWalk = nil, nil, nil, nil
         local h = getHum()
@@ -2164,7 +2164,7 @@ local Commands = {
         for _, id in ipairs({ "speed", "jp", "grav", "tpwalk" }) do Active.remove(id) end
         notify("Movement reset")
     end })
-    add({ name = "unfly", desc = "Stop flying", run = function() if Toggles.Fly then Toggles.Fly:Set(false) end end })
+    add({ name = "unfly", desc = "Stop flying and close the fly menu", run = function() if Toggles.Fly then Toggles.Fly:Set(false) end if State.closeFlyGui then State.closeFlyGui() end end })
     add({ name = "clip", desc = "Turn noclip off", alias = { "unnoclip" }, run = function() if Toggles.Noclip then Toggles.Noclip:Set(false) end end })
     add({ name = "sit", desc = "Sit down", run = function() local _, h = needChar() if h then h.Sit = true end end })
     add({ name = "stand", desc = "Stand back up", alias = { "unsit" }, run = function() local _, h = needChar() if h then h.Sit = false h.Jump = true end end })
@@ -3370,6 +3370,185 @@ end)()
             end
         end
     end)
+end)()
+
+;(function() -- FLY MENU: opened by !fly (starts flying) or !flygui
+    local MINS, MAXS = 10, 500
+    local W, H = 272, 348
+    local function isFlying() return State.Fly == true end
+    local function setFlying(v)
+        if Toggles.Fly then Toggles.Fly:Set(v) else setFly(v) end
+    end
+    local win = new("CanvasGroup", { Name = "FlyMenu", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(W, H),
+        BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 40, Parent = Gui }, { corner(16) })
+    local scale = new("UIScale", { Scale = 0.92, Parent = win })
+    new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.35, Parent = win })
+    onAccent(function(a) local st = win:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
+
+    -- header (drag to move)
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Bar, Parent = win })
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.25), Parent = head })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Accent, Parent = head }, { corner(9) })
+    onAccent(function(a) badge.BackgroundColor3 = a end)
+    local bi = makeIcon("up2", badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
+    label(head, "Sleigh Flight", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(160, 18) })
+    local sub = label(head, "Grounded", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(160, 14) })
+    local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
+    local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
+    x.MouseEnter:Connect(function() tw(x, 0.15, { BackgroundTransparency = 0 }) end)
+    x.MouseLeave:Connect(function() tw(x, 0.15, { BackgroundTransparency = 1 }) end)
+    new("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BorderSizePixel = 0, Parent = head })
+    draggable(head, win)
+
+    local function btn(text, xo, y, w, h, bg)
+        local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = bg or Theme.Card2,
+            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, Parent = win }, { corner(10) })
+        b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0.15 }) end)
+        b.MouseLeave:Connect(function() tw(b, 0.15, { BackgroundTransparency = 0 }) end)
+        return b
+    end
+
+    -- big take off / land button
+    local go = btn("", 12, 66, W - 24, 48, Theme.Card2)
+    local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Sub, Parent = go }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local goT = label(go, "Take off", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
+    local goK = label(go, "click or !fly", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(110, 48), TextXAlignment = Enum.TextXAlignment.Right })
+    go.MouseButton1Click:Connect(function() play(isFlying() and "off" or "on") pcall(ripple, go, UIS:GetMouseLocation().X, UIS:GetMouseLocation().Y) setFlying(not isFlying()) end)
+
+    -- speed
+    label(win, "SPEED", 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 128), Size = UDim2.fromOffset(80, 14) })
+    local spd = label(win, "70", 22, Theme.Text, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -66, 0, 122), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right })
+    label(win, "studs/s", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 130), Size = UDim2.fromOffset(48, 14), TextXAlignment = Enum.TextXAlignment.Right })
+    local track = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(16, 158), Size = UDim2.fromOffset(W - 32, 10), BackgroundColor3 = Theme.Card2, Parent = win }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local fill = new("Frame", { Size = UDim2.fromScale(0.2, 1), BackgroundColor3 = Theme.Accent, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    new("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 220, 140)), Parent = fill })
+    local knob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.2, 0.5), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = track },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Accent, Thickness = 2 }) })
+    onAccent(function(a) fill.BackgroundColor3 = a local st = knob:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
+    local chips = {}
+    local function setSpeed(v, instant)
+        v = math.clamp(math.floor(v + 0.5), MINS, MAXS)
+        State.FlySpeed = v
+        local a = (v - MINS) / (MAXS - MINS)
+        tw(fill, instant and 0 or 0.12, { Size = UDim2.fromScale(a, 1) })
+        tw(knob, instant and 0 or 0.12, { Position = UDim2.fromScale(a, 0.5) })
+        spd.Text = tostring(v)
+        for _, c in ipairs(chips) do
+            local on = c.v == v
+            tw(c.b, 0.15, { BackgroundColor3 = on and Theme.Accent or Theme.Card2 })
+            c.b.TextColor3 = on and Color3.new(1, 1, 1) or Theme.Text
+        end
+    end
+    State.setFlySpeed = setSpeed
+    local dragging = false
+    local function fromX(px) setSpeed(MINS + math.clamp((px - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1) * (MAXS - MINS), true) end
+    track.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = true fromX(i.Position.X) tw(knob, 0.12, { Size = UDim2.fromOffset(22, 22) })
+        end
+    end)
+    bind(UIS.InputChanged, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then fromX(i.Position.X) end
+    end)
+    bind(UIS.InputEnded, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false play("click") tw(knob, 0.12, { Size = UDim2.fromOffset(18, 18) })
+        end
+    end)
+    local PRESETS = { { "Slow", 30 }, { "Normal", 70 }, { "Fast", 150 }, { "Turbo", 300 } }
+    local cw = math.floor((W - 32 - 18) / 4)
+    for i, pr in ipairs(PRESETS) do
+        local b = btn(pr[1], 16 + (i - 1) * (cw + 6), 182, cw, 30)
+        b.TextSize = 11
+        chips[#chips + 1] = { b = b, v = pr[2] }
+        b.MouseButton1Click:Connect(function() play("click") setSpeed(pr[2]) end)
+    end
+
+    -- hold to go up / down (works on PC and phone)
+    local function holdBtn(text, xo, flag, rot)
+        local b = btn("", xo, 224, (W - 32 - 8) / 2, 42)
+        local ic = makeIcon("chev", b, 16, Theme.Text) ic.Position = UDim2.new(0, 22, 0.5, 0) ic.Rotation = rot
+        label(b, text, 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -44, 1, 0) })
+        b.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then State[flag] = true tw(b, 0.1, { BackgroundColor3 = Theme.Accent }) end end)
+        b.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then State[flag] = false tw(b, 0.2, { BackgroundColor3 = Theme.Card2 }) end end)
+    end
+    holdBtn("Hold: Up", 16, "flyUp", -90)
+    holdBtn("Hold: Down", 16 + (W - 32 - 8) / 2 + 8, "flyDown", 90)
+
+    -- options
+    local function switch(text, xo, key)
+        local b = btn("", xo, 276, (W - 32 - 8) / 2, 34)
+        label(b, text, 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -60, 1, 0) })
+        local pillF = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(34, 18), BackgroundColor3 = Theme.Stroke, Parent = b }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local k = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pillF }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local function draw() local on = State[key] ~= false
+            tw(pillF, 0.15, { BackgroundColor3 = on and Theme.Accent or Theme.Stroke })
+            tw(k, 0.15, { Position = on and UDim2.new(1, -16, 0.5, 0) or UDim2.new(0, 2, 0.5, 0) })
+        end
+        b.MouseButton1Click:Connect(function() State[key] = State[key] == false play(State[key] and "on" or "off") draw() end)
+        draw()
+    end
+    switch("Smooth", 16, "FlySmooth")
+    switch("Tilt", 16 + (W - 32 - 8) / 2 + 8, "FlyTilt")
+    label(win, "WASD move · Space/E up · Q/Ctrl down · [ ] speed", 10, Theme.Sub, Enum.Font.GothamMedium,
+        { Position = UDim2.fromOffset(12, 318), Size = UDim2.new(1, -24, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
+
+    -- [ and ] change speed while flying
+    bind(UIS.InputBegan, function(i, gp)
+        if gp or not isFlying() or UIS:GetFocusedTextBox() then return end
+        if i.KeyCode == Enum.KeyCode.RightBracket then setSpeed(State.FlySpeed + 10) play("click")
+        elseif i.KeyCode == Enum.KeyCode.LeftBracket then setSpeed(State.FlySpeed - 10) play("click") end
+    end)
+
+    -- keep the menu in step with fly being turned on/off anywhere else
+    local wasFly
+    task.spawn(function()
+        local t = 0
+        while Gui.Parent do
+            local f = isFlying()
+            if f ~= wasFly then
+                wasFly = f
+                tw(go, 0.2, { BackgroundColor3 = f and Theme.Accent or Theme.Card2 })
+                goT.Text = f and "Flying · click to land" or "Take off"
+                goK.Text = f and "or !unfly" or "click or !fly"
+                goK.TextColor3 = f and Color3.new(1, 1, 1) or Theme.Sub
+                dot.BackgroundColor3 = f and Color3.new(1, 1, 1) or Theme.Sub
+            end
+            if win.Visible then
+                t = t + 0.1
+                if f then
+                    dot.BackgroundTransparency = 0.5 + math.sin(t * 4) * 0.5
+                    local root = getRoot()
+                    local v = root and root.AssemblyLinearVelocity.Magnitude or 0
+                    sub.Text = ("Flying · %d studs/s"):format(math.floor(v + 0.5))
+                else
+                    dot.BackgroundTransparency = 0
+                    sub.Text = "Grounded"
+                end
+                if not dragging and State.FlySpeed and spd.Text ~= tostring(State.FlySpeed) then setSpeed(State.FlySpeed, true) end
+            end
+            task.wait(0.1)
+        end
+    end)
+
+    function State.closeFlyGui()
+        if not win.Visible then return end
+        tw(win, 0.18, { GroupTransparency = 1 })
+        tw(scale, 0.18, { Scale = 0.92 })
+        task.delay(0.19, function() if win.GroupTransparency > 0.9 then win.Visible = false end end)
+    end
+    function State.openFlyGui(startFlying)
+        setSpeed(State.FlySpeed or 70, true)
+        if not win.Visible then
+            win.Visible = true
+            scale.Scale = 0.92
+            tw(win, 0.25, { GroupTransparency = 0 })
+            tw(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+        end
+        if startFlying and not isFlying() then setFlying(true) end
+    end
+    x.MouseButton1Click:Connect(function() play("click") State.closeFlyGui() end)
 end)()
 
 ;(function() -- mobile fly buttons (up / down) while flying on a touch screen
@@ -5135,7 +5314,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v9.6 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v9.7 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
