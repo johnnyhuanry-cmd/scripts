@@ -160,12 +160,14 @@ mkSound("thock", "rbxasset://sounds/clickfast.wav", 0.6, 0.6)
 mkSound("hover", "rbxasset://sounds/clickfast.wav", 0.14, 2.1)
 mkSound("open",  "rbxasset://sounds/electronicpingshort.wav", 0.2, 1.6)
 mkSound("close", "rbxasset://sounds/electronicpingshort.wav", 0.12, 1.2)
+local play
+do
 -- a click = crisp high tick + soft low "thock" layered together
 local COMBOS = { click = { "click", "thock" }, on = { "click", "thock" }, off = { "click", "thock" } }
 local PITCH = { on = 1.18, off = 0.86 }
 local Debris = game:GetService("Debris")
 local lastHover = 0
-local function play(name)
+play = function(name)
     if not Saved.uiSounds then return end
     if name == "hover" then
         if tick() - lastHover < 0.045 then return end
@@ -184,6 +186,7 @@ local function play(name)
     end
 end
 
+end
 ------------------------------------------------------------------ icons (drawn with frames)
 local ICONS = {}
 do
@@ -256,12 +259,14 @@ local function paint(holder, color, t)
 end
 
 ------------------------------------------------------------------ notifications
+local notify
+do
 local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromOffset(290, 400),
     BackgroundTransparency = 1, Parent = Gui }, {
     new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local toastN = 0
-local function notify(title, text, dur)
+notify = function(title, text, dur)
     toastN = toastN + 1
     local h = text and 60 or 42
     local wrap = new("Frame", { Size = UDim2.fromOffset(290, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
@@ -287,6 +292,96 @@ local function notify(title, text, dur)
     end)
 end
 
+end
+------------------------------------------------------------------ active effects bar
+-- everything you turn on shows up here as a pill; tap a pill to stop it
+local Active = {}
+do
+    local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(0, 32),
+        AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 15, Parent = Gui }, {
+        new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
+            VerticalAlignment = Enum.VerticalAlignment.Center }) })
+    local items, order, tipped = {}, 0, false
+    local stopAllPill
+    local function mkPill(text, danger)
+        local p = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = danger and Theme.Bad or Theme.Bar, ZIndex = 15, Parent = Tray }, {
+            corner(15), stroke(danger and Theme.Bad or Theme.Stroke, 1, 0.1),
+            new("UIPadding", { PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 4) }),
+            new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
+        })
+        local sc = new("UIScale", { Name = "Pop", Scale = 0, Parent = p })
+        local dot = new("Frame", { Size = UDim2.fromOffset(8, 8), BackgroundColor3 = danger and Color3.new(1, 1, 1) or Theme.Accent, LayoutOrder = 1, ZIndex = 16, Parent = p },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Text = text,
+            TextColor3 = Color3.new(1, 1, 1), TextSize = 12, Font = Enum.Font.GothamBold, LayoutOrder = 2, ZIndex = 16, Parent = p })
+        local x = new("Frame", { Size = UDim2.fromOffset(22, 22), BackgroundColor3 = danger and Color3.fromRGB(150, 40, 50) or Theme.Card2, LayoutOrder = 3, ZIndex = 16, Parent = p },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local xi = makeIcon("close", x, 10, Color3.fromRGB(220, 220, 228))
+        xi.Position = UDim2.fromScale(0.5, 0.5)
+        for _, d in ipairs(xi:GetDescendants()) do if d:IsA("GuiObject") then d.ZIndex = 17 end end
+        p.MouseEnter:Connect(function() play("hover") tw(x, 0.15, { BackgroundColor3 = Theme.Bad }) tw(sc, 0.2, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
+        p.MouseLeave:Connect(function() tw(x, 0.2, { BackgroundColor3 = danger and Color3.fromRGB(150, 40, 50) or Theme.Card2 }) tw(sc, 0.2, { Scale = 1 }) end)
+        tw(sc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+        return p, lbl, dot, sc
+    end
+    local function count() local n = 0 for _ in pairs(items) do n = n + 1 end return n end
+    local function refreshStopAll()
+        if count() >= 2 then
+            if not stopAllPill then
+                stopAllPill = mkPill("Stop all", true)
+                stopAllPill.LayoutOrder = 1e6
+                stopAllPill.MouseButton1Click:Connect(function()
+                    play("off")
+                    local copyT = {}
+                    for id, it in pairs(items) do copyT[id] = it end
+                    for id, it in pairs(copyT) do Active.remove(id) if it.stop then pcall(it.stop) end end
+                    notify("Stopped everything")
+                end)
+            end
+        elseif stopAllPill then
+            local p = stopAllPill
+            stopAllPill = nil
+            tw(p.Pop, 0.2, { Scale = 0 })
+            task.delay(0.21, function() p:Destroy() end)
+        end
+    end
+    function Active.add(id, text, stop)
+        local it = items[id]
+        if it then it.lbl.Text = text it.stop = stop return end
+        order = order + 1
+        local p, lbl, dot, sc = mkPill(text)
+        p.LayoutOrder = order
+        it = { p = p, lbl = lbl, dot = dot, sc = sc, stop = stop }
+        items[id] = it
+        p.MouseButton1Click:Connect(function()
+            if items[id] ~= it then return end
+            play("off")
+            local f = it.stop
+            Active.remove(id)
+            if f then pcall(f) end
+        end)
+        refreshStopAll()
+        if not tipped then
+            tipped = true
+            task.delay(0.5, function() notify("Tip", "Everything you turn on shows up in the bar at the top. Tap it to stop.", 5) end)
+        end
+    end
+    function Active.remove(id)
+        local it = items[id]
+        if not it then return end
+        items[id] = nil
+        tw(it.sc, 0.22, { Scale = 0 })
+        task.delay(0.23, function() it.p:Destroy() end)
+        refreshStopAll()
+    end
+    onAccent(function(a) for _, it in pairs(items) do it.dot.BackgroundColor3 = a end end)
+    bind(RunService.RenderStepped, function()
+        local t = (math.sin(tick() * 4) + 1) / 2
+        for _, it in pairs(items) do it.dot.BackgroundTransparency = t * 0.6 end
+    end)
+end
+
 ------------------------------------------------------------------ components
 local Toggles = {}
 
@@ -301,7 +396,7 @@ local function hoverable(c, base, hov)
     c.MouseLeave:Connect(function() tw(c, 0.25, { BackgroundColor3 = base }) end)
 end
 local function ripple(c, x, y)
-    local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x - c.AbsolutePosition.X, y - c.AbsolutePosition.Y),
+    local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x - c.AbsolutePosition.X + Gui.AbsolutePosition.X, y - c.AbsolutePosition.Y + Gui.AbsolutePosition.Y),
         Size = UDim2.fromOffset(0, 0), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.7, ZIndex = 5, Parent = c },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local s = math.max(c.AbsoluteSize.X, c.AbsoluteSize.Y) * 2.2
@@ -349,6 +444,9 @@ local function toggle(o)
         if v == obj.Value then return end
         obj.Value = v
         visual(0.3)
+        if o.id then
+            if v then Active.add("t_" .. o.id, o.text, function() obj:Set(false) end) else Active.remove("t_" .. o.id) end
+        end
         if not silent and o.cb then task.spawn(o.cb, v) end
     end
     c.MouseButton1Click:Connect(function()
@@ -484,13 +582,16 @@ local function pill(parent, text, xOff, w, color, cb)
     return b
 end
 
+local headshot
+do
 local thumbCache = {}
-local function headshot(img, userId)
+headshot = function(img, userId)
     if thumbCache[userId] then img.Image = thumbCache[userId] return end
     task.spawn(function()
         local ok, res = pcall(function() return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100) end)
         if ok then thumbCache[userId] = res if img.Parent then img.Image = res end end
     end)
+end
 end
 local function playerRow(parent, plr, order, reserve, animDelay)
     local r = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = order, ClipsDescendants = true, Parent = parent },
@@ -685,8 +786,10 @@ local function spectate(plr)
     if plr and h then
         Spectating = plr
         workspace.CurrentCamera.CameraSubject = h
-        notify("Spectating", plr.DisplayName .. " — use !unspectate to stop")
+        notify("Spectating", plr.DisplayName .. " · tap the top bar to stop")
+        Active.add("spectate", "Viewing " .. plr.DisplayName, function() spectate(nil) end)
     else
+        Active.remove("spectate")
         Spectating = nil
         local mh = getHum()
         if mh then workspace.CurrentCamera.CameraSubject = mh end
@@ -695,6 +798,15 @@ end
 
 -- Hide / unhide (client side only)
 local Hidden = {}
+function State.updHidden()
+    local n = 0
+    for _ in pairs(Hidden) do n = n + 1 end
+    if n > 0 then
+        Active.add("hidden", "Hidden: " .. n, function() for p in pairs(Hidden) do State.unhide(p, true) end State.updHidden() end)
+    else
+        Active.remove("hidden")
+    end
+end
 local function hideObj(d, on, rec)
     pcall(function()
         if d:IsA("BasePart") or d:IsA("Decal") then
@@ -727,6 +839,7 @@ local function hidePlayer(plr, quiet)
     if Hidden[plr] then if not quiet then notify("Already hidden", plr.DisplayName .. " is already hidden.") end return end
     local rec = { snd = {}, en = {} }
     Hidden[plr] = rec
+    State.updHidden()
     if plr.Character then hookHiddenChar(rec, plr.Character) end
     rec.cconn = plr.CharacterAdded:Connect(function(ch) task.wait(0.1) hookHiddenChar(rec, ch) end)
     if not quiet then notify("Player hidden", plr.DisplayName .. " is now invisible and muted for you.") end
@@ -735,11 +848,13 @@ local function unhidePlayer(plr, quiet)
     local rec = Hidden[plr]
     if not rec then if not quiet then notify("Not hidden", plr.DisplayName .. " isn't hidden.") end return end
     Hidden[plr] = nil
+    State.updHidden()
     if rec.dconn then rec.dconn:Disconnect() end
     if rec.cconn then rec.cconn:Disconnect() end
     if plr.Character then for _, d in ipairs(plr.Character:GetDescendants()) do hideObj(d, false, rec) end end
     if not quiet then notify("Player visible", plr.DisplayName .. " can be seen again.") end
 end
+State.unhide = unhidePlayer
 local hideTick = 0
 bind(RunService.Heartbeat, function(dt)
     hideTick = hideTick + dt
@@ -759,6 +874,7 @@ bind(Players.PlayerRemoving, function(plr)
         if rec.dconn then rec.dconn:Disconnect() end
         if rec.cconn then rec.cconn:Disconnect() end
         Hidden[plr] = nil
+        State.updHidden()
     end
     if Spectating == plr then spectate(nil) end
 end)
@@ -1091,8 +1207,9 @@ local function showTip(btn, text)
     if SB.Expanded then return end
     tipId = tipId + 1
     TipText.Text = text
-    local y = btn.AbsolutePosition.Y + btn.AbsoluteSize.Y / 2
-    local x = Side.AbsolutePosition.X - 10
+    local gp = Gui.AbsolutePosition -- corrects for the top-bar inset
+    local y = btn.AbsolutePosition.Y - gp.Y + btn.AbsoluteSize.Y / 2
+    local x = Side.AbsolutePosition.X - gp.X - 10
     Tip.Visible = true
     Tip.Position = UDim2.fromOffset(x + 10, y)
     tw(Tip, 0.25, { Position = UDim2.fromOffset(x, y), GroupTransparency = 0 })
@@ -1594,8 +1711,8 @@ local Commands = {
     { name = "serverhop",  desc = "Jump to a different server",        alias = { "hop", "shop" }, run = serverHop },
     { name = "reset",      desc = "Respawn your character",            alias = { "re" }, run = function() local h = getHum() if h then h.Health = 0 end end },
 }
------------------------------------------------------------------- EXTRA COMMANDS (118)
-do
+------------------------------------------------------------------ EXTRA COMMANDS
+;(function()
     local function add(t) Commands[#Commands + 1] = t end
     local function num(s, def) local n = tonumber(((s or ""):match("%-?%d+%.?%d*"))) return n or def end
     local function needChar() local r, h = getRoot(), getHum() if not (r and h) then notify("No character", "Wait until you spawn.") end return r, h end
@@ -1618,6 +1735,35 @@ do
     local SavedPos, PrevVol
     local Anim = {}
     local FC = { on = false }
+    local HHDefault
+    local function stopAnims()
+        local h = getHum()
+        local an = h and (h:FindFirstChildOfClass("Animator") or h)
+        if an then for _, t in ipairs(an:GetPlayingAnimationTracks()) do t:Stop(0.2) end end
+        Active.remove("anim")
+    end
+    local function xrayOff()
+        for p in pairs(XRay) do pcall(function() p.LocalTransparencyModifier = 0 end) end
+        XRay = {}
+        Active.remove("xray")
+    end
+    local function showNames()
+        for _, p in ipairs(Players:GetPlayers()) do
+            local h = p ~= LP and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+            if h and not Hidden[p] then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+        end
+        Active.remove("names")
+    end
+    local function stopAir()
+        if AirPart then AirPart:Destroy() end
+        AirPart, AirLevel = nil, nil
+        Active.remove("airwalk")
+    end
+    local function clearParts()
+        for _, p in ipairs(LocalParts) do pcall(function() p:Destroy() end) end
+        LocalParts = {}
+        Active.remove("platforms")
+    end
 
     -- one loop for follow / orbit / headsit / piggyback / stare / tpwalk / airwalk
     bind(RunService.Heartbeat, function(dt)
@@ -1625,7 +1771,7 @@ do
         if not (r and h) then return end
         if Attach.mode then
             local tr = rootOf(Attach.plr)
-            if not tr then Attach.mode = nil h.Sit = false notify("Stopped", "Your target left or has no character.")
+            if not tr then Attach.mode = nil h.Sit = false Active.remove("attach") notify("Stopped", "Your target left or has no character.")
             elseif Attach.mode == "follow" then
                 if (tr.Position - r.Position).Magnitude > 6 then h:MoveTo(tr.Position - tr.CFrame.LookVector * 3) end
             elseif Attach.mode == "orbit" then
@@ -1656,10 +1802,12 @@ do
                 if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then AirLevel = AirLevel - 25 * dt end
                 if UIS:IsKeyDown(Enum.KeyCode.E) then AirLevel = AirLevel + 25 * dt end
             end
-            AirPart.CFrame = CFrame.new(r.Position.X, AirLevel - 0.5, r.Position.Z)
+            AirPart.CFrame = CFrame.new(r.Position.X, AirLevel - 0.1, r.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+            AirPart.Transparency = 0.55 + math.sin(tick() * 3) * 0.15
         end
     end)
     local function stopAttach()
+        Active.remove("attach")
         Attach.mode, Attach.plr = nil, nil
         local h = getHum()
         if h then h.Sit = false end
@@ -1667,7 +1815,9 @@ do
     local function attach(mode, p)
         if not rootOf(p) then notify("Can't do that", p.DisplayName .. " has no character.") return end
         Attach.mode, Attach.plr, Attach.a = mode, p, 0
-        notify(mode:sub(1, 1):upper() .. mode:sub(2), p.DisplayName .. " · !unattach to stop")
+        local nice = mode:sub(1, 1):upper() .. mode:sub(2)
+        Active.add("attach", nice .. ": " .. p.DisplayName, stopAttach)
+        notify(nice, p.DisplayName .. " · tap the top bar to stop")
     end
 
     local function playAnim(r15, r6, looped)
@@ -1683,6 +1833,7 @@ do
         track.Looped = looped
         track:Play(0.2)
         Anim.track = track
+        if looped then Active.add("anim", "Dancing", stopAnims) end
     end
 
     local function setQuality(v)
@@ -1730,22 +1881,23 @@ do
                 FC.pos = FC.pos + rot:VectorToWorldSpace(mv) * spd * dt
                 cam.CFrame = CFrame.new(FC.pos) * rot
             end)
-            notify("Freecam on", "WASD + Q/E · hold right-click to look · Shift = fast")
+            Active.add("freecam", "Freecam", function() setFreecam(false) end)
+            notify("Freecam on", "WASD + Q/E · hold right-click to look · tap the top bar to stop")
         else
             cam.CameraType = Enum.CameraType.Custom
             UIS.MouseBehavior = Enum.MouseBehavior.Default
             if FC.anch and r then r.Anchored = false end
             FC.anch = false
-            notify("Freecam off")
+            Active.remove("freecam")
         end
     end
     onCleanup(function()
         if FC.on then setFreecam(false) end
         stopAttach()
-        if AirPart then AirPart:Destroy() end
+        stopAir()
         if SpinBAV then SpinBAV:Destroy() end
-        for _, p in ipairs(LocalParts) do pcall(function() p:Destroy() end) end
-        for p in pairs(XRay) do pcall(function() p.LocalTransparencyModifier = 0 end) end
+        clearParts()
+        xrayOff()
         State.TPWalk = nil
     end)
     local function flipT(id, label2)
@@ -1777,16 +1929,23 @@ do
     }
 
     ---------------------------------------------------------------- movement
-    add({ name = "speed", usage = "speed", arg = "value", desc = "Set your walk speed", alias = { "ws", "walkspeed" }, run = function(a) State.WS = num(a, 16) notify("Walk speed", tostring(State.WS)) end })
-    add({ name = "jumppower", usage = "power", arg = "value", desc = "Set your jump power", alias = { "jp" }, run = function(a) State.JP = num(a, 50) notify("Jump power", tostring(State.JP)) end })
-    add({ name = "gravity", usage = "amount", arg = "value", desc = "Set gravity (default 196.2)", alias = { "grav" }, run = function(a) State.Grav = num(a, DefaultGravity) notify("Gravity", tostring(State.Grav)) end })
-    add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a) local _, h = needChar() if h then h.HipHeight = num(a, 2) end end })
+    add({ name = "speed", usage = "speed", arg = "value", desc = "Set your walk speed", alias = { "ws", "walkspeed" }, run = function(a) State.WS = num(a, 16) Active.add("speed", "Speed " .. State.WS, function() State.WS = nil local h = getHum() if h then h.WalkSpeed = 16 end end) end })
+    add({ name = "jumppower", usage = "power", arg = "value", desc = "Set your jump power", alias = { "jp" }, run = function(a) State.JP = num(a, 50) Active.add("jp", "Jump " .. State.JP, function() State.JP = nil local h = getHum() if h then h.JumpPower = 50 end end) end })
+    add({ name = "gravity", usage = "amount", arg = "value", desc = "Set gravity (default 196.2)", alias = { "grav" }, run = function(a) State.Grav = num(a, DefaultGravity) Active.add("grav", "Gravity " .. State.Grav, function() State.Grav = nil workspace.Gravity = DefaultGravity end) end })
+    add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a)
+        local _, h = needChar()
+        if not h then return end
+        if not HHDefault then HHDefault = h.HipHeight end
+        h.HipHeight = num(a, 2)
+        Active.add("hh", "Hip height " .. h.HipHeight, function() local h2 = getHum() if h2 then h2.HipHeight = HHDefault or 2 end HHDefault = nil end)
+    end })
     add({ name = "flyspeed", usage = "speed", arg = "value", desc = "Set fly speed", run = function(a) State.FlySpeed = num(a, 70) notify("Fly speed", tostring(State.FlySpeed)) end })
     add({ name = "normal", desc = "Reset speed, jump, gravity & tpwalk", alias = { "unspeed" }, run = function()
         State.WS, State.JP, State.Grav, State.TPWalk = nil, nil, nil, nil
         local h = getHum()
         if h then h.WalkSpeed = 16 h.JumpPower = 50 end
         workspace.Gravity = DefaultGravity
+        for _, id in ipairs({ "speed", "jp", "grav", "tpwalk" }) do Active.remove(id) end
         notify("Movement reset")
     end })
     add({ name = "unfly", desc = "Stop flying", run = function() if Toggles.Fly then Toggles.Fly:Set(false) end end })
@@ -1801,17 +1960,18 @@ do
         r.CFrame = r.CFrame * CFrame.Angles(math.pi / 2, 0, 0)
     end })
     add({ name = "jumpnow", desc = "Jump once (even mid-air)", run = function() local _, h = needChar() if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end end })
-    add({ name = "freeze", desc = "Freeze yourself in place", alias = { "anchor" }, run = function() local r = needChar() if r then r.Anchored = true notify("Frozen", "!unfreeze to move again") end end })
-    add({ name = "unfreeze", desc = "Unfreeze yourself", alias = { "unanchor" }, run = function() local r = needChar() if r then r.Anchored = false end end })
-    add({ name = "tpwalk", usage = "speed", arg = "value", desc = "Teleport-walk faster than walkspeed", run = function(a) State.TPWalk = num(a, 3) * 10 notify("TP walk", "Speed " .. num(a, 3)) end })
-    add({ name = "untpwalk", desc = "Stop tp walk", run = function() State.TPWalk = nil end })
+    add({ name = "freeze", desc = "Freeze yourself in place", alias = { "anchor" }, run = function() local r = needChar() if r then r.Anchored = true Active.add("freeze", "Frozen", function() local r2 = getRoot() if r2 then r2.Anchored = false end end) end end })
+    add({ name = "unfreeze", desc = "Unfreeze yourself", alias = { "unanchor" }, run = function() local r = needChar() if r then r.Anchored = false end Active.remove("freeze") end })
+    add({ name = "tpwalk", usage = "speed", arg = "value", desc = "Teleport-walk faster than walkspeed", run = function(a) State.TPWalk = num(a, 3) * 10 Active.add("tpwalk", "TP walk " .. num(a, 3), function() State.TPWalk = nil end) end })
+    add({ name = "untpwalk", desc = "Stop tp walk", run = function() State.TPWalk = nil Active.remove("tpwalk") end })
     add({ name = "spin", usage = "speed", arg = "value", optional = true, desc = "Spin your character", run = function(a)
         local r = needChar()
         if not r then return end
         if SpinBAV then SpinBAV:Destroy() end
         SpinBAV = new("BodyAngularVelocity", { MaxTorque = Vector3.new(0, math.huge, 0), AngularVelocity = Vector3.new(0, num(a, 20), 0), P = 1e5, Parent = r })
+        Active.add("spin", "Spinning", function() if SpinBAV then SpinBAV:Destroy() SpinBAV = nil end end)
     end })
-    add({ name = "unspin", desc = "Stop spinning", run = function() if SpinBAV then SpinBAV:Destroy() SpinBAV = nil end end })
+    add({ name = "unspin", desc = "Stop spinning", run = function() if SpinBAV then SpinBAV:Destroy() SpinBAV = nil end Active.remove("spin") end })
     add({ name = "dash", desc = "Burst forward", run = function()
         local r = needChar()
         if r then r.AssemblyLinearVelocity = r.CFrame.LookVector * 130 + Vector3.new(0, 12, 0) end
@@ -1822,16 +1982,16 @@ do
         local p = new("Part", { Name = "HH_Platform", Anchored = true, Size = Vector3.new(10, 1, 10), Material = Enum.Material.Neon, Color = Theme.Accent, Transparency = 0.4,
             CFrame = CFrame.new(r.Position - Vector3.new(0, 3.6, 0)), Parent = workspace })
         LocalParts[#LocalParts + 1] = p
+        Active.add("platforms", "Platforms: " .. #LocalParts, clearParts)
     end })
     add({ name = "airwalk", desc = "Walk on air · Ctrl down, E up", run = function()
-        if AirPart then AirPart:Destroy() AirPart, AirLevel = nil, nil notify("Airwalk off") return end
-        AirPart = new("Part", { Name = "HH_Air", Anchored = true, Size = Vector3.new(7, 1, 7), Transparency = 1, Parent = workspace })
-        notify("Airwalk on", "Ctrl to go down · E to go up · run again to stop")
+        if AirPart then stopAir() return end
+        AirPart = new("Part", { Name = "HH_Air", Anchored = true, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 7, 7), Material = Enum.Material.Neon,
+            Color = Theme.Accent, Transparency = 0.6, CastShadow = false, Parent = workspace })
+        Active.add("airwalk", "Airwalk", stopAir)
+        notify("Airwalk on", "Ctrl = down · E = up · tap the top bar to stop")
     end })
-    add({ name = "clearparts", desc = "Remove platforms you spawned", run = function()
-        for _, p in ipairs(LocalParts) do pcall(function() p:Destroy() end) end
-        LocalParts = {}
-    end })
+    add({ name = "clearparts", desc = "Remove platforms you spawned", run = clearParts })
     add({ name = "refresh", desc = "Respawn right where you are", alias = { "rf" }, run = function()
         local r, h = needChar()
         if not r then return end
@@ -1883,8 +2043,8 @@ do
     add({ name = "headsit", arg = "player", ask = "Whose head do you want to sit on?", desc = "Sit on a player's head", run = function(p) attach("headsit", p) end })
     add({ name = "piggyback", arg = "player", ask = "Who gives you a piggyback?", desc = "Ride on a player's back", run = function(p) attach("piggyback", p) end })
     add({ name = "unattach", desc = "Stop follow / orbit / headsit / piggyback", alias = { "unfollow", "unorbit", "unheadsit" }, run = function() stopAttach() notify("Stopped") end })
-    add({ name = "stare", arg = "player", ask = "Who do you want to stare at?", desc = "Always face a player", run = function(p) Attach.stare = p notify("Staring at", p.DisplayName) end })
-    add({ name = "unstare", desc = "Stop staring", run = function() Attach.stare = nil end })
+    add({ name = "stare", arg = "player", ask = "Who do you want to stare at?", desc = "Always face a player", run = function(p) Attach.stare = p Active.add("stare", "Staring: " .. p.DisplayName, function() Attach.stare = nil end) end })
+    add({ name = "unstare", desc = "Stop staring", run = function() Attach.stare = nil Active.remove("stare") end })
     add({ name = "setwp", usage = "name", arg = "value", optional = true, desc = "Save a waypoint here", run = function(a)
         local r = needChar()
         if not r then return end
@@ -1915,10 +2075,11 @@ do
     end })
 
     ---------------------------------------------------------------- camera
-    add({ name = "fov", usage = "degrees", arg = "value", desc = "Set field of view", run = function(a) State.FOV = math.clamp(num(a, 70), 1, 120) end })
+    add({ name = "fov", usage = "degrees", arg = "value", desc = "Set field of view", run = function(a) State.FOV = math.clamp(num(a, 70), 1, 120) Active.add("fov", "FOV " .. State.FOV, function() State.FOV = nil workspace.CurrentCamera.FieldOfView = 70 end) end })
     add({ name = "resetcam", desc = "Fix your camera back to normal", alias = { "fixcam" }, run = function()
         if FC.on then setFreecam(false) end
         State.FOV = nil
+        Active.remove("fov")
         local cam = workspace.CurrentCamera
         cam.FieldOfView = 70
         cam.CameraType = Enum.CameraType.Custom
@@ -1926,16 +2087,15 @@ do
         if h then cam.CameraSubject = h end
         LP.CameraMode = Enum.CameraMode.Classic
     end })
-    add({ name = "thirdperson", desc = "Unlock third person", alias = { "3p" }, run = function()
-        LP.CameraMode = Enum.CameraMode.Classic
-        LP.CameraMaxZoomDistance = math.max(LP.CameraMaxZoomDistance, 40)
-    end })
-    add({ name = "firstperson", desc = "Lock first person", alias = { "1p" }, run = function() LP.CameraMode = Enum.CameraMode.LockFirstPerson end })
     add({ name = "maxzoom", usage = "studs", arg = "value", desc = "Set how far you can zoom out", run = function(a) LP.CameraMaxZoomDistance = num(a, 400) end })
     add({ name = "nocamclip", desc = "Toggle seeing through walls with the camera", alias = { "invisicam" }, run = function()
         local on = LP.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam
         pcall(function() LP.DevCameraOcclusionMode = on and Enum.DevCameraOcclusionMode.Invisicam or Enum.DevCameraOcclusionMode.Zoom end)
-        notify("Camera clip", on and "Camera goes through walls" or "Normal")
+        if on then
+            Active.add("camclip", "Camera through walls", function() pcall(function() LP.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom end) end)
+        else
+            Active.remove("camclip")
+        end
     end })
     add({ name = "freecam", desc = "Toggle free camera", alias = { "fc" }, run = function() setFreecam(not FC.on) end })
     add({ name = "lookat", arg = "player", ask = "Who do you want to look at?", desc = "Point your camera at a player", run = function(p)
@@ -1956,12 +2116,7 @@ do
     add({ name = "noshadows", desc = "Turn shadows off", run = function() Lighting.GlobalShadows = false end })
     add({ name = "shadows", desc = "Turn shadows on", run = function() Lighting.GlobalShadows = true end })
     add({ name = "xray", desc = "Toggle see-through walls", run = function()
-        if next(XRay) then
-            for p in pairs(XRay) do pcall(function() p.LocalTransparencyModifier = 0 end) end
-            XRay = {}
-            notify("X-ray off")
-            return
-        end
+        if next(XRay) then xrayOff() return end
         for _, d in ipairs(workspace:GetDescendants()) do
             if d:IsA("BasePart") then
                 local m = d:FindFirstAncestorOfClass("Model")
@@ -1971,20 +2126,16 @@ do
                 end
             end
         end
-        notify("X-ray on", "Run again to turn off")
+        Active.add("xray", "X-ray", xrayOff)
     end })
     add({ name = "hidenames", desc = "Hide everyone's name tags", run = function()
         for _, p in ipairs(Players:GetPlayers()) do
             local h = p ~= LP and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
             if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end
         end
+        Active.add("names", "Names hidden", showNames)
     end })
-    add({ name = "shownames", desc = "Show name tags again", run = function()
-        for _, p in ipairs(Players:GetPlayers()) do
-            local h = p ~= LP and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-            if h and not Hidden[p] then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
-        end
-    end })
+    add({ name = "shownames", desc = "Show name tags again", run = showNames })
     add({ name = "noparticles", desc = "Turn off particles & effects", run = function()
         local n = 0
         for _, d in ipairs(workspace:GetDescendants()) do
@@ -2034,9 +2185,9 @@ do
     add({ name = "mute", desc = "Mute the game", run = function()
         local u = UGS()
         pcall(function() PrevVol = u.MasterVolume u.MasterVolume = 0 end)
-        notify("Muted", "!unmute to restore")
+        Active.add("mute", "Game muted", function() local u2 = UGS() pcall(function() u2.MasterVolume = PrevVol or 1 end) end)
     end })
-    add({ name = "unmute", desc = "Unmute the game", run = function() local u = UGS() pcall(function() u.MasterVolume = PrevVol or 1 end) end })
+    add({ name = "unmute", desc = "Unmute the game", run = function() local u = UGS() pcall(function() u.MasterVolume = PrevVol or 1 end) Active.remove("mute") end })
     add({ name = "music", usage = "audio id", arg = "value", desc = "Play music by ID", alias = { "play" }, run = function(a)
         local s = SoundService:FindFirstChild("HH_Music")
         local id = a:match("%d+")
@@ -2044,9 +2195,9 @@ do
         s:Stop()
         s.SoundId = "rbxassetid://" .. id
         s:Play()
-        notify("Playing", "Audio " .. id)
+        Active.add("music", "Music " .. id, function() s:Stop() end)
     end })
-    add({ name = "stopmusic", desc = "Stop hub music", run = function() local s = SoundService:FindFirstChild("HH_Music") if s then s:Stop() end end })
+    add({ name = "stopmusic", desc = "Stop hub music", run = function() local s = SoundService:FindFirstChild("HH_Music") if s then s:Stop() end Active.remove("music") end })
 
     ---------------------------------------------------------------- players & social
     add({ name = "friend", arg = "player", ask = "Who do you want to friend?", desc = "Send a friend request", alias = { "fr" }, run = function(p)
@@ -2091,13 +2242,7 @@ do
         local d = EMOTES[e]
         add({ name = e, desc = (d[3] and "Looping " or "Play the ") .. e .. " emote" .. (d[3] and " · !stopanims to stop" or ""), run = function() playAnim(d[1], d[2], d[3]) end })
     end
-    add({ name = "stopanims", desc = "Stop emotes & animations", alias = { "undance" }, run = function()
-        local h = getHum()
-        local an = h and (h:FindFirstChildOfClass("Animator") or h)
-        if an then for _, t in ipairs(an:GetPlayingAnimationTracks()) do t:Stop(0.2) end end
-    end })
-
-    ---------------------------------------------------------------- tools
+    add({ name = "stopanims", desc = "Stop emotes & animations", alias = { "undance" }, run = stopAnims })
     add({ name = "equipall", desc = "Hold every tool at once", run = function()
         local ch = LP.Character
         if not ch then return end
@@ -2119,7 +2264,8 @@ do
             end
         end)
         t.Parent = LP.Backpack
-        notify("Delete tool added", "Only you see the parts disappear")
+        Active.add("deltool", "Delete tool", function() t:Destroy() end)
+        notify("Delete tool added", "Only you see parts disappear · tap the top bar to remove it")
     end })
 
     ---------------------------------------------------------------- server & game
@@ -2171,7 +2317,7 @@ do
         local ok, res = pcall(function() return f() end)
         if ok and res then copy(tostring(res)) notify(a .. " =", tostring(res) .. "  (copied)") else notify("Calc", "Couldn't solve that") end
     end })
-end
+end)()
 
 local function findCommand(c)
     if c == "" then return nil end
@@ -2221,7 +2367,7 @@ pcall(function()
     end)
 end)
 
-do
+;(function()
     local page = makePage("Commands")
     local tb = inputBox(page, "Type a command... e.g. !shaders")
     local hintRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
@@ -2394,10 +2540,10 @@ do
     PageHooks.Commands = function() if not pickCmd then filter(true) end end
     filter(false)
     hint.Text = #Commands .. " commands · tap one or press Enter · works in chat too"
-end
+end)()
 
 ------------------------------------------------------------------ MAIN PAGE
-do
+;(function()
     local page = makePage("Main")
     local hero = new("Frame", { Size = UDim2.new(1, 0, 0, 86), BackgroundColor3 = Theme.Accent, LayoutOrder = nextO(), ClipsDescendants = true, Parent = page }, {
         corner(14), new("UIGradient", { Rotation = 20, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(45, 45, 55)) }) })
@@ -2431,10 +2577,10 @@ do
     section(page, "UTILITY")
     toggle({ parent = page, id = "AntiAFK", text = "Anti-AFK", desc = "Stops the 20 minute idle kick", cb = function(v) State.AntiAFK = v end })
     button(page, "Open Shaders", "Realistic, cartoony, aesthetic, sunset", openShaders, "sun")
-end
+end)()
 
 ------------------------------------------------------------------ VISUALS PAGE
-do
+;(function()
     local page = makePage("Visuals")
     button(page, "Shaders", "Open the shaders window", openShaders, "sun")
     section(page, "WORLD")
@@ -2443,12 +2589,14 @@ do
         setFullbright(v)
     end })
     toggle({ parent = page, id = "ESP", text = "Player ESP", desc = "See players through walls (client-side)", cb = setESP })
+    toggle({ parent = page, text = "Hub Nametags", desc = "Tags over hub users · far away = tap circle to TP", default = true, silentDefault = true,
+        cb = function(v) State.TagsOn = v end })
     section(page, "CAMERA")
     slider(page, "Field of View", 50, 120, workspace.CurrentCamera.FieldOfView, 1, "°", function(v) State.FOV = v end)
-end
+end)()
 
 ------------------------------------------------------------------ FRIENDS PAGE
-do
+;(function()
     local page = makePage("Friends")
     local tb = inputBox(page, "Search players by name...")
     local count = section(page, "IN THIS SERVER")
@@ -2500,10 +2648,10 @@ do
     bind(Players.PlayerAdded, function() if CurrentTab == "Friends" then build(false) end end)
     bind(Players.PlayerRemoving, function() task.defer(function() if CurrentTab == "Friends" then build(false) end end) end)
     PageHooks.Friends = function() build(true) end
-end
+end)()
 
 ------------------------------------------------------------------ PLAYERS PAGE
-do
+;(function()
     local page = makePage("Players")
     local tb = inputBox(page, "Search players...")
     local count = section(page, "PLAYERS")
@@ -2539,10 +2687,10 @@ do
     bind(Players.PlayerAdded, function() if CurrentTab == "Players" then build(false) end end)
     bind(Players.PlayerRemoving, function() task.defer(function() if CurrentTab == "Players" then build(false) end end) end)
     PageHooks.Players = function() build(true) end
-end
+end)()
 
 ------------------------------------------------------------------ PLAYER PAGE
-do
+;(function()
     local page = makePage("Player")
     local h = getHum()
     section(page, "CHARACTER")
@@ -2559,10 +2707,10 @@ do
         notify("Defaults restored")
     end, "user")
     button(page, "Respawn", "Reset your character", function() local hum = getHum() if hum then hum.Health = 0 end end)
-end
+end)()
 
 ------------------------------------------------------------------ SERVER PAGE
-do
+;(function()
     local page = makePage("Server")
     local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page }, {
         new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -2592,10 +2740,10 @@ do
             task.wait(1)
         end
     end)
-end
+end)()
 
 ------------------------------------------------------------------ WAYPOINTS PAGE
-do
+;(function()
     local page = makePage("Waypoints")
     local key = tostring(game.PlaceId)
     Saved.waypoints[key] = Saved.waypoints[key] or {}
@@ -2643,10 +2791,10 @@ do
     end
     build(false)
     SB.wpBuild = build
-end
+end)()
 
 ------------------------------------------------------------------ MUSIC PAGE
-do
+;(function()
     local page = makePage("Music")
     local Music = new("Sound", { Name = "HH_Music", Volume = 0.5, Looped = true, Parent = SoundService })
     onCleanup(function() Music:Destroy() end)
@@ -2707,11 +2855,11 @@ do
     slider(page, "Volume", 0, 100, 50, 1, "%", function(v) Music.Volume = v / 100 * 2 end)
     slider(page, "Speed", 0.5, 2, 1, 0.1, "x", function(v) Music.PlaybackSpeed = v end)
     toggle({ parent = page, text = "Loop", desc = "Repeat when it ends", default = true, silentDefault = true, cb = function(v) Music.Looped = v end })
-end
+end)()
 
 ------------------------------------------------------------------ SETTINGS PAGE
 local StatsPill
-do
+;(function()
     local page = makePage("Settings")
     local UGS
     pcall(function() UGS = UserSettings():GetService("UserGameSettings") end)
@@ -2831,7 +2979,7 @@ do
         if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end
     end)
     unload:FindFirstChildOfClass("TextLabel").TextColor3 = Theme.Bad
-end
+end)()
 
 -- stats overlay
 do
@@ -2847,6 +2995,210 @@ task.spawn(function()
     end
 end)
 end
+
+------------------------------------------------------------------ HUB NAMETAGS (synced between hub users)
+;(function()
+    local OWNER_ID = 9755612419
+    local RELAY = "https://scripts-aktreyhub1.vercel.app/api/relay"
+    local FAR = 90 -- studs; past this a tag shrinks into a clickable profile circle
+    local Tags = {}
+    local HubUsers = { [LP.UserId] = true }
+    local warned = false
+    if State.TagsOn == nil then State.TagsOn = true end
+
+    local OWNER_GRAD = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(235, 40, 60)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(235, 40, 60)) })
+    local USER_GRAD = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 120, 130)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 120, 130)) })
+
+    local function removeTag(plr)
+        local t = Tags[plr]
+        if not t then return end
+        Tags[plr] = nil
+        t.alive = false
+        pcall(function() t.bb:Destroy() end)
+        if t.hum and t.hum.Parent and t.oldDisp and not Hidden[plr] then pcall(function() t.hum.DisplayDistanceType = t.oldDisp end) end
+    end
+
+    local function build(plr, head, hum)
+        local owner = plr.UserId == OWNER_ID
+        local isMe = plr == LP
+        local grad = owner and OWNER_GRAD or USER_GRAD
+        local t = { alive = true, head = head, hum = hum, far = false, snow = {} }
+        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(230, 70), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
+            AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
+        t.bb = bb
+
+        -- full tag
+        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(200, 54),
+            BackgroundColor3 = owner and Color3.fromRGB(40, 10, 16) or Color3.fromRGB(22, 22, 27), Parent = bb }, { corner(16) })
+        new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = full },
+            { corner(16), new("UIGradient", { Color = grad, Rotation = 20, Transparency = NumberSequence.new(0.86, 0.95) }) })
+        local fb = new("Frame", { Name = "Border", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 9, Parent = full }, { corner(15) })
+        local fbs = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Parent = fb })
+        local fbg = new("UIGradient", { Color = grad, Parent = fbs })
+        local fsc = new("UIScale", { Parent = full })
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(40, 40, 48), ZIndex = 3, Parent = full },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local avs = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6, Parent = av })
+        new("UIGradient", { Color = grad, Parent = avs })
+        headshot(av, plr.UserId)
+        label(full, plr.DisplayName, 14, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -62, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+        local tagL = label(full, owner and "" or "Hub User", 12, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -62, 0, 16), ZIndex = 3 })
+        local tagG = new("UIGradient", { Color = grad, Parent = tagL })
+        t.full, t.fsc, t.tagG, t.fbg = full, fsc, tagG, fbg
+
+        if owner then
+            for i = 1, 12 do
+                local f = new("Frame", { Size = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2, Parent = full }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                t.snow[i] = { f = f, x = math.random(), y = math.random(), s = 0.25 + math.random() * 0.35, w = math.random() * 6, sz = 1.5 + math.random() * 2 }
+            end
+            -- types and deletes "Owner" in a loop
+            task.spawn(function()
+                local word = "Owner"
+                while t.alive do
+                    for i = 1, #word do if not t.alive then return end tagL.Text = word:sub(1, i) .. "|" task.wait(0.13) end
+                    for _ = 1, 6 do if not t.alive then return end tagL.Text = word .. ((_ % 2 == 0) and "|" or " ") task.wait(0.3) end
+                    for i = #word - 1, 0, -1 do if not t.alive then return end tagL.Text = word:sub(1, i) .. "|" task.wait(0.07) end
+                    task.wait(0.35)
+                end
+            end)
+        end
+
+        -- far-away circle (clickable to teleport)
+        local bub = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1,
+            GroupTransparency = 1, Visible = false, Parent = bb })
+        local bsc = new("UIScale", { Parent = bub })
+        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Color3.new(1, 1, 1), Parent = bub },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local ringG = new("UIGradient", { Color = grad, Parent = ring })
+        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.fromRGB(30, 30, 36),
+            AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        headshot(pic, plr.UserId)
+        local cap = label(bb, plr.DisplayName, 11, Color3.new(1, 1, 1), Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3),
+            Size = UDim2.fromOffset(160, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
+        t.bub, t.bsc, t.ringG, t.cap = bub, bsc, ringG, cap
+        if not isMe then
+            pic.MouseEnter:Connect(function() play("hover") tw(bsc, 0.25, { Scale = 1.15 }, Enum.EasingStyle.Back) end)
+            pic.MouseLeave:Connect(function() tw(bsc, 0.25, { Scale = 1 }) end)
+            pic.MouseButton1Click:Connect(function()
+                if not t.far then return end
+                play("click")
+                tw(bsc, 0.07, { Scale = 0.85 })
+                task.delay(0.07, function() tw(bsc, 0.4, { Scale = 1 }, Enum.EasingStyle.Elastic) end)
+                tpTo(plr)
+            end)
+        end
+
+        -- pop in
+        fsc.Scale = 0.4
+        full.GroupTransparency = 1
+        tw(fsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+        tw(full, 0.3, { GroupTransparency = 0 })
+        if hum then
+            t.oldDisp = hum.DisplayDistanceType
+            pcall(function() hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
+        end
+        Tags[plr] = t
+    end
+
+    local function setFar(t, far)
+        if t.far == far then return end
+        t.far = far
+        if far then
+            tw(t.full, 0.25, { GroupTransparency = 1 })
+            tw(t.fsc, 0.25, { Scale = 0.6 })
+            t.bub.Visible, t.cap.Visible = true, true
+            t.bsc.Scale = 0.3
+            tw(t.bub, 0.3, { GroupTransparency = 0 })
+            tw(t.bsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+            tw(t.cap, 0.3, { TextTransparency = 0 })
+            task.delay(0.26, function() if t.far then t.full.Visible = false end end)
+        else
+            t.full.Visible = true
+            tw(t.full, 0.3, { GroupTransparency = 0 })
+            tw(t.fsc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+            tw(t.bub, 0.2, { GroupTransparency = 1 })
+            tw(t.bsc, 0.2, { Scale = 0.5 })
+            tw(t.cap, 0.2, { TextTransparency = 1 })
+            task.delay(0.21, function() if not t.far then t.bub.Visible = false t.cap.Visible = false end end)
+        end
+    end
+
+    -- keep tags matched to characters, hub users and distance
+    local acc = 0
+    bind(RunService.Heartbeat, function(dt)
+        acc = acc + dt
+        if acc < 0.25 then return end
+        acc = 0
+        local camPos = workspace.CurrentCamera.CFrame.Position
+        for _, plr in ipairs(Players:GetPlayers()) do
+            local ch = plr.Character
+            local head = ch and ch:FindFirstChild("Head")
+            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+            local want = State.TagsOn and HubUsers[plr.UserId] and head and not Hidden[plr]
+            local t = Tags[plr]
+            if want then
+                if not t or t.head ~= head or not t.bb.Parent then
+                    removeTag(plr)
+                    build(plr, head, hum)
+                    t = Tags[plr]
+                end
+                if t and plr ~= LP then setFar(t, (head.Position - camPos).Magnitude > FAR) end
+            elseif t then
+                removeTag(plr)
+            end
+        end
+        for plr in pairs(Tags) do if not plr.Parent then removeTag(plr) end end
+    end)
+    -- animate gradients + owner snow
+    bind(RunService.RenderStepped, function(dt)
+        local now = tick()
+        for _, t in pairs(Tags) do
+            t.tagG.Offset = Vector2.new(math.sin(now * 1.6) * 0.6, 0)
+            t.fbg.Rotation = (now * 70) % 360
+            t.ringG.Rotation = (now * 120) % 360
+            if not t.far then
+                for _, s in ipairs(t.snow) do
+                    s.y = s.y + s.s * dt
+                    if s.y > 1 then s.y = 0 s.x = math.random() end
+                    s.f.Position = UDim2.new(s.x + math.sin(now * 1.5 + s.w) * 0.02, 0, s.y, 0)
+                    s.f.Size = UDim2.fromOffset(s.sz, s.sz)
+                    s.f.BackgroundTransparency = 0.15 + s.y * 0.6
+                end
+            end
+        end
+    end)
+    bind(Players.PlayerRemoving, removeTag)
+
+    -- sync: tell the relay we're here and learn who else in this server uses the hub
+    local function poll(leave)
+        local url = RELAY .. "?job=" .. HttpService:UrlEncode(game.JobId ~= "" and game.JobId or ("studio-" .. game.PlaceId)) .. "&uid=" .. LP.UserId .. (leave and "&leave=1" or "")
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if leave then return end
+        if ok then
+            local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if ok2 and type(data) == "table" and type(data.users) == "table" then
+                local set = { [LP.UserId] = true }
+                for _, u in ipairs(data.users) do local n = tonumber(u) if n then set[n] = true end end
+                HubUsers = set
+                return
+            end
+        end
+        if not warned then
+            warned = true
+            notify("Nametag sync offline", "Your tag still shows. Other hub users appear once the relay is online.", 6)
+        end
+    end
+    task.spawn(function()
+        while Gui.Parent do
+            poll(false)
+            task.wait(6)
+        end
+    end)
+    onCleanup(function()
+        task.spawn(poll, true)
+        for plr in pairs(Tags) do removeTag(plr) end
+    end)
+end)()
 
 ------------------------------------------------------------------ respawn handling
 bind(LP.CharacterAdded, function(ch)
