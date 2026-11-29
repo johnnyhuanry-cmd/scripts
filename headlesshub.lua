@@ -1268,7 +1268,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v7 · christmas", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v7.1 · christmas", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -4513,7 +4513,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v7 loaded", "Press " .. Saved.key .. " to hide · press ; for the Quick Bar", 5)
+notify("🎄 Headless Hub v7.1 loaded", "Press " .. Saved.key .. " to hide · press ; for the Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
