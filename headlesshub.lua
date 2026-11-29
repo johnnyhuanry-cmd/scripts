@@ -439,9 +439,32 @@ local function toggle(o)
         new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = Color3.new(1, 1, 1), Parent = c }, { corner(9), new("UIGradient", { Color = o.swatch, Rotation = 45 }) })
     end
-    label(c, o.text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(tx, o.desc and 11 or 0), Size = UDim2.new(1, -tx - 66, 0, o.desc and 18 or h) })
+    local rw = o.id and 112 or 66
+    label(c, o.text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(tx, o.desc and 11 or 0), Size = UDim2.new(1, -tx - rw, 0, o.desc and 18 or h) })
     if o.desc then
-        label(c, o.desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(tx, 31), Size = UDim2.new(1, -tx - 66, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(c, o.desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(tx, 31), Size = UDim2.new(1, -tx - rw, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+    end
+    if o.id then -- keybind chip: tap it, then press any key
+        local chip = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -66, 0.5, 0), Size = UDim2.fromOffset(40, 22), BackgroundColor3 = Theme.Card2,
+            AutoButtonColor = false, Text = "", TextSize = 10, Font = Enum.Font.GothamBold, TextColor3 = Theme.Sub, Parent = c }, { corner(7) })
+        local function refreshChip()
+            local k = Saved.binds and Saved.binds[o.id]
+            chip.Text = k and (#k > 5 and k:sub(1, 5) or k) or "KEY"
+            chip.TextColor3 = k and Theme.Accent or Theme.Sub
+            chip.TextTransparency = k and 0 or 0.55
+        end
+        Registry.chips = Registry.chips or {}
+        Registry.chips[o.id] = refreshChip
+        refreshChip()
+        chip.MouseEnter:Connect(function() play("hover") tw(chip, 0.15, { TextTransparency = 0, BackgroundColor3 = Theme.Stroke }) end)
+        chip.MouseLeave:Connect(function() tw(chip, 0.2, { BackgroundColor3 = Theme.Card2 }) refreshChip() end)
+        chip.MouseButton1Click:Connect(function()
+            play("click")
+            Registry.bindWaiting = { id = o.id, text = o.text }
+            chip.Text = "..."
+            chip.TextTransparency = 0
+            notify("Press a key", "for " .. o.text .. " · Backspace removes the bind", 4)
+        end)
     end
     local track = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(44, 24),
         BackgroundColor3 = Theme.Card2, Parent = c }, { corner(12), stroke(Theme.Stroke, 1, 0.2) })
@@ -460,6 +483,11 @@ local function toggle(o)
         visual(0.3)
         if o.id then
             if v then Active.add("t_" .. o.id, o.text, function() obj:Set(false) end) else Active.remove("t_" .. o.id) end
+            if not o.noRemember and Registry.loaded then
+                Saved.on = Saved.on or {}
+                Saved.on[o.id] = v or nil
+                save()
+            end
         end
         if not silent and o.cb then task.spawn(o.cb, v) end
     end
@@ -719,8 +747,8 @@ bind(RunService.RenderStepped, function(dt)
         dir = look * md:Dot(flat) + cam.CFrame.RightVector * md:Dot(right)
     end
     if not UIS:GetFocusedTextBox() then
-        if UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) then dir = dir + Vector3.new(0, 1, 0) end
-        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) then dir = dir - Vector3.new(0, 1, 0) end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) or State.flyUp then dir = dir + Vector3.new(0, 1, 0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.Q) or State.flyDown then dir = dir - Vector3.new(0, 1, 0) end
     end
     if dir.Magnitude > 1 then dir = dir.Unit end
     Fly.vel = Fly.vel:Lerp(dir * State.FlySpeed, math.clamp(dt * 7, 0, 1))
@@ -927,10 +955,12 @@ local function espAttach(plr, ch)
     local hl = new("Highlight", { Adornee = ch, FillColor = Theme.Accent, FillTransparency = 0.78, OutlineColor = Theme.Accent,
         OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = WorldFolder })
     local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head", 5)
-    local bb = new("BillboardGui", { Adornee = head, Size = UDim2.fromOffset(200, 36), StudsOffset = Vector3.new(0, 2.4, 0), AlwaysOnTop = true, Parent = WorldFolder })
+    local bb = new("BillboardGui", { Adornee = head, Size = UDim2.fromOffset(200, 44), StudsOffset = Vector3.new(0, 2.4, 0), AlwaysOnTop = true, Parent = WorldFolder })
     label(bb, plr.DisplayName, 13, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
     local dist = label(bb, "", 11, Theme.Accent, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.6 })
-    ESP.objs[plr] = { hl, bb, dist }
+    local hpBack = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 33), Size = UDim2.fromOffset(60, 4), BackgroundColor3 = Color3.fromRGB(20, 20, 24), BorderSizePixel = 0, Parent = bb }, { corner(2) })
+    local hp = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Good, BorderSizePixel = 0, Parent = hpBack }, { corner(2) })
+    ESP.objs[plr] = { hl, bb, dist, hp }
 end
 local function setESP(v)
     ESP.on = v
@@ -958,6 +988,12 @@ bind(RunService.Heartbeat, function()
     for plr, o in pairs(ESP.objs) do
         local tr = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
         if root and tr and o[3] then o[3].Text = math.floor((tr.Position - root.Position).Magnitude) .. " studs" end
+        local hm = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+        if hm and o[4] then
+            local f = math.clamp(hm.Health / math.max(hm.MaxHealth, 1), 0, 1)
+            o[4].Size = UDim2.fromScale(f, 1)
+            o[4].BackgroundColor3 = Color3.fromRGB(230, 70, 80):Lerp(Theme.Good, f)
+        end
     end
 end)
 
@@ -1230,7 +1266,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v5.2 · premium", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v7 · christmas", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2378,21 +2414,6 @@ local Commands = {
         for _, t in ipairs(LP.Backpack:GetChildren()) do if t:IsA("Tool") then names[#names + 1] = t.Name end end
         notify("Tools (" .. #names .. ")", #names > 0 and table.concat(names, ", ") or "Backpack is empty", 6)
     end })
-    add({ name = "deletetool", desc = "Tool: click parts to delete them (only for you)", alias = { "btools" }, run = function()
-        local t = new("Tool", { Name = "Delete", RequiresHandle = false, CanBeDropped = false, ToolTip = "Click a part to delete it (client-side)" })
-        t.Activated:Connect(function()
-            local p = Mouse.Target
-            if p and not p:IsA("Terrain") then
-                local m = p:FindFirstAncestorOfClass("Model")
-                if not (m and m:FindFirstChildOfClass("Humanoid")) then tpEffect(p.Position) p:Destroy() end
-            end
-        end)
-        t.Parent = LP.Backpack
-        Active.add("deltool", "Delete tool", function() t:Destroy() end)
-        notify("Delete tool added", "Only you see parts disappear · tap the top bar to remove it")
-    end })
-
-    ---------------------------------------------------------------- server & game
     add({ name = "smallserver", desc = "Join the emptiest server", alias = { "small" }, run = function() hop("Asc", "Small server") end })
     add({ name = "copyplaceid", desc = "Copy this game's place ID", run = function() copy(tostring(game.PlaceId)) notify("Copied", tostring(game.PlaceId)) end })
     add({ name = "copyjobid", desc = "Copy this server's job ID", run = function() copy(game.JobId) notify("Copied", "Job ID") end })
@@ -2442,6 +2463,7 @@ local Commands = {
         local sy = State.Sync
         notify("Nametag sync", sy and sy.msg or "Starting...", 5)
     end })
+    add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
     add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
     add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
         if not a:match("^[%d%s%+%-%*/%%%^%(%)%.]+$") then notify("Calc", "Only numbers and + - * / ^ % ( )") return end
@@ -2791,6 +2813,9 @@ end)()
     toggle({ parent = page, id = "InfJump", text = "Infinite Jump", desc = "Jump again in mid-air", cb = function(v) State.InfJump = v end })
     section(page, "UTILITY")
     toggle({ parent = page, id = "AntiAFK", text = "Anti-AFK", desc = "Stops the 20 minute idle kick", cb = function(v) State.AntiAFK = v end })
+    toggle({ parent = page, id = "CtrlTP", text = "Ctrl + Click TP", desc = "Hold Ctrl and click anywhere to teleport", cb = function(v) State.CtrlTP = v end })
+    toggle({ parent = page, id = "AntiVoid", text = "Anti-Void", desc = "Saves you if you fall out of the map", cb = function(v) State.AntiVoid = v end })
+    button(page, "Quick Bar", "Press ; anywhere to type a command instantly", function() if State.openQuickBar then State.openQuickBar() end end, "terminal")
     button(page, "Open Shaders", "Realistic, cartoony, aesthetic, sunset", openShaders, "sun")
 end)()
 
@@ -2967,6 +2992,7 @@ end)()
     local list
     local rows = {}
     local build
+    toggle({ parent = page, id = "Beacons", text = "Show Beacons", desc = "Glowing markers over your saved spots", cb = function(v) State.Beacons = v end })
     button(page, "Save current position", "Stored for this game", function()
         local root = getRoot()
         if not root then return end
@@ -3073,6 +3099,275 @@ end)()
 end)()
 
 ------------------------------------------------------------------ SETTINGS PAGE
+;(function() -- QUICK BAR: press ; anywhere, type a command, Tab completes, Enter runs
+    local OPEN_KEY = function() return Saved.qkey or "Semicolon" end
+    local bar = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(480, 60), AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 40, Parent = Gui }, { corner(18) })
+    innerBorder(bar, 18, 0.05)
+    glowBorder(bar, 18, 39)
+    local sc = new("UIScale", { Parent = bar })
+    local inner = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = bar }, {
+        new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+    local top = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = 0, Parent = inner })
+    local ic = makeIcon("terminal", top, 20, Theme.Accent)
+    ic.Position = UDim2.fromOffset(22, 22)
+    onAccent(function(a) paint(ic, a, 0) end)
+    local box = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 18,
+        Text = "", PlaceholderText = "Type a command...", PlaceholderColor3 = Color3.fromRGB(100, 100, 112), TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = top })
+    new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(58, 22), BackgroundColor3 = Theme.Card2,
+        Text = "TAB ↹", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.GothamBold, Parent = top }, { corner(7) })
+    local rowsF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = inner },
+        { new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local items, selIdx, isOpen = {}, 1, false
+
+    local function setSel(i)
+        if #items == 0 then return end
+        selIdx = ((i - 1) % #items) + 1
+        for k, it in ipairs(items) do
+            local on = k == selIdx
+            tw(it.row, 0.15, { BackgroundTransparency = on and 0 or 1 })
+            it.enter.Visible = on
+        end
+    end
+    local function complete(it)
+        if not it then return end
+        if it.player then
+            local c = parse(box.Text)
+            box.Text = "!" .. c .. " " .. it.player.Name
+        else
+            box.Text = "!" .. it.cmd.name .. ((it.cmd.arg and not it.cmd.optional) and " " or "")
+        end
+        box.CursorPosition = #box.Text + 1
+    end
+    local close
+    local function runIt(it)
+        local text = box.Text
+        if it and not it.player then
+            local c, rest = parse(text)
+            if c ~= it.cmd.name and not (findCommand(c) == it.cmd) then rest = "" end
+            if it.cmd.arg and not it.cmd.optional and rest == "" then complete(it) task.defer(function() box:CaptureFocus() end) return end
+            close()
+            startCommand(it.cmd, rest)
+            return
+        end
+        local c, rest = parse(text)
+        local cmd = findCommand(c)
+        if it and it.player then cmd = findCommand(c) rest = it.player end
+        close()
+        if cmd then startCommand(cmd, rest) elseif c ~= "" then notify("Unknown command", "!" .. c) end
+    end
+    local function rebuild()
+        for _, it in ipairs(items) do it.row:Destroy() end
+        items = {}
+        local text = box.Text:gsub("\t", "")
+        local c, rest = parse(text)
+        local hasSpace = text:find("%s") ~= nil
+        local cmd = hasSpace and findCommand(c)
+        local function addRow(title, sub, data)
+            local row = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1,
+                LayoutOrder = #items + 1, Parent = rowsF }, { corner(10) })
+            local t1 = label(row, title, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -80, 0, 18), RichText = true })
+            label(row, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -80, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            local enter = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(54, 20), BackgroundColor3 = Theme.Accent,
+                BackgroundTransparency = 0.8, Text = "ENTER", TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.GothamBold, Visible = false, Parent = row }, { corner(6) })
+            local _ = t1
+            data.row, data.enter = row, enter
+            items[#items + 1] = data
+            local idx = #items
+            row.MouseEnter:Connect(function() play("hover") setSel(idx) end)
+            row.MouseButton1Click:Connect(function() play("click") runIt(data) end)
+        end
+        if cmd and cmd.arg == "player" then
+            local q = rest:lower()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if #items >= 6 then break end
+                if p ~= LP and (q == "" or p.Name:lower():find(q, 1, true) or p.DisplayName:lower():find(q, 1, true)) then
+                    addRow(p.DisplayName, "@" .. p.Name .. " · !" .. cmd.name, { player = p })
+                end
+            end
+        elseif c ~= "" then
+            local pre, mid = {}, {}
+            for _, cm in ipairs(Commands) do
+                if cm.name:sub(1, #c) == c then pre[#pre + 1] = cm elseif cm.name:find(c, 1, true) or cm.desc:lower():find(c, 1, true) then mid[#mid + 1] = cm end
+            end
+            for _, list in ipairs({ pre, mid }) do
+                for _, cm in ipairs(list) do
+                    if #items >= 6 then break end
+                    addRow("!" .. cm.name .. (cm.arg and (' <font color="#8a8a96">&lt;' .. (cm.usage or cm.arg) .. '&gt;</font>') or ""), cm.desc, { cmd = cm })
+                end
+            end
+        end
+        setSel(1)
+    end
+    close = function()
+        if not isOpen then return end
+        isOpen = false
+        play("close")
+        tw(bar, 0.2, { GroupTransparency = 1 })
+        tw(sc, 0.2, { Scale = 0.96 })
+        task.delay(0.21, function() if not isOpen then bar.Visible = false end end)
+        if box:IsFocused() then box:ReleaseFocus() end
+    end
+    local function open()
+        if isOpen then return end
+        isOpen = true
+        play("open")
+        bar.Visible = true
+        bar.GroupTransparency = 1
+        sc.Scale = 0.92
+        tw(bar, 0.25, { GroupTransparency = 0 })
+        tw(sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+        task.defer(function()
+            box:CaptureFocus()
+            task.wait()
+            box.Text = ""
+            rebuild()
+        end)
+    end
+    State.openQuickBar = open
+    box:GetPropertyChangedSignal("Text"):Connect(function()
+        if box.Text:find("\t") then
+            box.Text = box.Text:gsub("\t", "")
+            complete(items[selIdx])
+            return
+        end
+        rebuild()
+    end)
+    box.FocusLost:Connect(function(enter)
+        if enter then runIt(items[selIdx]) else task.delay(0.05, function() if isOpen and not box:IsFocused() then close() end end) end
+    end)
+    bind(UIS.InputBegan, function(i, gp)
+        if i.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        if isOpen and box:IsFocused() then
+            if i.KeyCode == Enum.KeyCode.Down then setSel(selIdx + 1)
+            elseif i.KeyCode == Enum.KeyCode.Up then setSel(selIdx - 1)
+            elseif i.KeyCode == Enum.KeyCode.Escape then close() end
+            return
+        end
+        if gp or UIS:GetFocusedTextBox() then return end
+        if i.KeyCode.Name == OPEN_KEY() then open() end
+    end)
+end)()
+
+;(function() -- toggle keybinds: tap the key chip on any toggle, then press a key
+    Saved.binds = Saved.binds or {}
+    bind(UIS.InputBegan, function(i, gp)
+        if i.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        local w = Registry.bindWaiting
+        if w then
+            Registry.bindWaiting = nil
+            local k = i.KeyCode.Name
+            if k == "Escape" or k == "Backspace" then
+                Saved.binds[w.id] = nil
+                notify("Keybind removed", w.text)
+            elseif k == Saved.key then
+                notify("That key is taken", k .. " shows / hides the hub")
+            else
+                for id, key in pairs(Saved.binds) do if key == k then Saved.binds[id] = nil end end
+                Saved.binds[w.id] = k
+                notify("Keybind set", w.text .. " → " .. k)
+            end
+            save()
+            for _, f in pairs(Registry.chips or {}) do pcall(f) end
+            return
+        end
+        if gp or UIS:GetFocusedTextBox() then return end
+        local k = i.KeyCode.Name
+        for id, key in pairs(Saved.binds) do
+            if key == k and Toggles[id] then
+                local t = Toggles[id]
+                play(t.Value and "off" or "on")
+                t:Set(not t.Value)
+            end
+        end
+    end)
+end)()
+
+;(function() -- mobile fly buttons (up / down) while flying on a touch screen
+    if not UIS.TouchEnabled then return end
+    local holder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -120, 1, -150), Size = UDim2.fromOffset(60, 132), BackgroundTransparency = 1, Visible = false, Parent = Gui })
+    local function mk(y, rot, flag)
+        local b = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(60, 60), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.15, Parent = holder },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(Theme.Accent, 1.5, 0.2) })
+        local ic = makeIcon("chev", b, 22, Color3.new(1, 1, 1))
+        ic.Position = UDim2.fromScale(0.5, 0.5)
+        ic.Rotation = rot
+        b.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then State[flag] = true tw(b, 0.1, { BackgroundColor3 = Theme.Accent }) end end)
+        b.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then State[flag] = false tw(b, 0.2, { BackgroundColor3 = Theme.Bar }) end end)
+    end
+    mk(0, -90, "flyUp")
+    mk(72, 90, "flyDown")
+    task.spawn(function() while Gui.Parent do holder.Visible = State.Fly == true task.wait(0.2) end end)
+end)()
+
+;(function() -- Ctrl + Click teleport, anti-void, waypoint beacons
+    bind(Mouse.Button1Down, function()
+        if not State.CtrlTP or not (UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)) then return end
+        local root, hit = getRoot(), Mouse.Hit
+        if not (root and hit) then return end
+        State.LastPos = root.CFrame
+        local pos = hit.Position + Vector3.new(0, 3, 0)
+        local lv = root.CFrame.LookVector
+        root.CFrame = CFrame.new(pos, pos + Vector3.new(lv.X, 0, lv.Z + 1e-3))
+        root.AssemblyLinearVelocity = Vector3.new()
+        tpEffect(hit.Position + Vector3.new(0, 0.1, 0))
+    end)
+    local safeT, lastSafe = 0, nil
+    bind(RunService.Heartbeat, function(dt)
+        if not State.AntiVoid then return end
+        local root, hum = getRoot(), getHum()
+        if not (root and hum) then return end
+        safeT = safeT + dt
+        if safeT > 0.5 then
+            safeT = 0
+            if hum.FloorMaterial ~= Enum.Material.Air then lastSafe = root.CFrame end
+        end
+        if root.Position.Y < workspace.FallenPartsDestroyHeight + 40 and lastSafe then
+            root.AssemblyLinearVelocity = Vector3.new()
+            root.CFrame = lastSafe + Vector3.new(0, 4, 0)
+            notify("Anti-Void", "Caught you before you fell out of the map")
+        end
+    end)
+    local beacons = {}
+    local function clearBeacons() for _, b in pairs(beacons) do pcall(function() b.part:Destroy() end) end beacons = {} end
+    onCleanup(clearBeacons)
+    task.spawn(function()
+        while Gui.Parent do
+            if State.Beacons then
+                local list = Saved.waypoints[tostring(game.PlaceId)] or {}
+                local want = {}
+                for i, w in ipairs(list) do
+                    local key = i .. "|" .. w.n .. "|" .. math.floor(w.x) .. "|" .. math.floor(w.z)
+                    want[key] = true
+                    if not beacons[key] then
+                        local p = new("Part", { Name = "HH_Beacon", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+                            Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Theme.Accent, Transparency = 0.75, Size = Vector3.new(60, 1.2, 1.2),
+                            CFrame = CFrame.new(w.x, w.y + 27, w.z) * CFrame.Angles(0, 0, math.pi / 2), Parent = workspace.CurrentCamera })
+                        local bb = new("BillboardGui", { Adornee = p, Size = UDim2.fromOffset(160, 36), StudsOffsetWorldSpace = Vector3.new(0, 32, 0), AlwaysOnTop = true, Parent = WorldFolder })
+                        label(bb, "📍 " .. w.n, 14, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4 })
+                        local d = label(bb, "", 11, Theme.Accent, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
+                        beacons[key] = { part = p, bb = bb, d = d, pos = Vector3.new(w.x, w.y, w.z) }
+                    end
+                end
+                for key, b in pairs(beacons) do
+                    if not want[key] then pcall(function() b.part:Destroy() b.bb:Destroy() end) beacons[key] = nil end
+                end
+                local root = getRoot()
+                for _, b in pairs(beacons) do
+                    if root then b.d.Text = math.floor((b.pos - root.Position).Magnitude) .. " studs" end
+                    b.part.Transparency = 0.7 + math.sin(tick() * 2) * 0.1
+                end
+            elseif next(beacons) then
+                for _, b in pairs(beacons) do pcall(function() b.part:Destroy() b.bb:Destroy() end) end
+                beacons = {}
+            end
+            task.wait(0.3)
+        end
+    end)
+end)()
+
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
     local tb = inputBox(page, "Search settings & commands...")
@@ -3241,6 +3536,25 @@ local StatsPill
             for j, r in ipairs(rings) do tw(r, 0.2, { Transparency = j == i and 0 or 1 }) end
             accName.Text = a[1]
             setAccent(i)
+        end)
+    end
+    toggle({ parent = page, text = "Remember Toggles", desc = "Turn your toggles back on next time you load", default = Saved.remember ~= false, silentDefault = true,
+        cb = function(v) Saved.remember = v save() end })
+    do
+        local kc2 = card(page, 46)
+        hoverable(kc2)
+        label(kc2, "Quick Bar Key", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
+        local kp2 = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(84, 26), BackgroundColor3 = Theme.Card2,
+            Text = Saved.qkey or "Semicolon", TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 11, Parent = kc2 }, { corner(8) })
+        local waiting2 = false
+        kc2.MouseButton1Click:Connect(function() play("click") waiting2 = true kp2.Text = "press..." end)
+        bind(UIS.InputBegan, function(i)
+            if waiting2 and i.UserInputType == Enum.UserInputType.Keyboard then
+                waiting2 = false
+                Saved.qkey = i.KeyCode.Name
+                kp2.Text = Saved.qkey
+                save()
+            end
         end)
     end
     toggle({ parent = page, text = "Christmas Intro Song", desc = "Jingle Bells when the hub loads, then fades out", default = Saved.xmasSong ~= false, silentDefault = true,
@@ -4051,4 +4365,14 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("Headless Hub v5.2 loaded", "Press " .. Saved.key .. " to hide · try !shaders in Commands", 4.5)
+notify("🎄 Headless Hub v7 loaded", "Press " .. Saved.key .. " to hide · press ; for the Quick Bar", 5)
+Registry.loaded = true
+if Saved.remember ~= false and type(Saved.on) == "table" then
+    task.delay(1.2, function()
+        local n = 0
+        for id in pairs(Saved.on) do
+            if Toggles[id] and not Toggles[id].Value then Toggles[id]:Set(true) n = n + 1 end
+        end
+        if n > 0 then notify("Restored " .. n .. " toggle" .. (n == 1 and "" or "s"), "Turn off \"Remember Toggles\" in Settings to stop this") end
+    end)
+end
