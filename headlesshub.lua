@@ -29,7 +29,7 @@ local function onCleanup(fn) Cleanups[#Cleanups + 1] = fn end
 
 ------------------------------------------------------------------ save data
 local SAVE_FILE = "HeadlessHub_v5.json"
-local Saved = { accent = 1, uiSounds = true, uiVol = 0.6, key = "K", waypoints = {} }
+local Saved = { accent = 7, xmasSong = true, uiSounds = true, uiVol = 0.6, key = "K", waypoints = {} }
 pcall(function()
     if isfile and readfile and isfile(SAVE_FILE) then
         local d = HttpService:JSONDecode(readfile(SAVE_FILE))
@@ -60,8 +60,12 @@ local ACCENTS = {
     { "Mint",    Color3.fromRGB(55, 210, 150) },
     { "Amber",   Color3.fromRGB(255, 170, 60) },
     { "Snow",    Color3.fromRGB(225, 225, 235) },
+    { "Christmas", Color3.fromRGB(215, 35, 50) },
 }
-Theme.Accent = (ACCENTS[Saved.accent] or ACCENTS[1])[2]
+if not Saved.xmas2026 then Saved.accent = 7 Saved.xmas2026 = true end -- switch everyone to the Christmas theme once
+Theme.Accent = (ACCENTS[Saved.accent] or ACCENTS[7])[2]
+Theme.Green = Color3.fromRGB(40, 170, 90)
+Theme.Gold = Color3.fromRGB(255, 200, 70)
 local AccentHooks = {}
 local function onAccent(fn) AccentHooks[#AccentHooks + 1] = fn pcall(fn, Theme.Accent) end
 local function setAccent(i)
@@ -281,7 +285,7 @@ notify = function(title, text, dur)
     local card = new("CanvasGroup", { Size = UDim2.fromOffset(290, h), Position = UDim2.fromOffset(-40, 0), GroupTransparency = 1,
         BackgroundColor3 = Theme.Card, Parent = wrap }, { corner(12) })
     innerBorder(card, 12, 0.2)
-    new("Frame", { Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = card }, { corner(2) })
+    new("Frame", { Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = (toastN % 2 == 0) and Theme.Green or Theme.Accent, BorderSizePixel = 0, Parent = card }, { corner(2) })
     label(card, title, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(22, text and 10 or 0), Size = UDim2.new(1, -32, 0, text and 18 or h) })
     if text then
         label(card, text, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(22, 30), Size = UDim2.new(1, -32, 0, 22), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
@@ -828,7 +832,7 @@ local function hideObj(d, on, rec)
     pcall(function()
         if d:IsA("BasePart") or d:IsA("Decal") then
             d.LocalTransparencyModifier = on and 1 or 0
-        elseif d:IsA("Sound") then
+        elseif d:IsA("Sound") or d:IsA("AudioPlayer") or d:IsA("AudioDeviceInput") then
             if on then
                 if rec.snd[d] == nil then rec.snd[d] = d.Volume end
                 d.Volume = 0
@@ -858,6 +862,10 @@ local function hidePlayer(plr, quiet)
     Hidden[plr] = rec
     State.updHidden()
     if plr.Character then hookHiddenChar(rec, plr.Character) end
+    -- voice chat: new audio API (AudioDeviceInput lives on the Player) + classic voice
+    rec.prec = { snd = {}, en = {} }
+    for _, d in ipairs(plr:GetDescendants()) do hideObj(d, true, rec.prec) end
+    pcall(function() game:GetService("VoiceChatInternal"):SubscribePause(plr.UserId, true) end)
     rec.cconn = plr.CharacterAdded:Connect(function(ch) task.wait(0.1) hookHiddenChar(rec, ch) end)
     if not quiet then notify("Player hidden", plr.DisplayName .. " is now invisible and muted for you.") end
 end
@@ -869,6 +877,8 @@ local function unhidePlayer(plr, quiet)
     if rec.dconn then rec.dconn:Disconnect() end
     if rec.cconn then rec.cconn:Disconnect() end
     if plr.Character then for _, d in ipairs(plr.Character:GetDescendants()) do hideObj(d, false, rec) end end
+    if rec.prec then for _, d in ipairs(plr:GetDescendants()) do hideObj(d, false, rec.prec) end end
+    pcall(function() game:GetService("VoiceChatInternal"):SubscribePause(plr.UserId, false) end)
     if not quiet then notify("Player visible", plr.DisplayName .. " can be seen again.") end
 end
 State.unhide = unhidePlayer
@@ -877,10 +887,12 @@ bind(RunService.Heartbeat, function(dt)
     hideTick = hideTick + dt
     if hideTick < 0.5 then return end
     hideTick = 0
-    for plr in pairs(Hidden) do
+    for plr, rec in pairs(Hidden) do
+        if rec.prec then for _, d in ipairs(plr:GetDescendants()) do if d:IsA("AudioDeviceInput") and d.Volume ~= 0 then hideObj(d, true, rec.prec) end end end
         if plr.Character then
             for _, d in ipairs(plr.Character:GetDescendants()) do
-                if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 1 then d.LocalTransparencyModifier = 1 end
+                if d:IsA("BasePart") and d.LocalTransparencyModifier ~= 1 then d.LocalTransparencyModifier = 1
+                elseif (d:IsA("Sound") or d:IsA("AudioPlayer")) and d.Volume ~= 0 then hideObj(d, true, Hidden[plr]) end
             end
         end
     end
@@ -1176,7 +1188,7 @@ do
 Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(44, 44),
     BackgroundColor3 = Color3.new(1, 1, 1), Parent = Side }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 local LogoGrad = new("UIGradient", { Parent = Logo })
-onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(1, a) }) end)
+onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(0.7, Theme.Green), ColorSequenceKeypoint.new(1, a) }) end)
 local LogoInner = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39),
     BackgroundColor3 = Color3.fromRGB(30, 30, 36), Parent = Logo }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(140, 140, 150)) }) })
@@ -1201,6 +1213,13 @@ local haloGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = 
 local spark = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(29, 6), Size = UDim2.fromOffset(3.5, 3.5), Rotation = 45,
     BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = LogoIcon })
 onAccent(function(a) haloStroke.Color = a haloGlow.BackgroundColor3 = a end)
+do -- santa hat floating with the halo
+    local hat = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(8, 2), Size = UDim2.fromOffset(20, 15), Rotation = 14, BackgroundTransparency = 1, Parent = halo })
+    new("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(14, 10), BackgroundColor3 = Color3.fromRGB(210, 30, 45), BorderSizePixel = 0, Parent = hat }, { corner(6) })
+    new("Frame", { Position = UDim2.fromOffset(11, 0), Size = UDim2.fromOffset(8, 6), Rotation = 35, BackgroundColor3 = Color3.fromRGB(210, 30, 45), BorderSizePixel = 0, Parent = hat }, { corner(3) })
+    new("Frame", { Position = UDim2.fromOffset(16, -3), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    new("Frame", { Position = UDim2.fromOffset(1, 11), Size = UDim2.fromOffset(18, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { corner(2) })
+end
 bind(RunService.RenderStepped, function()
     local t = tick()
     halo.Position = UDim2.fromOffset(19.5, 9.5 + math.sin(t * 2.4) * 1.3)
@@ -1246,7 +1265,7 @@ local function glowBorder(target, r, z)
     local grad = new("UIGradient", { Parent = g, Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.25, 0.9), NumberSequenceKeypoint.new(0.5, 0.35),
         NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 0.15) }) })
-    onAccent(function(a) grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, a) }) end)
+    onAccent(function(a) grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.66, Theme.Green), ColorSequenceKeypoint.new(1, a) }) end)
     local ts = target:FindFirstChildOfClass("UIScale")
     bind(RunService.RenderStepped, function(dt)
         g.Visible = target.Visible
@@ -1271,11 +1290,11 @@ local function addMotes(parent, height, count)
         if not parent.Visible then return end
         local t0 = tick()
         for _, m in ipairs(motes) do
-            m.y = m.y - m.s * dt
-            if m.y < 0 then m.y = 1 m.x = math.random() end
+            m.y = m.y + m.s * dt
+            if m.y > 1 then m.y = 0 m.x = math.random() end
             m.f.Position = UDim2.new(m.x + math.sin(t0 * 0.8 + m.p) * 0.015, 0, 0, m.y * height)
             m.f.Size = UDim2.fromOffset(m.sz, m.sz)
-            m.f.BackgroundTransparency = 0.3 + 0.68 * (1 - m.y)
+            m.f.BackgroundTransparency = 0.15 + 0.75 * m.y
         end
     end)
 end
@@ -1299,6 +1318,21 @@ local PanelScale = new("UIScale", { Parent = Panel })
         blobs[1].Position = UDim2.new(0.2 + math.sin(t) * 0.15, 0, 0.25 + math.cos(t * 0.8) * 0.12, 0)
         blobs[2].Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.15, 0, 0.55 + math.sin(t * 1.1) * 0.15, 0)
         blobs[3].Position = UDim2.new(0.35 + math.sin(t * 0.6 + 2) * 0.2, 0, 0.9 + math.cos(t * 0.9) * 0.08, 0)
+    end)
+end)()
+;(function() -- twinkling christmas lights across the top of the panel
+    local cols = { Color3.fromRGB(235, 45, 60), Color3.fromRGB(45, 190, 95), Color3.fromRGB(255, 200, 70), Color3.fromRGB(70, 150, 255) }
+    local bulbs = {}
+    new("Frame", { Position = UDim2.new(0, 10, 0, 3), Size = UDim2.new(1, -20, 0, 1), BackgroundColor3 = Color3.fromRGB(30, 70, 40), BorderSizePixel = 0, ZIndex = 40, Parent = Panel })
+    for i = 1, 14 do
+        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((i - 0.5) / 14, 0, 0, 3 + (i % 2) * 2), Size = UDim2.fromOffset(5, 7),
+            BackgroundColor3 = cols[(i - 1) % 4 + 1], BorderSizePixel = 0, ZIndex = 41, Parent = Panel }, { corner(3) })
+        bulbs[i] = b
+    end
+    bind(RunService.RenderStepped, function()
+        if not Panel.Visible then return end
+        local t = tick()
+        for i, b in ipairs(bulbs) do b.BackgroundTransparency = (math.sin(t * 3 + i * 1.7) + 1) * 0.3 end
     end)
 end)()
 local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
@@ -1500,6 +1534,30 @@ local ExpBtn = new("TextButton", { Text = "", AutoButtonColor = false, Position 
 local ExpIc = makeIcon("chev", ExpBtn, 14, Theme.Sub)
 ExpIc.Position = UDim2.fromOffset(20, 13)
 local FULL_H = y + 34
+do -- snow piled on top of the sidebar + christmas lights down its side
+    local cap = new("Frame", { Position = UDim2.fromOffset(4, -4), Size = UDim2.new(1, -8, 0, 9), BackgroundColor3 = Color3.fromRGB(245, 248, 255), BorderSizePixel = 0, ZIndex = 5, Parent = SideWrap }, { corner(5) })
+    for i, p in ipairs({ { 0.2, 7 }, { 0.5, 10 }, { 0.8, 7 } }) do
+        new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(p[1], 0, 0, 2), Size = UDim2.fromOffset(p[2] + 4, p[2]), BackgroundColor3 = Color3.fromRGB(245, 248, 255),
+            BorderSizePixel = 0, ZIndex = 5, Parent = cap }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local _ = i
+    end
+    new("Frame", { Position = UDim2.fromOffset(14, 7), Size = UDim2.fromOffset(4, 6), BackgroundColor3 = Color3.fromRGB(245, 248, 255), BorderSizePixel = 0, ZIndex = 5, Parent = cap }, { corner(2) })
+    local cols = { Color3.fromRGB(235, 45, 60), Color3.fromRGB(45, 190, 95), Color3.fromRGB(255, 200, 70), Color3.fromRGB(70, 150, 255) }
+    local bulbs = {}
+    for i = 1, math.floor((FULL_H - 80) / 36) do
+        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(-2, 70 + (i - 1) * 36), Size = UDim2.fromOffset(6, 8),
+            BackgroundColor3 = cols[(i - 1) % 4 + 1], BorderSizePixel = 0, ZIndex = 5, Parent = SideWrap }, { corner(3) })
+        bulbs[i] = { b = b, y = 70 + (i - 1) * 36 }
+    end
+    bind(RunService.RenderStepped, function()
+        local t = tick()
+        local h = SideWrap.Size.Y.Offset
+        for i, e in ipairs(bulbs) do
+            e.b.Visible = e.y < h - 16
+            e.b.BackgroundTransparency = (math.sin(t * 2.6 + i * 2.1) + 1) * 0.3
+        end
+    end)
+end
 do -- shrink the whole sidebar on short screens so nothing gets cut off
     local sc = new("UIScale", { Parent = SideWrap })
     local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.Y - 30) / FULL_H, 0.6, 1) end
@@ -2368,7 +2426,7 @@ local Commands = {
     end })
     add({ name = "hidehub", desc = "Hide the hub (press your key to show)", run = function() if SB.setVisible then SB.setVisible(false) end end })
     add({ name = "unload", desc = "Turn everything off & remove the hub", alias = { "destroy" }, run = function() if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end end })
-    add({ name = "theme", usage = "color", arg = "value", desc = "violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
+    add({ name = "theme", usage = "color", arg = "value", desc = "christmas, violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
         a = a:lower()
         for i, c in ipairs(ACCENTS) do
             if c[1]:lower():sub(1, #a) == a then setAccent(i) notify("Theme", c[1]) return end
@@ -2415,17 +2473,23 @@ local function parse(text)
     return (cmd or ""):lower(), rest or ""
 end
 local function startCommand(cmd, argText)
-    if cmd.arg == "player" then
-        local p, err = findPlayer(argText)
-        if p then cmd.run(p) else notify("Player not found", err) end
-    else
-        cmd.run(argText)
-    end
+    -- every command runs protected: if something breaks you get a message instead of a silent fail
+    local ok, err = pcall(function()
+        if cmd.arg == "player" and typeof(argText) ~= "Instance" then
+            local p, e = findPlayer(argText)
+            if p then cmd.run(p) else notify("Player not found", e) end
+        else
+            cmd.run(argText or "")
+        end
+    end)
+    if not ok then notify("!" .. cmd.name .. " hit an error", (tostring(err):gsub("^.-:%d+: ", "")), 6) end
 end
 local lastChat, lastChatT = "", 0
 local function runChat(msg)
+    if type(msg) ~= "string" then return end
+    msg = msg:gsub("^%s+", ""):gsub("%s+$", "")
     if msg:sub(1, 1) ~= "!" then return end
-    if msg == lastChat and tick() - lastChatT < 0.6 then return end
+    if msg == lastChat and tick() - lastChatT < 2 then return end
     lastChat, lastChatT = msg, tick()
     local c, rest = parse(msg)
     local cmd = findCommand(c)
@@ -2433,12 +2497,39 @@ local function runChat(msg)
     if cmd.arg and not cmd.optional and rest == "" then notify("Usage", "!" .. cmd.name .. " <" .. (cmd.usage or cmd.arg) .. ">") return end
     startCommand(cmd, rest)
 end
+-- chat commands: listen every way Roblox offers, so "!command" works in any game
 bind(LP.Chatted, runChat)
 pcall(function()
     local TCS = game:GetService("TextChatService")
+    bind(TCS.SendingMessage, function(m) runChat(m.Text) end)
     bind(TCS.MessageReceived, function(m)
         if m.TextSource and m.TextSource.UserId == LP.UserId then runChat(m.Text) end
     end)
+end)
+task.spawn(function() -- also read the chat box itself (catches games where the events above don't fire)
+    local hooked = setmetatable({}, { __mode = "k" })
+    local function hook(tb)
+        if hooked[tb] then return end
+        hooked[tb] = true
+        local last = ""
+        bind(tb:GetPropertyChangedSignal("Text"), function() if tb.Text ~= "" then last = tb.Text end end)
+        bind(tb.FocusLost, function(enter)
+            if enter then runChat(last) end
+            last = ""
+        end)
+    end
+    while Gui.Parent do
+        pcall(function()
+            local roots = {}
+            local cg = game:GetService("CoreGui")
+            roots[#roots + 1] = cg:FindFirstChild("ExperienceChat")
+            roots[#roots + 1] = LP:FindFirstChild("PlayerGui") and LP.PlayerGui:FindFirstChild("Chat")
+            for _, r in ipairs(roots) do
+                if r then for _, d in ipairs(r:GetDescendants()) do if d:IsA("TextBox") then hook(d) end end end
+            end
+        end)
+        task.wait(3)
+    end
 end)
 
 ;(function()
@@ -2531,7 +2622,7 @@ end)
             else
                 local cmd = pickCmd
                 pill(r, cmd.name == "unhide" and "Show" or (cmd.name == "hide" and "Hide" or "Go"), -10, 56, Theme.Accent, function()
-                    cmd.run(p)
+                    startCommand(cmd, p)
                     tb.Text = ""
                 end)
             end
@@ -2585,7 +2676,7 @@ end)
                 tb.Text = "!" .. e.cmd.name .. " "
                 if not UIS.TouchEnabled then tb:CaptureFocus() tb.CursorPosition = #tb.Text + 1 end
             else
-                e.cmd.run("")
+                startCommand(e.cmd, "")
                 tb.Text = ""
             end
         end)
@@ -2596,7 +2687,7 @@ end)
         local c, rest = parse(tb.Text)
         if pickCmd then
             local list = buildPick(rest)
-            if #list == 1 then pickCmd.run(list[1]) tb.Text = ""
+            if #list == 1 then startCommand(pickCmd, list[1]) tb.Text = ""
             elseif rest ~= "" then startCommand(pickCmd, rest) tb.Text = "" end
             return
         end
@@ -3152,6 +3243,8 @@ local StatsPill
             setAccent(i)
         end)
     end
+    toggle({ parent = page, text = "Christmas Intro Song", desc = "Jingle Bells when the hub loads, then fades out", default = Saved.xmasSong ~= false, silentDefault = true,
+        cb = function(v) Saved.xmasSong = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover and click sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
 
@@ -3860,6 +3953,26 @@ end
 ENV.HeadlessHubCleanup = cleanup
 
 ------------------------------------------------------------------ intro
+-- christmas song: plays while the hub loads, then slowly fades out
+if Saved.xmasSong ~= false then
+    task.spawn(function()
+        local song = new("Sound", { Name = "HH_XmasSong", Volume = 0, Looped = false, Parent = SoundService })
+        local IDS = { 1836605892, 1839945406, 1837467036, 9038467424 } -- Jingle Bells versions from Roblox's licensed library
+        for _, id in ipairs(IDS) do
+            song.SoundId = "rbxassetid://" .. id
+            local t0 = tick()
+            while not song.IsLoaded and tick() - t0 < 2.5 do task.wait(0.05) end
+            if song.IsLoaded then break end
+        end
+        if not song.IsLoaded then song:Destroy() return end
+        song:Play()
+        tw(song, 1.2, { Volume = 0.55 }, Enum.EasingStyle.Sine)
+        task.wait(6.5) -- the hub is fully loaded by now
+        tw(song, 5, { Volume = 0 }, Enum.EasingStyle.Sine)
+        task.wait(5.1)
+        song:Destroy()
+    end)
+end
 for _, b in pairs(TabBtns) do b.icScale.Scale = 0 end
 LogoScale.Scale = 0
 do
@@ -3871,18 +3984,57 @@ do
         { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
     addMotes(splash, 128, 14)
     local title = label(splash, "HEADLESS HUB", 28, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Center })
-    local tg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Theme.Accent) }), Parent = title })
-    label(splash, "welcome back, " .. LP.DisplayName, 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    local tg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 35, 50)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Theme.Green) }), Parent = title })
+    label(splash, "🎄 Merry Christmas, " .. LP.DisplayName .. "! 🎄", 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
     local track = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(1, -80, 0, 4), BackgroundColor3 = Theme.Card2, Parent = splash }, { corner(2) })
-    local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = track }, { corner(2) })
+    track.Size = UDim2.new(1, -80, 0, 8)
+    local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, Parent = track }, { corner(4) })
+    do -- candy cane stripes
+        local kp = {}
+        for i = 0, 7 do
+            local red = i % 2 == 0
+            kp[#kp + 1] = ColorSequenceKeypoint.new(i / 8, red and Color3.fromRGB(215, 35, 50) or Color3.new(1, 1, 1))
+            kp[#kp + 1] = ColorSequenceKeypoint.new(math.min((i + 1) / 8 - 0.001, 1), red and Color3.fromRGB(215, 35, 50) or Color3.new(1, 1, 1))
+        end
+        kp[#kp] = ColorSequenceKeypoint.new(1, kp[#kp].Value)
+        local okKp, cs = pcall(ColorSequence.new, kp)
+        if okKp then
+            local g = new("UIGradient", { Color = cs, Rotation = 0, Parent = fill })
+            tw(g, 1.4, { Offset = Vector2.new(0.25, 0) }, Enum.EasingStyle.Linear)
+        else
+            fill.BackgroundColor3 = Color3.fromRGB(215, 35, 50)
+        end
+    end
+    -- gentle full-screen snowfall while loading
+    local snowLayer = new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 29, Parent = Gui })
+    local flakes = {}
+    for i = 1, 70 do
+        local sz = 2 + math.random() * 4
+        flakes[i] = { f = new("Frame", { Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1 + math.random() * 0.4, BorderSizePixel = 0,
+            ZIndex = 29, Parent = snowLayer }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), x = math.random(), y = math.random() - 0.2, s = 0.12 + math.random() * 0.2, w = math.random() * 6 }
+    end
+    local snowConn = RunService.RenderStepped:Connect(function(dt)
+        local t = tick()
+        for _, fl in ipairs(flakes) do
+            fl.y = fl.y + fl.s * dt
+            if fl.y > 1.05 then fl.y = -0.05 fl.x = math.random() end
+            fl.f.Position = UDim2.fromScale(fl.x + math.sin(t + fl.w) * 0.01, fl.y)
+        end
+    end)
+    tw(snowLayer, 0.6, { GroupTransparency = 0 })
+    State.endSnow = function()
+        tw(snowLayer, 1.5, { GroupTransparency = 1 })
+        task.delay(1.6, function() snowConn:Disconnect() snowLayer:Destroy() end)
+    end
     tw(splash, 0.35, { GroupTransparency = 0 })
     tw(ss, 0.55, { Scale = 1 }, Enum.EasingStyle.Back)
     tg.Offset = Vector2.new(-1, 0)
     tw(tg, 1.3, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine)
     tw(fill, 1.1, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
     play("open")
-    task.wait(1.35)
+    task.wait(2.2)
     tw(splash, 0.35, { GroupTransparency = 1 })
+    if State.endSnow then State.endSnow() end
     tw(ss, 0.35, { Scale = 1.08 })
     task.delay(0.36, function() splash:Destroy() end)
     local _ = tint
