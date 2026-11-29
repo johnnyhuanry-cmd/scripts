@@ -274,9 +274,9 @@ end
 ------------------------------------------------------------------ notifications
 local notify
 do
-local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 60), Size = UDim2.fromOffset(290, 400),
+local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(290, 400),
     BackgroundTransparency = 1, Parent = Gui }, {
-    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Top, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local toastN = 0
 notify = function(title, text, dur)
@@ -311,7 +311,7 @@ end
 local Active = {}
 local Registry = { hub = {} } -- searchable settings + hub users (read by search & player rows)
 do
-    local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(0, 32),
+    local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 32),
         AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 15, Parent = Gui }, {
         new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
             VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -1214,7 +1214,7 @@ local TABS = {
 local TabById = {}
 for _, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t end end
 
-local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 130), BackgroundTransparency = 1, Parent = Gui })
+local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -160), BackgroundTransparency = 1, Parent = Gui })
 new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.new(1, 14, 1, 14),
     BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, ZIndex = 0, Parent = SideWrap }, { corner(34) })
 local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.08, ClipsDescendants = false, Parent = SideWrap }, {
@@ -1270,12 +1270,12 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v9 · dock", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v9.3 · top dock", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
 -- tooltip
-local Tip = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
+local Tip = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
     BackgroundColor3 = Theme.Card, GroupTransparency = 1, Visible = false, ZIndex = 20, Parent = Gui }, { corner(9),
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
 local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.GothamMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
@@ -1286,9 +1286,9 @@ local function showTip(btn, text)
     TipText.Text = text
     local gp = Gui.AbsolutePosition -- corrects for the top-bar inset
     local x = btn.AbsolutePosition.X - gp.X + btn.AbsoluteSize.X / 2
-    local y = Side.AbsolutePosition.Y - gp.Y - 30
+    local y = Side.AbsolutePosition.Y - gp.Y + Side.AbsoluteSize.Y + 28
     Tip.Visible = true
-    Tip.Position = UDim2.fromOffset(x, y + 10)
+    Tip.Position = UDim2.fromOffset(x, y - 8)
     tw(Tip, 0.25, { Position = UDim2.fromOffset(x, y), GroupTransparency = 0 })
 end
 local function hideTip()
@@ -1340,7 +1340,7 @@ local function addMotes(parent, height, count)
 end
 
 -- panel
-local Panel = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
+local Panel = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
     GroupTransparency = 1, Visible = false, Parent = Gui }, { corner(18) })
 innerBorder(Panel, 18, 0.1)
 local PanelScale = new("UIScale", { Parent = Panel })
@@ -1436,10 +1436,10 @@ local CurrentTab, PanelOpen = nil, false
 local TabBtns = {}
 local headIcon
 local function sideWidth() return SB.Expanded and SB.EXP or SB.W end
-local function panelPos(dy) return UDim2.new(0.5, 0, 1, -(16 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 20) + (dy or 0)) end
+local function panelPos(dy) return UDim2.new(0.5, 0, 0, 62 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 40 - (dy or 0)) end
 local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
-    Panel.Size = UDim2.fromOffset(math.min(440, vp.X - 24), math.min(520, vp.Y - 150))
+    Panel.Size = UDim2.fromOffset(math.min(440, vp.X - 24), math.min(520, vp.Y - 200))
 end
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
@@ -1603,7 +1603,7 @@ bind(RunService.RenderStepped, function()
     local left = SideWrap.AbsolutePosition.X - gp.X
     local top = SideWrap.AbsolutePosition.Y - gp.Y
     local centerX = left + SideWrap.AbsoluteSize.X / 2
-    local inside = m.Y > top - 60 * scale and m.Y < top + SideWrap.AbsoluteSize.Y + 10 and m.X > left - 20 and m.X < left + SideWrap.AbsoluteSize.X + 20
+    local inside = m.Y > top - 10 and m.Y < top + SideWrap.AbsoluteSize.Y + 10 and m.X > left - 20 and m.X < left + SideWrap.AbsoluteSize.X + 20
     local rel = (m.X - centerX) / scale
     local xx = 64
     local now = tick()
@@ -1614,7 +1614,7 @@ bind(RunService.RenderStepped, function()
         else
             local b = it.b
             local target = 1
-            if inside then target = 1 + 0.26 * math.max(0, 1 - math.abs(rel - b.baseRel) / 130) ^ 1.5 end
+            if inside then target = 1 + 0.12 * math.max(0, 1 - math.abs(rel - b.baseRel) / 110) ^ 1.5 end
             b.s = b.s + (target - b.s) * 0.22
             b.mag.Scale = b.s
             local w = 44 * b.s
@@ -1628,7 +1628,7 @@ bind(RunService.RenderStepped, function()
             b.icScale.Scale = b.base * b.s
             if b.hovered and Tip.Visible then -- keep the name label floating right above the hovered icon
                 local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
-                Tip.Position = UDim2.fromOffset(ap.X - gp.X + as.X / 2, top - 30 * scale) -- above the lights, never on them
+                Tip.Position = UDim2.fromOffset(ap.X - gp.X + as.X / 2, top + SideWrap.AbsoluteSize.Y + 28 * scale) -- under the lights, never on them
             end
             xx = xx + w + GAP
         end
@@ -1653,7 +1653,7 @@ do -- snow piled on the dock + a string of christmas lights hanging above it (ne
     for i = 1, n do
         local fx = i / (n + 1)
         local sag = math.sin(fx * math.pi * 3) * 3
-        local bb = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(fx, 0, 0, -9 + sag), Size = UDim2.fromOffset(6, 9),
+        local bb = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(fx, 0, 1, 7 + sag), Size = UDim2.fromOffset(6, 9),
             BackgroundColor3 = cols[(i - 1) % 4 + 1], BorderSizePixel = 0, ZIndex = 2, Parent = SideWrap }, { corner(3) })
         new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(4, 3), BackgroundColor3 = Color3.fromRGB(40, 70, 45), BorderSizePixel = 0, Parent = bb })
         bulbs[i] = bb
@@ -3161,7 +3161,7 @@ end)()
 ------------------------------------------------------------------ SETTINGS PAGE
 ;(function() -- QUICK BAR: press ; anywhere, type a command, Tab completes, Enter runs
     local OPEN_KEY = function() return Saved.qkey or "Semicolon" end
-    local bar = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(480, 60), AutomaticSize = Enum.AutomaticSize.Y,
+    local bar = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.32, 0), Size = UDim2.fromOffset(480, 60), AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 40, Parent = Gui }, { corner(18) })
     innerBorder(bar, 18, 0.05)
     glowBorder(bar, 18, 39)
@@ -4802,12 +4802,12 @@ end)
 local function setVisible(v)
     SB.Visible = v
     if v then
-        tw(SideWrap, 0.55, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
+        tw(SideWrap, 0.55, { Position = UDim2.new(0.5, 0, 0, 62) }, Enum.EasingStyle.Back)
     else
         closePanel()
         hideTip()
         if ShaderWin.Visible then closeShaders() end
-        tw(SideWrap, 0.4, { Position = UDim2.new(0.5, 0, 1, 130) })
+        tw(SideWrap, 0.4, { Position = UDim2.new(0.5, 0, 0, -160) })
     end
 end
 SB.setVisible = setVisible
@@ -4924,7 +4924,7 @@ do
     task.delay(0.36, function() splash:Destroy() end)
     local _ = tint
 end
-tw(SideWrap, 0.75, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
+tw(SideWrap, 0.75, { Position = UDim2.new(0.5, 0, 0, 62) }, Enum.EasingStyle.Back)
 task.delay(0.25, function()
     tw(LogoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     local i = 0
@@ -4936,7 +4936,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v9 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v9.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
