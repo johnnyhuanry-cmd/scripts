@@ -1267,7 +1267,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v9.7 · fly menu", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v9.8 · fly menu", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1914,7 +1914,7 @@ local Commands = {
     { name = "to",         desc = "Teleport to a player",              arg = "player", ask = "Who do you want to teleport to?", alias = { "tp", "goto" }, run = function(p) tpTo(p) end },
     { name = "spectate",   desc = "Watch a player's camera",           arg = "player", ask = "Who do you want to spectate?", alias = { "view" }, run = function(p) spectate(p) end },
     { name = "unspectate", desc = "Stop spectating",                   alias = { "unview" }, run = function() spectate(nil) notify("Stopped spectating") end },
-    { name = "fly",        desc = "Open the fly menu and start flying", run = function() if State.openFlyGui then State.openFlyGui(true) else flip("Fly") end end },
+    { name = "fly",        desc = "Open the fly menu and start flying", run = function() if State.openFlyGui then State.openFlyGui(true) else notify("Fly menu missing", "It didn't load. Flying without it.") if Toggles.Fly and not Toggles.Fly.Value then Toggles.Fly:Set(true) end end end },
     { name = "flygui",     desc = "Open the fly menu (speed, up/down, options)", alias = { "flymenu" }, run = function() if State.openFlyGui then State.openFlyGui(false) end end },
     { name = "noclip",     desc = "Toggle noclip",                     run = function() flip("Noclip") end },
     { name = "clicktp",    desc = "Toggle the Click TP tool",          run = function() flip("ClickTP") end },
@@ -3372,15 +3372,16 @@ end)()
     end)
 end)()
 
-;(function() -- FLY MENU: opened by !fly (starts flying) or !flygui
+;local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly (starts flying) or !flygui
     local MINS, MAXS = 10, 500
     local W, H = 272, 348
     local function isFlying() return State.Fly == true end
     local function setFlying(v)
         if Toggles.Fly then Toggles.Fly:Set(v) else setFly(v) end
     end
-    local win = new("CanvasGroup", { Name = "FlyMenu", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(W, H),
-        BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 40, Parent = Gui }, { corner(16) })
+    local win = new("Frame", { Name = "FlyMenu", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(W, H),
+        BackgroundColor3 = Theme.Bg, Visible = false, ZIndex = 40, Active = true, Parent = Gui }, { corner(16) })
+    local isOpen = false
     local scale = new("UIScale", { Scale = 0.92, Parent = win })
     new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.35, Parent = win })
     onAccent(function(a) local st = win:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
@@ -3508,6 +3509,7 @@ end)()
         while Gui.Parent do
             local f = isFlying()
             if f ~= wasFly then
+                if f and wasFly ~= nil and State.openFlyGui then State.openFlyGui(false) end
                 wasFly = f
                 tw(go, 0.2, { BackgroundColor3 = f and Theme.Accent or Theme.Card2 })
                 goT.Text = f and "Flying · click to land" or "Take off"
@@ -3533,23 +3535,26 @@ end)()
     end)
 
     function State.closeFlyGui()
-        if not win.Visible then return end
-        tw(win, 0.18, { GroupTransparency = 1 })
-        tw(scale, 0.18, { Scale = 0.92 })
-        task.delay(0.19, function() if win.GroupTransparency > 0.9 then win.Visible = false end end)
+        if not isOpen then return end
+        isOpen = false
+        tw(scale, 0.16, { Scale = 0.85 })
+        task.delay(0.17, function() if not isOpen then win.Visible = false end end)
     end
     function State.openFlyGui(startFlying)
         setSpeed(State.FlySpeed or 70, true)
-        if not win.Visible then
+        if not isOpen then
+            isOpen = true
             win.Visible = true
-            scale.Scale = 0.92
-            tw(win, 0.25, { GroupTransparency = 0 })
+            scale.Scale = 0.85
             tw(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
         end
         if startFlying and not isFlying() then setFlying(true) end
     end
     x.MouseButton1Click:Connect(function() play("click") State.closeFlyGui() end)
-end)()
+end)
+if not flyMenuOk then
+    task.defer(function() notify("Fly menu failed to load", (tostring(flyMenuErr):gsub("^.-:%d+: ", "")), 8) end)
+end
 
 ;(function() -- mobile fly buttons (up / down) while flying on a touch screen
     if not UIS.TouchEnabled then return end
@@ -5314,7 +5319,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v9.7 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v9.8 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
