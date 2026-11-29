@@ -242,6 +242,7 @@ ICONS.close = function(h) P_bar(h, 15, 1.9, 11, 11, 45) P_bar(h, 15, 1.9, 11, 11
 ICONS.chev = function(h) P_chev(h, 11, 11, 4, 1.9) end
 ICONS.updown = function(h) P_chev(h, 11, 6.5, 3.6, 2, -90) P_chev(h, 11, 15.5, 3.6, 2, 90) end
 ICONS.play = function(h) P_chev(h, 11, 11, 5, 2.2) end
+ICONS.globe = function(h) P_ring(h, 18, 11, 11, 1.7) P_box(h, 8, 18, 11, 11, 4, 1.5) P_bar(h, 17, 1.5, 11, 11) end
 ICONS.up = function(h) P_chev(h, 11, 8, 5, 2.1, -90) P_bar(h, 2.1, 10, 11, 14.5) end
 ICONS.up2 = function(h) P_chev(h, 11, 6.5, 4.5, 2, -90) P_chev(h, 11, 14.5, 4.5, 2, -90) end
 ICONS.layers = function(h) P_box(h, 12, 12, 8.5, 8.5, 3, 1.7) P_box(h, 12, 12, 13.5, 13.5, 3, 1.7) end
@@ -1206,6 +1207,7 @@ local TABS = {
     "divider",
     { id = "Player",    icon = "user",     title = "Player",    sub = "Speed, jump & gravity" },
     { id = "Players",   icon = "users",    title = "Players",   sub = "Everyone in this server" },
+    { id = "Hub",       icon = "globe",    title = "Hub Users", sub = "Everyone using Headless Hub right now" },
 }
 local TabById = {}
 for _, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t end end
@@ -3610,73 +3612,106 @@ task.spawn(function()
 end)
 end
 
------------------------------------------------------------------- HUB NAMETAGS (synced) + OWNER NAMETAG STUDIO
+------------------------------------------------------------------ HUB NAMETAGS (auto-synced) + HUB USERS + OWNER NAMETAG STUDIO
 ;(function()
     local OWNER_ID = 9755612419
     local IS_OWNER = LP.UserId == OWNER_ID
-    local TOPIC = "hh5" .. ((game.JobId ~= "" and game.JobId or ("studio" .. game.PlaceId)):gsub("[^%w]", "")):sub(1, 40)
-    local NTFY = "https://ntfy.sh/" .. TOPIC              -- who is in this server
-    local GRANTS = "https://ntfy.sh/hh5tags" .. OWNER_ID  -- custom tags (all servers)
+    local LIVE = "https://ntfy.sh/hh5live" .. OWNER_ID     -- presence + instant tag updates (everyone, every server)
+    local GRANTS = "https://ntfy.sh/hh5tags" .. OWNER_ID   -- custom tag history (so new people get tags too)
     local FAR = 90
+    local ANNOUNCE_EVERY, WINDOW = 120, "300s"             -- stays under ntfy's free daily message limit
     local Tags, Cards = {}, {}
     local HubUsers = { [LP.UserId] = true }
-    local warned = false
+    local Online = {}
     if State.TagsOn == nil then State.TagsOn = true end
     Saved.tags = Saved.tags or {}
-
-    local function seq(a, b, c2)
-        return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, b), ColorSequenceKeypoint.new(1, c2 or a) })
+    local C3 = Color3.fromRGB
+    local WHITE = Color3.new(1, 1, 1)
+    local function seq(...)
+        local cols, kp = { ... }, {}
+        for i, c in ipairs(cols) do kp[i] = ColorSequenceKeypoint.new((i - 1) / (#cols - 1), c) end
+        return ColorSequence.new(kp)
     end
-    local STYLES = {
-        owner  = { grad = seq(Color3.fromRGB(235, 40, 60), Color3.fromRGB(255, 255, 255)), bg = Color3.fromRGB(40, 10, 16), snow = true, word = "Owner", typing = true },
-        custom = { grad = seq(Color3.fromRGB(30, 30, 34), Color3.fromRGB(205, 205, 212)), bg = Color3.fromRGB(9, 9, 11), snow = true, word = "User", typing = true },
-        user   = { grad = seq(Color3.fromRGB(120, 120, 130), Color3.fromRGB(255, 255, 255)), bg = Color3.fromRGB(22, 22, 27), snow = false, word = "Hub User", typing = false },
+    local THEMES = {
+        owner        = { label = "Owner", grad = seq(C3(235, 40, 60), WHITE, C3(235, 40, 60)), bg = C3(40, 10, 16), fx = "snow", emoji = "👑" },
+        classic      = { label = "Classic", grad = seq(C3(30, 30, 34), C3(205, 205, 212), C3(30, 30, 34)), bg = C3(9, 9, 11), fx = "snow", emoji = "❄️",
+                         tag = seq(C3(150, 150, 158), WHITE, C3(150, 150, 158)) },
+        christmas    = { label = "Christmas", grad = seq(C3(215, 35, 50), WHITE, C3(40, 170, 90), C3(215, 35, 50)), bg = C3(26, 8, 10), fx = "snow", emoji = "🎄" },
+        fall         = { label = "Fall", grad = seq(C3(225, 105, 30), C3(255, 205, 95), C3(150, 65, 25)), bg = C3(34, 16, 6), fx = "leaves", emoji = "🍂",
+                         leaf = { C3(230, 110, 30), C3(200, 60, 30), C3(240, 180, 60), C3(150, 80, 30) } },
+        thanksgiving = { label = "Thanksgiving", grad = seq(C3(165, 80, 30), C3(255, 228, 175), C3(225, 145, 40)), bg = C3(36, 20, 10), fx = "leaves", emoji = "🦃",
+                         leaf = { C3(235, 145, 40), C3(175, 70, 30), C3(245, 205, 115) }, slow = true },
+        summer       = { label = "Summer", grad = seq(C3(40, 200, 230), C3(255, 225, 90), C3(255, 120, 110)), bg = C3(6, 30, 40), fx = "bubbles", emoji = "☀️" },
+        user         = { label = "Hub User", grad = seq(C3(120, 120, 130), WHITE, C3(120, 120, 130)), bg = C3(22, 22, 27) },
     }
+    local THEME_ORDER = { "classic", "christmas", "fall", "thanksgiving", "summer" }
+
+    -- what tag should this person have? -> theme, top line, bottom line
     local function tagFor(uid, display)
-        if uid == OWNER_ID then return "owner", display end
         local g = Saved.tags[tostring(uid)]
-        if g and not g.off then return "custom", (g.n and g.n ~= "") and g.n or display end
-        return "user", display
+        if g and not g.off then
+            local th = THEMES[g.th or ""] and g.th or (uid == OWNER_ID and "owner" or "classic")
+            local n = (g.n and g.n ~= "") and g.n or display
+            local r = (g.r and g.r ~= "") and g.r or (uid == OWNER_ID and "Owner" or "User")
+            return th, n, r
+        end
+        if uid == OWNER_ID then return "owner", display, "Owner" end
+        return "user", display, "Hub User"
     end
 
-    -- the tag card itself (used in the world and in the studio preview)
-    local function makeCard(parent, style, name, userId)
-        local S = STYLES[style]
-        local c = { alive = true, snow = {} }
-        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(200, 54),
+    -- the tag card (world tags + studio preview)
+    local function makeCard(parent, theme, name, role, userId)
+        local S = THEMES[theme] or THEMES.classic
+        local c = { alive = true, parts = {}, fx = S.fx, slow = S.slow }
+        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(210, 56),
             BackgroundColor3 = S.bg, Parent = parent }, { corner(16) })
-        new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = full },
-            { corner(16), new("UIGradient", { Color = S.grad, Rotation = 20, Transparency = NumberSequence.new(style == "custom" and 0.8 or 0.86, 0.95) }) })
+        new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = full },
+            { corner(16), new("UIGradient", { Color = S.grad, Rotation = 20, Transparency = NumberSequence.new(0.8, 0.95) }) })
         local fb = new("Frame", { Name = "Border", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 9, Parent = full }, { corner(15) })
-        local fbs = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Parent = fb })
+        local fbs = new("UIStroke", { Color = WHITE, Thickness = 1.5, Parent = fb })
         c.fbg = new("UIGradient", { Color = S.grad, Parent = fbs })
         c.fsc = new("UIScale", { Parent = full })
-        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(40, 40, 48), ZIndex = 3, Parent = full },
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 10), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = C3(40, 40, 48), ZIndex = 3, Parent = full },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local avs = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6, Parent = av })
+        local avs = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = av })
         new("UIGradient", { Color = S.grad, Parent = avs })
         if userId then headshot(av, userId) end
-        c.nameL = label(full, name, 14, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -62, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
-        local tagL = label(full, S.typing and "" or S.word, 12, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -62, 0, 16), ZIndex = 3 })
-        c.tagG = new("UIGradient", { Color = S.grad, Parent = tagL })
-        if style == "custom" then c.tagG.Color = seq(Color3.fromRGB(150, 150, 158), Color3.fromRGB(255, 255, 255)) end
-        if S.snow then
+        c.nameL = label(full, name, 14, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -84, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+        local roleL = label(full, "", 12, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -62, 0, 16), ZIndex = 3 })
+        c.tagG = new("UIGradient", { Color = S.tag or S.grad, Parent = roleL })
+        if S.emoji then
+            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 7), Size = UDim2.fromOffset(20, 18),
+                TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+        end
+        -- particles: snow falls, leaves tumble, bubbles rise
+        if S.fx then
             for i = 1, 12 do
-                local f = new("Frame", { Size = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2, Parent = full }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-                c.snow[i] = { f = f, x = math.random(), y = math.random(), s = 0.25 + math.random() * 0.35, w = math.random() * 6, sz = 1.5 + math.random() * 2 }
+                local p = { x = math.random(), y = math.random(), s = (S.slow and 0.12 or 0.22) + math.random() * 0.3, w = math.random() * 6, rs = (math.random() - 0.5) * 240 }
+                if S.fx == "leaves" then
+                    p.f = new("Frame", { Size = UDim2.fromOffset(5, 3), Rotation = math.random(0, 180), BackgroundColor3 = S.leaf[(i - 1) % #S.leaf + 1], BorderSizePixel = 0, ZIndex = 2, Parent = full }, { corner(2) })
+                elseif S.fx == "bubbles" then
+                    local sz = 3 + math.random() * 4
+                    p.f = new("Frame", { Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = WHITE, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 2, Parent = full },
+                        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.3 }) })
+                    p.up = true
+                else
+                    local sz = 1.5 + math.random() * 2
+                    p.f = new("Frame", { Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2, Parent = full }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                end
+                c.parts[i] = p
             end
         end
-        if S.typing then
-            task.spawn(function()
-                local word = S.word
-                while c.alive do
-                    for i = 1, #word do if not c.alive then return end tagL.Text = word:sub(1, i) .. "|" task.wait(0.13) end
-                    for k = 1, 6 do if not c.alive then return end tagL.Text = word .. ((k % 2 == 0) and "|" or " ") task.wait(0.3) end
-                    for i = #word - 1, 0, -1 do if not c.alive then return end tagL.Text = word:sub(1, i) .. "|" task.wait(0.07) end
-                    task.wait(0.35)
-                end
-            end)
-        end
+        -- role types itself out, waits, deletes, repeats
+        task.spawn(function()
+            local word = role
+            if theme == "user" then roleL.Text = word return end
+            while c.alive do
+                for i = 1, #word do if not c.alive then return end roleL.Text = word:sub(1, i) .. "|" task.wait(0.11) end
+                for k = 1, 6 do if not c.alive then return end roleL.Text = word .. ((k % 2 == 0) and "|" or " ") task.wait(0.3) end
+                for i = #word - 1, 0, -1 do if not c.alive then return end roleL.Text = word:sub(1, i) .. "|" task.wait(0.06) end
+                task.wait(0.35)
+            end
+        end)
         c.full = full
         c.fsc.Scale = 0.4
         full.GroupTransparency = 1
@@ -3686,7 +3721,6 @@ end
         function c.destroy() c.alive = false Cards[c] = nil pcall(function() full:Destroy() end) end
         return c
     end
-    State.makeTagCard = makeCard
 
     local function removeTag(plr)
         local t = Tags[plr]
@@ -3696,29 +3730,26 @@ end
         pcall(function() t.bb:Destroy() end)
         if t.hum and t.hum.Parent and t.oldDisp and not Hidden[plr] then pcall(function() t.hum.DisplayDistanceType = t.oldDisp end) end
     end
-
-    local function build(plr, head, hum, style, name)
-        local S = STYLES[style]
-        local isMe = plr == LP
-        local t = { head = head, hum = hum, far = false, sig = style .. "|" .. name }
-        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(230, 70), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
+    local function build(plr, head, hum, theme, name, role)
+        local S = THEMES[theme]
+        local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role }
+        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(240, 72), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
             AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
         t.bb = bb
-        t.card = makeCard(bb, style, name, plr.UserId)
-        -- far-away circle (tap to teleport)
+        t.card = makeCard(bb, theme, name, role, plr.UserId)
         local bub = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1,
             GroupTransparency = 1, Visible = false, Parent = bb })
         local bsc = new("UIScale", { Parent = bub })
-        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Color3.new(1, 1, 1), Parent = bub },
+        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = WHITE, Parent = bub },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         t.ringG = new("UIGradient", { Color = S.grad, Parent = ring })
-        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.fromRGB(30, 30, 36),
+        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = C3(30, 30, 36),
             AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         headshot(pic, plr.UserId)
-        local cap = label(bb, name, 11, Color3.new(1, 1, 1), Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3),
+        local cap = label(bb, name, 11, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3),
             Size = UDim2.fromOffset(160, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
         t.bub, t.bsc, t.cap = bub, bsc, cap
-        if not isMe then
+        if plr ~= LP then
             pic.MouseEnter:Connect(function() play("hover") tw(bsc, 0.25, { Scale = 1.15 }, Enum.EasingStyle.Back) end)
             pic.MouseLeave:Connect(function() tw(bsc, 0.25, { Scale = 1 }) end)
             pic.MouseButton1Click:Connect(function()
@@ -3735,7 +3766,6 @@ end
         end
         Tags[plr] = t
     end
-
     local function setFar(t, far)
         if t.far == far then return end
         t.far = far
@@ -3770,13 +3800,13 @@ end
             local ch = plr.Character
             local head = ch and ch:FindFirstChild("Head")
             local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-            local style, name = tagFor(plr.UserId, plr.DisplayName)
-            local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or style ~= "user")
+            local theme, name, role = tagFor(plr.UserId, plr.DisplayName)
+            local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
             local t = Tags[plr]
             if want then
-                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= style .. "|" .. name then
+                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role then
                     removeTag(plr)
-                    build(plr, head, hum, style, name)
+                    build(plr, head, hum, theme, name, role)
                     t = Tags[plr]
                 end
                 if t and plr ~= LP then setFar(t, (head.Position - camPos).Magnitude > FAR) end
@@ -3792,12 +3822,22 @@ end
             c.tagG.Offset = Vector2.new(math.sin(now * 1.6) * 0.6, 0)
             c.fbg.Rotation = (now * 70) % 360
             if c.full.Visible then
-                for _, s in ipairs(c.snow) do
-                    s.y = s.y + s.s * dt
-                    if s.y > 1 then s.y = 0 s.x = math.random() end
-                    s.f.Position = UDim2.new(s.x + math.sin(now * 1.5 + s.w) * 0.02, 0, s.y, 0)
-                    s.f.Size = UDim2.fromOffset(s.sz, s.sz)
-                    s.f.BackgroundTransparency = 0.15 + s.y * 0.6
+                for _, p in ipairs(c.parts) do
+                    if p.up then
+                        p.y = p.y - p.s * dt
+                        if p.y < 0 then p.y = 1 p.x = math.random() end
+                    else
+                        p.y = p.y + p.s * dt
+                        if p.y > 1 then p.y = 0 p.x = math.random() end
+                    end
+                    local sway = c.fx == "leaves" and 0.05 or 0.02
+                    p.f.Position = UDim2.new(p.x + math.sin(now * 1.5 + p.w) * sway, 0, p.y, 0)
+                    if c.fx == "leaves" then
+                        p.f.Rotation = p.f.Rotation + p.rs * dt
+                        p.f.BackgroundTransparency = 0.05 + p.y * 0.5
+                    elseif c.fx == "snow" then
+                        p.f.BackgroundTransparency = 0.15 + p.y * 0.6
+                    end
                 end
             end
         end
@@ -3805,30 +3845,44 @@ end
     end)
     bind(Players.PlayerRemoving, removeTag)
 
-    ---------------------------------------------------------------- network (ntfy.sh, no account needed)
+    ---------------------------------------------------------------- network (ntfy.sh, no account)
     local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
-    State.Sync = { ok = false, msg = "Connecting...", count = 1 }
+    local Sync = { ok = false, msg = "Connecting...", count = 1, online = 1, code = "-" }
+    State.Sync = Sync
     local function bust(url) return url .. (url:find("?", 1, true) and "&" or "?") .. "_=" .. math.random(1, 999999999) end
     local function get(url)
         url = bust(url)
         if REQ then
             local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
-            if ok and type(res) == "table" and type(res.Body) == "string" and (not res.StatusCode or res.StatusCode < 300) then return true, res.Body end
+            if ok and type(res) == "table" then
+                local code = tonumber(res.StatusCode) or (res.Success == false and 0 or 200)
+                if code < 300 and type(res.Body) == "string" then return true, res.Body, code end
+                if code >= 300 then return false, nil, code end
+            end
         end
-        return pcall(function() return game:HttpGet(url, true) end)
+        local ok, body = pcall(function() return game:HttpGet(url, true) end)
+        return ok, ok and body or nil, ok and 200 or "error"
     end
     local function publish(topicUrl, msg)
         if REQ then
             local ok, res = pcall(REQ, { Url = topicUrl, Method = "POST", Body = msg, Headers = { ["Content-Type"] = "text/plain", ["Cache-Control"] = "no-cache" } })
-            if ok and type(res) == "table" and (not res.StatusCode or res.StatusCode < 300) then return true end
+            if ok and type(res) == "table" then
+                local code = tonumber(res.StatusCode) or 200
+                if code < 300 then return true, code end
+                if code == 429 then return false, code end
+            end
         end
-        return get(topicUrl .. "/publish?message=" .. HttpService:UrlEncode(msg))
+        local ok, _, code = get(topicUrl .. "/publish?message=" .. HttpService:UrlEncode(msg))
+        return ok, code
     end
     local function messages(body)
         local out = {}
-        for line in body:gmatch("[^\r\n]+") do
+        for line in tostring(body):gmatch("[^\r\n]+") do
             local ok, m = pcall(function() return HttpService:JSONDecode(line) end)
-            if ok and type(m) == "table" and m.event == "message" and type(m.message) == "string" then out[#out + 1] = m end
+            if ok and type(m) == "table" and m.event == "message" and type(m.message) == "string" then
+                local ok2, d = pcall(function() return HttpService:JSONDecode(m.message) end)
+                if ok2 and type(d) == "table" then d.time = m.time or 0 out[#out + 1] = d end
+            end
         end
         return out
     end
@@ -3839,161 +3893,225 @@ end
         if not uid or type(e) ~= "table" then return false end
         local key = tostring(uid)
         local cur = Saved.tags[key]
-        if cur and (cur.t or 0) >= (e.t or 0) then return false end
-        Saved.tags[key] = { n = tostring(e.n or ""):sub(1, 24), t = e.t or 0, off = e.off and true or nil }
+        if cur and (cur.t or 0) >= (tonumber(e.t) or 0) then return false end
+        Saved.tags[key] = { n = tostring(e.n or ""):sub(1, 24), r = tostring(e.r or ""):sub(1, 20), th = tostring(e.th or "classic"), t = tonumber(e.t) or 0, off = e.off and true or nil }
         if uid == LP.UserId and not IS_OWNER then
             if e.off then notify("Custom nametag removed", "Your tag is back to normal.")
-            else notify("You got a custom nametag!", "\"" .. tostring(e.n) .. "\" · given by the Owner", 6) end
+            else notify((THEMES[e.th or ""] and THEMES[e.th].emoji or "✨") .. " You got a custom nametag!", "\"" .. tostring(e.n) .. "\" · " .. tostring(e.r ~= "" and e.r or "User"), 6) end
         end
         return true
     end
-    local function handleGrantMsg(text)
-        local ok, d = pcall(function() return HttpService:JSONDecode(text) end)
-        if not ok or type(d) ~= "table" then return false end
+    local function handleGrant(d)
         local changed = false
-        if d.k == "g" then changed = applyGrant(d.u, { n = d.n, t = d.t })
-        elseif d.k == "r" then changed = applyGrant(d.u, { n = "", t = d.t, off = true })
+        if d.k == "g" then changed = applyGrant(d.u, d)
+        elseif d.k == "r" then changed = applyGrant(d.u, { t = d.t, off = true })
         elseif d.k == "all" and type(d.g) == "table" then
             for uid, e in pairs(d.g) do if applyGrant(uid, e) then changed = true end end
         end
         return changed
     end
-
-    local function pollPresence()
-        local ok, body = get(NTFY .. "/json?poll=1&since=60s")
-        if ok and type(body) == "string" then
-            local seen, gone, changed = {}, {}, false
-            for _, m in ipairs(messages(body)) do
-                local kind, id = m.message:match("^(%a+):(%d+)")
-                id = tonumber(id)
-                if id and kind == "hh" then seen[id] = math.max(seen[id] or 0, m.time or 0)
-                elseif id and kind == "bye" then gone[id] = math.max(gone[id] or 0, m.time or 0)
-                elseif m.message:sub(1, 1) == "{" then changed = handleGrantMsg(m.message) or changed end
+    local function rebuildHubSet()
+        local set, here, all = { [LP.UserId] = true }, 1, 1
+        for uid, p in pairs(Online) do
+            if uid ~= LP.UserId then
+                all = all + 1
+                if p.j == game.JobId then set[uid] = true here = here + 1 end
             end
-            if changed then save() end
-            local set, n = { [LP.UserId] = true }, 1
-            for id, t in pairs(seen) do
-                if (not gone[id] or gone[id] < t) and not set[id] then set[id] = true n = n + 1 end
-            end
-            HubUsers = set
-            Registry.hub = set
-            State.Sync.ok, State.Sync.count = true, n
-            State.Sync.msg = n > 1 and ("Connected · " .. (n - 1) .. " other hub user" .. (n > 2 and "s" or "") .. " here") or "Connected · no other hub users here yet"
+        end
+        HubUsers = set
+        Registry.hub = set
+        Sync.count, Sync.online = here, all
+    end
+    local function pollLive()
+        local ok, body, code = get(LIVE .. "/json?poll=1&since=" .. WINDOW)
+        Sync.code = tostring(code)
+        if not ok then
+            Sync.ok = false
+            Sync.msg = (tostring(code) == "429") and "ntfy says slow down (rate limit) · retrying" or ("Offline · can't reach ntfy.sh (" .. tostring(code) .. ")")
             return
         end
-        State.Sync.ok = false
-        State.Sync.msg = "Offline · can't reach ntfy.sh"
-        if not warned then
-            warned = true
-            notify("Nametag sync offline", "Your tag still shows. Other hub users will appear when the connection comes back.", 6)
+        local fresh, byes, changed = {}, {}, false
+        for _, d in ipairs(messages(body)) do
+            local u = tonumber(d.u)
+            if d.k == "p" and u then
+                if not fresh[u] or fresh[u].time < d.time then fresh[u] = d end
+            elseif d.k == "bye" and u then byes[u] = math.max(byes[u] or 0, d.time)
+            else changed = handleGrant(d) or changed end
         end
+        for u, b in pairs(byes) do if fresh[u] and fresh[u].time <= b then fresh[u] = nil end end
+        Online = fresh
+        Online[LP.UserId] = { u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, time = os.time() }
+        if changed then save() end
+        rebuildHubSet()
+        Sync.ok = true
+        Sync.msg = ("Connected · %d here · %d online"):format(Sync.count, Sync.online)
+        if State.refreshHubPage then State.refreshHubPage() end
     end
     local function pollGrants(since)
         local ok, body = get(GRANTS .. "/json?poll=1&since=" .. since)
-        if not (ok and type(body) == "string") then return end
+        if not ok then return end
         local changed = false
-        for _, m in ipairs(messages(body)) do changed = handleGrantMsg(m.message) or changed end
+        for _, d in ipairs(messages(body)) do changed = handleGrant(d) or changed end
         if changed then save() end
     end
+    local function announce()
+        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId }))
+        Sync.pub = ok and "ok" or tostring(code)
+        return ok
+    end
+    local function rebroadcast()
+        local all, n = {}, 0
+        for k, e in pairs(Saved.tags) do if n < 40 then all[k] = e n = n + 1 end end
+        if n > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all })) end
+    end
     function State.syncNow()
-        task.spawn(function() publish(NTFY, "hh:" .. LP.UserId) task.wait(1) pollPresence() pollGrants("2m") end)
+        task.spawn(function() pcall(announce) task.wait(1) pcall(pollLive) pcall(pollGrants, "5m") end)
     end
 
-    -- presence every 12s (announce every 24s), grants every 15s
     task.spawn(function()
-        publish(NTFY, "hh:" .. LP.UserId)
-        task.wait(2)
-        local n = 0
+        pcall(announce)                -- show up for everyone the moment you load
+        pcall(pollGrants, "12h")
+        local lastAnnounce, lastShare = tick(), tick() + math.random(0, 600)
         while Gui.Parent do
-            pollPresence()
-            n = n + 1
-            task.wait(12)
-            if n % 2 == 0 then publish(NTFY, "hh:" .. LP.UserId) end
-        end
-    end)
-    task.spawn(function()
-        pollGrants("12h")
-        while Gui.Parent do
-            task.wait(15)
-            pollGrants("40s")
+            pcall(pollLive)
+            if tick() - lastAnnounce > ANNOUNCE_EVERY then lastAnnounce = tick() pcall(announce) end
+            if tick() - lastShare > (IS_OWNER and 600 or 1800) then lastShare = tick() pcall(rebroadcast) end
+            task.wait(10)
         end
     end)
     onCleanup(function()
-        task.spawn(publish, NTFY, "bye:" .. LP.UserId)
+        task.spawn(publish, LIVE, HttpService:JSONEncode({ k = "bye", u = LP.UserId }))
         for plr in pairs(Tags) do removeTag(plr) end
         for c in pairs(Cards) do c.destroy() end
     end)
 
-    ---------------------------------------------------------------- owner: give / remove + periodic rebroadcast
+    ---------------------------------------------------------------- HUB USERS tab: everyone running the hub right now
+    local hubPage = makePage("Hub")
+    local hubInfo = label(new("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = hubPage }), "", 12, Theme.Sub, Enum.Font.GothamMedium,
+        { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Center })
+    local secHere = section(hubPage, "IN THIS SERVER")
+    local listHere = listFrame(hubPage, 6)
+    local secAll = section(hubPage, "ONLINE IN OTHER SERVERS")
+    local listAll = listFrame(hubPage, 6)
+    local gameNames = {}
+    local function gameName(pl)
+        pl = tonumber(pl)
+        if not pl then return "Unknown game" end
+        if gameNames[pl] == nil then
+            gameNames[pl] = false
+            task.spawn(function()
+                local ok, info = pcall(function() return Marketplace:GetProductInfo(pl) end)
+                gameNames[pl] = ok and info and info.Name or ("Place " .. pl)
+            end)
+        end
+        return gameNames[pl] or "Loading game..."
+    end
+    local function hubRow(parent, p, order, here)
+        local uid = tonumber(p.u)
+        local theme, name, role = tagFor(uid, p.d or "?")
+        local r = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Theme.Card, LayoutOrder = order, ClipsDescendants = true, Parent = parent },
+            { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 10), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Theme.Card2, Parent = r }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local avs = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = av })
+        new("UIGradient", { Color = THEMES[theme].grad, Parent = avs })
+        headshot(av, uid)
+        local reserve = IS_OWNER and 120 or 20
+        label(r, name .. "  " .. (THEMES[theme].emoji or ""), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+        local sub = role .. " · @" .. tostring(p.nm or "?")
+        if not here then sub = IS_OWNER and (role .. " · " .. gameName(p.pl)) or (role .. " · in another server") end
+        label(r, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -60 - reserve, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        if IS_OWNER then
+            pill(r, "Tag", -10, 46, C3(235, 40, 60), function() if State.openStudio then State.openStudio(uid) end end)
+            if not here and p.j and p.pl then
+                local jb = pill(r, "Join", -62, 50, Theme.Card2, function()
+                    notify("Joining " .. name, gameName(p.pl))
+                    pcall(function() TeleportService:TeleportToPlaceInstance(tonumber(p.pl), tostring(p.j), LP) end)
+                end)
+                jb.TextColor3 = Theme.Text
+            elseif here and uid ~= LP.UserId then
+                local plr = Players:GetPlayerByUserId(uid)
+                if plr then
+                    local tb2 = pill(r, "TP", -62, 40, Theme.Card2, function() tpTo(plr) end)
+                    tb2.TextColor3 = Theme.Text
+                end
+            end
+        end
+        return r
+    end
+    function State.refreshHubPage()
+        if CurrentTab ~= "Hub" then return end
+        for _, l in ipairs({ listHere, listAll }) do for _, ch in ipairs(l:GetChildren()) do if ch:IsA("GuiObject") then ch:Destroy() end end end
+        local nh, na = 0, 0
+        local sorted = {}
+        for _, p in pairs(Online) do sorted[#sorted + 1] = p end
+        table.sort(sorted, function(a, b) return tostring(a.d) < tostring(b.d) end)
+        for _, p in ipairs(sorted) do
+            if p.j == game.JobId then nh = nh + 1 hubRow(listHere, p, nh, true) else na = na + 1 hubRow(listAll, p, na, false) end
+        end
+        secHere.Text = "IN THIS SERVER · " .. nh
+        secAll.Text = "ONLINE IN OTHER SERVERS · " .. na
+        hubInfo.Text = (Sync.ok and "🟢 " or "🔴 ") .. Sync.msg .. "\nEveryone who runs the hub shows up here automatically."
+    end
+    PageHooks.Hub = function() rebuildHubSet() State.refreshHubPage() end
+
+    ---------------------------------------------------------------- owner: give / remove
     if not IS_OWNER then return end
-    local function giveTag(uid, name)
-        local e = { n = name, t = os.time() }
+    local function giveTag(uid, name, role, theme)
+        local e = { k = "g", u = uid, n = name, r = role, th = theme, t = os.time() }
         applyGrant(uid, e)
         save()
-        local msg = HttpService:JSONEncode({ k = "g", u = uid, n = name, t = e.t })
+        local msg = HttpService:JSONEncode(e)
+        task.spawn(publish, LIVE, msg)
         task.spawn(publish, GRANTS, msg)
-        task.spawn(publish, NTFY, msg)
     end
     local function removeGrant(uid)
-        local e = { n = "", t = os.time(), off = true }
-        applyGrant(uid, e)
+        local e = { k = "r", u = uid, t = os.time() }
+        applyGrant(uid, { t = e.t, off = true })
         save()
-        local msg = HttpService:JSONEncode({ k = "r", u = uid, t = e.t })
+        local msg = HttpService:JSONEncode(e)
+        task.spawn(publish, LIVE, msg)
         task.spawn(publish, GRANTS, msg)
-        task.spawn(publish, NTFY, msg)
     end
-    local function rebroadcast()
-        local all, n = {}, 0
-        for k, e in pairs(Saved.tags) do
-            if n < 45 then all[k] = e n = n + 1 end
-        end
-        if n > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all })) end
-    end
-    task.spawn(function()
-        task.wait(6)
-        while Gui.Parent do rebroadcast() task.wait(600) end
-    end)
 
-    ---------------------------------------------------------------- NAMETAG STUDIO (owner only, !nametag)
+    ---------------------------------------------------------------- NAMETAG STUDIO (owner only)
     local Studio
     local UserService = game:GetService("UserService")
-    function State.openStudio()
+    function State.openStudio(prefill)
         if Studio and Studio.win.Parent then
             Studio.win.Visible = true
             tw(Studio.win, 0.3, { GroupTransparency = 0 })
             Studio.sc.Scale = 0.88
             tw(Studio.sc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
             play("open")
+            if prefill then Studio.idBox.Text = tostring(prefill) end
             return
         end
         Studio = {}
+        local RED = C3(235, 40, 60)
         local vp = workspace.CurrentCamera.ViewportSize
-        local win = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.min(390, vp.X - 30), math.min(620, vp.Y - 30)),
+        local win = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.min(400, vp.X - 30), math.min(660, vp.Y - 30)),
             BackgroundColor3 = Theme.Bg, GroupTransparency = 1, ZIndex = 8, Parent = Gui }, { corner(22) })
         innerBorder(win, 22, 0.1)
         local sc = new("UIScale", { Scale = 0.85, Parent = win })
         Studio.win, Studio.sc = win, sc
         glowBorder(win, 22, 7)
-        local tint = new("Frame", { Size = UDim2.new(1, 0, 0, 200), BackgroundColor3 = Color3.fromRGB(235, 40, 60), BorderSizePixel = 0, Parent = win },
-            { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.8, 1) }) })
+        new("Frame", { Size = UDim2.new(1, 0, 0, 200), BackgroundColor3 = RED, BorderSizePixel = 0, Parent = win }, { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.8, 1) }) })
         addMotes(win, 200, 18)
-        local _ = tint
 
-        -- header
         local head = new("Frame", { Size = UDim2.new(1, 0, 0, 72), BackgroundTransparency = 1, Active = true, Parent = win })
-        local ib = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.fromRGB(235, 40, 60), Parent = head },
-            { corner(12), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
-        local ic = makeIcon("user", ib, 21, Color3.new(1, 1, 1))
+        local ib = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = RED, Parent = head },
+            { corner(12), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(WHITE, C3(150, 150, 160)) }) })
+        local ic = makeIcon("user", ib, 21, WHITE)
         ic.Position = UDim2.fromScale(0.5, 0.5)
         label(head, "Nametag Studio", 19, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 16), Size = UDim2.fromOffset(200, 22) })
-        label(head, "Give anyone a custom animated tag", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(240, 16) })
-        new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 24), Size = UDim2.fromOffset(58, 22), BackgroundColor3 = Color3.fromRGB(235, 40, 60),
-            Text = "OWNER", TextColor3 = Color3.new(1, 1, 1), TextSize = 10, Font = Enum.Font.GothamBlack, Parent = head }, { corner(8) })
+        label(head, "Name, role and theme for anyone", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(240, 16) })
+        new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 24), Size = UDim2.fromOffset(58, 22), BackgroundColor3 = RED,
+            Text = "OWNER", TextColor3 = WHITE, TextSize = 10, Font = Enum.Font.GothamBlack, Parent = head }, { corner(8) })
         local close = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 20), Size = UDim2.fromOffset(32, 32),
             BackgroundColor3 = Theme.Card, Parent = head }, { corner(10) })
         local ci = makeIcon("close", close, 13, Theme.Sub)
         ci.Position = UDim2.fromScale(0.5, 0.5)
-        close.MouseEnter:Connect(function() play("hover") tw(close, 0.15, { BackgroundColor3 = Theme.Bad }) paint(ci, Color3.new(1, 1, 1)) end)
+        close.MouseEnter:Connect(function() play("hover") tw(close, 0.15, { BackgroundColor3 = Theme.Bad }) paint(ci, WHITE) end)
         close.MouseLeave:Connect(function() tw(close, 0.2, { BackgroundColor3 = Theme.Card }) paint(ci, Theme.Sub) end)
         close.MouseButton1Click:Connect(function()
             play("close")
@@ -4009,59 +4127,87 @@ end
             new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 18) }),
         })
 
-        -- live preview stage
-        local stage = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Color3.fromRGB(8, 8, 10), LayoutOrder = 1, ClipsDescendants = true, Parent = body },
-            { corner(16), stroke(Theme.Stroke, 1, 0.2) })
-        local spot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(300, 300), BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-            BackgroundTransparency = 0.95, Parent = stage }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        -- preview stage
+        local stage = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = C3(8, 8, 10), LayoutOrder = 1, ClipsDescendants = true, Parent = body }, { corner(16), stroke(Theme.Stroke, 1, 0.2) })
+        local spot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(300, 300), BackgroundColor3 = WHITE,
             BackgroundTransparency = 0.95, Parent = stage }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         addMotes(stage, 150, 14)
         label(stage, "LIVE PREVIEW", 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(120, 12) })
-        local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(200, 12), TextXAlignment = Enum.TextXAlignment.Right })
-        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(230, 70), BackgroundTransparency = 1, Parent = stage })
-        local holderScale = new("UIScale", { Scale = 1.25, Parent = holder })
-        local _2 = holderScale
+        local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(220, 12), TextXAlignment = Enum.TextXAlignment.Right })
+        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(240, 72), BackgroundTransparency = 1, Parent = stage })
+        new("UIScale", { Scale = 1.2, Parent = holder })
         bind(RunService.RenderStepped, function()
             if not win.Visible then return end
             spot.BackgroundTransparency = 0.94 + math.sin(tick() * 1.5) * 0.015
             holder.Position = UDim2.new(0.5, 0, 0.58, math.sin(tick() * 1.4) * 3)
         end)
 
-        -- fields
         local function field(order, title, placeholder)
             local f = new("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = Theme.Card, LayoutOrder = order, Parent = body }, { corner(12) })
             local st = stroke(Theme.Stroke, 1, 0.2)
             st.Parent = f
             label(f, title, 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -28, 0, 12) })
             local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Font = Enum.Font.GothamMedium, TextSize = 16,
-                Text = "", PlaceholderText = placeholder, PlaceholderColor3 = Color3.fromRGB(95, 95, 105), TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
-                ClearTextOnFocus = false, Parent = f })
-            tb.Focused:Connect(function() play("click") tw(st, 0.2, { Color = Color3.fromRGB(235, 40, 60), Thickness = 1.6, Transparency = 0 }) end)
+                Text = "", PlaceholderText = placeholder, PlaceholderColor3 = C3(95, 95, 105), TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = f })
+            tb.Focused:Connect(function() play("click") tw(st, 0.2, { Color = RED, Thickness = 1.6, Transparency = 0 }) end)
             tb.FocusLost:Connect(function() tw(st, 0.25, { Color = Theme.Stroke, Thickness = 1, Transparency = 0.2 }) end)
             f.MouseEnter:Connect(function() play("hover") tw(f, 0.18, { BackgroundColor3 = Theme.Card2 }) end)
             f.MouseLeave:Connect(function() tw(f, 0.25, { BackgroundColor3 = Theme.Card }) end)
             return tb
         end
         local idBox = field(2, "USER ID", "e.g. 1234567890")
-        local nameBox = field(3, "TAG NAME", "Leave empty to use their display name")
-
-        -- who is this
-        local who = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Card, LayoutOrder = 4, Parent = body }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+        Studio.idBox = idBox
+        local who = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Card, LayoutOrder = 3, Parent = body }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
         local whoAv = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = who }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local whoName = label(who, "No player selected", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -64, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
         local whoSub = label(who, "Type a user ID above", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -64, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        local nameBox = field(4, "DISPLAY NAME (top line)", "Their display name")
+        local roleBox = field(5, "ROLE (bottom line)", "User")
 
-        -- buttons
+        -- theme picker
+        section(body, "THEME").Parent.LayoutOrder = 6
+        local tgrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 7, Parent = body },
+            { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 62), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local sel = { id = nil, display = nil, user = nil, theme = "christmas" }
+        local chips = {}
+        local refreshPreview
+        local function markTheme()
+            for k, ch in pairs(chips) do
+                local on = k == sel.theme
+                tw(ch.st, 0.2, { Transparency = on and 0 or 1 })
+                tw(ch.dim, 0.2, { BackgroundTransparency = on and 1 or 0.45 })
+            end
+        end
+        for i, k in ipairs(THEME_ORDER) do
+            local T = THEMES[k]
+            local b = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, LayoutOrder = i, ClipsDescendants = true, Parent = tgrid },
+                { corner(12), new("UIGradient", { Color = T.grad, Rotation = 30 }) })
+            local st = new("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+            local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = b }, { corner(12) })
+            label(b, T.emoji or "", 18, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+            label(b, T.label, 11, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2, TextStrokeTransparency = 0.6 })
+            local bs = new("UIScale", { Parent = b })
+            b.MouseEnter:Connect(function() play("hover") tw(bs, 0.2, { Scale = 1.05 }, Enum.EasingStyle.Back) end)
+            b.MouseLeave:Connect(function() tw(bs, 0.2, { Scale = 1 }) end)
+            b.MouseButton1Click:Connect(function()
+                play("click")
+                tw(bs, 0.07, { Scale = 0.9 })
+                task.delay(0.07, function() tw(bs, 0.4, { Scale = 1 }, Enum.EasingStyle.Elastic) end)
+                sel.theme = k
+                markTheme()
+                refreshPreview()
+            end)
+            chips[k] = { st = st, dim = dim }
+        end
+
         local function bigButton(order, text, color, ghost)
             local b = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, ghost and 42 or 50), BackgroundColor3 = color, BackgroundTransparency = ghost and 0.88 or 0,
                 LayoutOrder = order, ClipsDescendants = true, Parent = body }, { corner(14) })
             if ghost then stroke(color, 1.2, 0.3).Parent = b
-            else new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 185)) }).Parent = b end
-            local l = label(b, text, ghost and 13 or 15, ghost and color or Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
-            local shine
+            else new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, C3(175, 175, 185)) }).Parent = b end
+            local l = label(b, text, ghost and 13 or 15, ghost and color or WHITE, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
             if not ghost then
-                shine = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 50, 2, 0), Rotation = 20, BackgroundColor3 = Color3.new(1, 1, 1),
+                local shine = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 50, 2, 0), Rotation = 20, BackgroundColor3 = WHITE,
                     BorderSizePixel = 0, ZIndex = 2, Parent = b }, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) }) }) })
                 task.spawn(function()
                     while b.Parent do
@@ -4076,26 +4222,21 @@ end
             b.MouseLeave:Connect(function() tw(bs, 0.2, { Scale = 1 }) end)
             return b, l, bs
         end
-        local giveB, giveL, giveS = bigButton(5, "GIVE CUSTOM NAMETAG", Color3.fromRGB(235, 40, 60), false)
-        local remB = bigButton(6, "Remove their custom tag", Theme.Bad, true)
-        section(body, "GIVEN TAGS")
+        local giveB, giveL, giveS = bigButton(8, "GIVE CUSTOM NAMETAG", RED, false)
+        local remB = bigButton(9, "Remove their custom tag", Theme.Bad, true)
+        section(body, "GIVEN TAGS").Parent.LayoutOrder = 10
         local listF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 100, Parent = body },
             { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
-        -- state + preview
-        local sel = { id = nil, display = nil, user = nil }
         local preview
-        local function currentName()
-            local n = (nameBox.Text:gsub("^%s+", ""):gsub("%s+$", ""))
-            if n == "" then n = sel.display or "Display Name" end
-            return n:sub(1, 24)
-        end
-        local function refreshPreview()
+        local function trim(s2) return (s2:gsub("^%s+", ""):gsub("%s+$", "")) end
+        local function curName() local n = trim(nameBox.Text) if n == "" then n = sel.display or "Display Name" end return n:sub(1, 24) end
+        local function curRole() local r = trim(roleBox.Text) if r == "" then r = "User" end return r:sub(1, 20) end
+        refreshPreview = function()
             if preview then preview.destroy() end
-            local style = sel.id == OWNER_ID and "owner" or "custom"
-            preview = makeCard(holder, style, currentName(), sel.id)
+            preview = makeCard(holder, sel.theme, curName(), curRole(), sel.id)
             local g = sel.id and Saved.tags[tostring(sel.id)]
-            stageStatus.Text = (g and not g.off) and ("HAS TAG: \"" .. g.n .. "\"") or (sel.id and "NO CUSTOM TAG YET" or "")
+            stageStatus.Text = (g and not g.off) and ("CURRENT: " .. g.n .. " · " .. (g.r ~= "" and g.r or "User")) or (sel.id and "NO CUSTOM TAG YET" or "")
         end
         local token = 0
         local function lookup()
@@ -4114,12 +4255,7 @@ end
                 if my ~= token then return end
                 local okU, uname = pcall(function() return Players:GetNameFromUserIdAsync(id) end)
                 if my ~= token then return end
-                if not okU then
-                    sel.id = nil
-                    whoName.Text, whoSub.Text = "User not found", "Double-check the ID"
-                    refreshPreview()
-                    return
-                end
+                if not okU then sel.id = nil whoName.Text, whoSub.Text = "User not found", "Double-check the ID" refreshPreview() return end
                 local display = uname
                 pcall(function()
                     local info = UserService:GetUserInfosByUserIdsAsync({ id })
@@ -4129,13 +4265,25 @@ end
                 sel.id, sel.user, sel.display = id, uname, display
                 headshot(whoAv, id)
                 whoName.Text = display
-                whoSub.Text = "@" .. uname .. " · " .. id .. (Players:GetPlayerByUserId(id) and " · in your server" or "")
-                if nameBox.Text == "" then nameBox.PlaceholderText = display .. " (their display name)" end
+                local online = Online[id]
+                whoSub.Text = "@" .. uname .. " · " .. id .. (Players:GetPlayerByUserId(id) and " · in your server" or (online and " · using the hub now" or ""))
+                nameBox.PlaceholderText = display .. " (their display name)"
+                local g = Saved.tags[tostring(id)]
+                if g and not g.off then
+                    nameBox.Text, roleBox.Text = g.n or "", g.r or ""
+                    if THEMES[g.th or ""] and g.th ~= "owner" then sel.theme = g.th markTheme() end
+                end
                 refreshPreview()
             end)
         end
         idBox:GetPropertyChangedSignal("Text"):Connect(lookup)
-        nameBox:GetPropertyChangedSignal("Text"):Connect(function() if preview then preview.nameL.Text = currentName() end end)
+        nameBox:GetPropertyChangedSignal("Text"):Connect(function() if preview then preview.nameL.Text = curName() end end)
+        local roleTok = 0
+        roleBox:GetPropertyChangedSignal("Text"):Connect(function()
+            roleTok = roleTok + 1
+            local my = roleTok
+            task.delay(0.35, function() if my == roleTok then refreshPreview() end end)
+        end)
 
         local function rebuildList()
             for _, ch in ipairs(listF:GetChildren()) do if ch:IsA("GuiObject") then ch:Destroy() end end
@@ -4144,15 +4292,18 @@ end
                 if not e.off then
                     i = i + 1
                     local uid = tonumber(key)
-                    local r = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = listF },
+                    local T = THEMES[e.th or ""] or THEMES.classic
+                    local r = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = listF },
                         { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-                    local a = new("ImageLabel", { Position = UDim2.fromOffset(9, 8), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = r }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                    local a = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = r }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                    local as = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = a })
+                    new("UIGradient", { Color = T.grad, Parent = as })
                     headshot(a, uid)
-                    label(r, e.n, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 8), Size = UDim2.new(1, -140, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-                    label(r, "ID " .. key, 11, Theme.Sub, Enum.Font.Code, { Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -140, 0, 14) })
+                    label(r, e.n .. "  " .. (T.emoji or ""), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 8), Size = UDim2.new(1, -140, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+                    label(r, (e.r ~= "" and e.r or "User") .. " · " .. T.label .. " · " .. key, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 28), Size = UDim2.new(1, -140, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
                     r.MouseEnter:Connect(function() play("hover") tw(r, 0.18, { BackgroundColor3 = Theme.Card2 }) end)
                     r.MouseLeave:Connect(function() tw(r, 0.25, { BackgroundColor3 = Theme.Card }) end)
-                    r.MouseButton1Click:Connect(function() play("click") idBox.Text = key nameBox.Text = e.n end)
+                    r.MouseButton1Click:Connect(function() play("click") idBox.Text = key end)
                     local p = pill(r, "Remove", -10, 64, Theme.Card2, function()
                         removeGrant(uid)
                         notify("Tag removed", e.n)
@@ -4167,12 +4318,11 @@ end
                 label(f, "No custom tags given yet.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
             end
         end
-
         local function confetti(btn)
-            local colors = { Color3.fromRGB(235, 40, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 160, 170), Color3.fromRGB(255, 120, 140) }
+            local T = THEMES[sel.theme]
             for i = 1, 22 do
                 local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 6), Rotation = math.random(0, 90),
-                    BackgroundColor3 = colors[i % #colors + 1], BorderSizePixel = 0, ZIndex = 5, Parent = btn }, { corner(2) })
+                    BackgroundColor3 = T.grad.Keypoints[(i % #T.grad.Keypoints) + 1].Value, BorderSizePixel = 0, ZIndex = 5, Parent = btn }, { corner(2) })
                 local ang = math.random() * math.pi * 2
                 local dist = 60 + math.random() * 120
                 tw(f, 0.7 + math.random() * 0.3, { Position = UDim2.new(0.5, math.cos(ang) * dist, 0.5, math.sin(ang) * dist * 0.4), BackgroundTransparency = 1,
@@ -4180,22 +4330,17 @@ end
                 task.delay(1.1, function() f:Destroy() end)
             end
         end
-
         giveB.MouseButton1Click:Connect(function()
-            if not sel.id then
-                play("off")
-                notify("Pick a player", "Type a valid user ID first.")
-                return
-            end
-            local name = currentName()
+            if not sel.id then play("off") notify("Pick a player", "Type a valid user ID first.") return end
+            local name, role = curName(), curRole()
             play("on")
             tw(giveS, 0.07, { Scale = 0.95 })
             task.delay(0.07, function() tw(giveS, 0.5, { Scale = 1 }, Enum.EasingStyle.Elastic) end)
             confetti(giveB)
-            giveTag(sel.id, name)
+            giveTag(sel.id, name, role, sel.theme)
             giveL.Text = "GIVEN!"
             task.delay(1.4, function() giveL.Text = "GIVE CUSTOM NAMETAG" end)
-            notify("Custom nametag given", "\"" .. name .. "\" → " .. (sel.display or sel.id) .. " · shows for them within ~15s", 5)
+            notify((THEMES[sel.theme].emoji or "") .. " Nametag given", "\"" .. name .. "\" · " .. role .. " → shows for everyone within ~10s", 5)
             rebuildList()
             refreshPreview()
         end)
@@ -4204,12 +4349,15 @@ end
             play("off")
             removeGrant(sel.id)
             notify("Tag removed", tostring(sel.display or sel.id))
+            nameBox.Text, roleBox.Text = "", ""
             rebuildList()
             refreshPreview()
         end)
 
+        markTheme()
         refreshPreview()
         rebuildList()
+        if prefill then idBox.Text = tostring(prefill) end
         tw(win, 0.35, { GroupTransparency = 0 })
         tw(sc, 0.55, { Scale = 1 }, Enum.EasingStyle.Back)
         play("open")
