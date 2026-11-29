@@ -853,11 +853,8 @@ local Hidden = {}
 function State.updHidden()
     local n = 0
     for _ in pairs(Hidden) do n = n + 1 end
-    if n > 0 then
-        Active.add("hidden", "Hidden: " .. n, function() for p in pairs(Hidden) do State.unhide(p, true) end State.updHidden() end)
-    else
-        Active.remove("hidden")
-    end
+    State.HiddenCount = n
+    if State.onHiddenChanged then task.defer(function() pcall(State.onHiddenChanged) end) end
 end
 local function hideObj(d, on, rec)
     pcall(function()
@@ -1270,7 +1267,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v9.3 · top dock", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v9.6 · !char", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2148,6 +2145,8 @@ local Commands = {
     ---------------------------------------------------------------- movement
     add({ name = "speed", usage = "speed", arg = "value", desc = "Set your walk speed", alias = { "ws", "walkspeed" }, run = function(a) State.WS = num(a, 16) Active.add("speed", "Speed " .. State.WS, function() State.WS = nil local h = getHum() if h then h.WalkSpeed = 16 end end) end })
     add({ name = "jumppower", usage = "power", arg = "value", desc = "Set your jump power", alias = { "jp" }, run = function(a) State.JP = num(a, 50) Active.add("jp", "Jump " .. State.JP, function() State.JP = nil local h = getHum() if h then h.JumpPower = 50 end end) end })
+    add({ name = "char", usage = "username", arg = "value", desc = "Wear any Roblox user's avatar (hub users see it too)", alias = { "copyavatar", "morph" }, run = function(a) State.Char.wear(a) end })
+    add({ name = "unchar", desc = "Go back to your own avatar", alias = { "uncopyavatar", "unmorph" }, run = function() State.Char.unwear() end })
     add({ name = "gravity", usage = "amount", arg = "value", desc = "Set gravity (default 196.2)", alias = { "grav" }, run = function(a) State.Grav = num(a, DefaultGravity) Active.add("grav", "Gravity " .. State.Grav, function() State.Grav = nil workspace.Gravity = DefaultGravity end) end })
     add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a)
         local _, h = needChar()
@@ -2523,67 +2522,6 @@ local Commands = {
     add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
     add({ name = "emotes", desc = "Open the emote wheel (or hold B)", alias = { "wheel" }, run = function() if State.openWheel then State.openWheel() end end })
     add({ name = "card", desc = "Open a player's profile card", arg = "player", ask = "Whose profile card?", alias = { "profilecard" }, run = function(p) if Registry.openProfile then Registry.openProfile(p) end end })
-    -- ECHO GUARD: silence everyone else's voice on your side so it can't echo back into your mic
-    do
-        local saved = {}
-        local function setMic(muted)
-            local ok = false
-            pcall(function()
-                for _, d in ipairs(LP:GetDescendants()) do if d:IsA("AudioDeviceInput") then d.Muted = muted ok = true end end
-            end)
-            pcall(function() game:GetService("VoiceChatInternal"):PublishPause(muted) ok = true end)
-            return ok
-        end
-        local function guardPass(on)
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LP and not Hidden[p] then
-                    for _, d in ipairs(p:GetDescendants()) do
-                        if d:IsA("AudioDeviceInput") then
-                            pcall(function()
-                                if on then
-                                    if saved[d] == nil then saved[d] = d.Volume end
-                                    d.Volume = 0
-                                elseif saved[d] ~= nil then
-                                    d.Volume = saved[d]
-                                    saved[d] = nil
-                                end
-                            end)
-                        end
-                    end
-                    pcall(function() game:GetService("VoiceChatInternal"):SubscribePause(p.UserId, on) end)
-                end
-            end
-        end
-        task.spawn(function()
-            while Gui.Parent do
-                if State.EchoGuard then guardPass(true) end
-                task.wait(1)
-            end
-        end)
-        State.setEchoGuard = function(v)
-            State.EchoGuard = v
-            if v then
-                guardPass(true)
-                notify("Echo Guard on", "Everyone else's voice is silenced for you, so nothing can echo into your mic.", 5)
-            else
-                guardPass(false)
-                notify("Echo Guard off", "You can hear voice chat again.")
-            end
-        end
-        onCleanup(function() if State.EchoGuard then guardPass(false) end end)
-        add({ name = "antivc", desc = "Echo Guard: silence other players' voices so nothing echoes into your mic", alias = { "echoguard", "antiecho", "eg" },
-            run = function()
-                local t = Toggles.EchoGuard
-                if t then t:Set(not t.Value) else State.setEchoGuard(not State.EchoGuard) end
-            end })
-        add({ name = "mutemic", desc = "Mute your own microphone", alias = { "mm" }, run = function()
-            if setMic(true) then
-                Active.add("mic", "🎙️ Mic muted", function() setMic(false) end)
-                notify("Mic muted", "Tap the pill at the bottom or type !unmutemic to unmute")
-            else notify("No voice chat", "Voice chat isn't on in this game") end
-        end })
-        add({ name = "unmutemic", desc = "Unmute your microphone", alias = { "umm" }, run = function() setMic(false) Active.remove("mic") notify("Mic unmuted") end })
-    end
     add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
     add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
         if not a:match("^[%d%s%+%-%*/%%%^%(%)%.]+$") then notify("Calc", "Only numbers and + - * / ^ % ( )") return end
@@ -2935,8 +2873,6 @@ end)()
     section(page, "UTILITY")
     toggle({ parent = page, id = "AntiAFK", text = "Anti-AFK", desc = "Stops the 20 minute idle kick", cb = function(v) State.AntiAFK = v end })
     toggle({ parent = page, id = "CtrlTP", text = "Ctrl + Click TP", desc = "Hold Ctrl and click anywhere to teleport", cb = function(v) State.CtrlTP = v end })
-    toggle({ parent = page, id = "EchoGuard", text = "Echo Guard", desc = "Silence others' voices so nothing echoes into your mic", noRemember = false,
-        cb = function(v) if State.setEchoGuard and State.EchoGuard ~= v then State.setEchoGuard(v) end end })
     toggle({ parent = page, id = "AntiVoid", text = "Anti-Void", desc = "Saves you if you fall out of the map", cb = function(v) State.AntiVoid = v end })
     button(page, "Quick Bar", "Press ; anywhere to type a command instantly", function() if State.openQuickBar then State.openQuickBar() end end, "terminal")
     button(page, "Open Shaders", "Realistic, cartoony, aesthetic, sunset", openShaders, "sun")
@@ -3017,12 +2953,40 @@ end)()
 ;(function()
     local page = makePage("Players")
     local tb = inputBox(page, "Search players...")
+    local hCount = section(page, "HIDDEN PLAYERS")
+    local hList = listFrame(page, 6)
+    local hEmpty = emptyLabel(hList, "Nobody is hidden. Use !hide or the Hide button.")
+    local hRows = {}
     local count = section(page, "PLAYERS")
     local list = listFrame(page, 6)
     local empty = emptyLabel(list, "Nobody else is here yet.")
     local rows = {}
     local build
+    local function buildHidden(animate)
+        for _, r in ipairs(hRows) do r:Destroy() end
+        hRows = {}
+        local hn = 0
+        for plr in pairs(Hidden) do
+            if plr.Parent then
+                hn = hn + 1
+                local r = playerRow(hList, plr, hn, 120, animate and hn * 0.035 or nil)
+                pill(r, "Unhide", -10, 58, Theme.Accent, function() unhidePlayer(plr) end)
+                hRows[#hRows + 1] = r
+            end
+        end
+        if hn > 1 then
+            local all = new("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.Card2, AutoButtonColor = false,
+                Text = "Unhide everyone (" .. hn .. ")", TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold,
+                LayoutOrder = 9999, Parent = hList }, { corner(8) })
+            all.MouseButton1Click:Connect(function() play("click") for p in pairs(Hidden) do unhidePlayer(p, true) end notify("Everyone is visible again") end)
+            hRows[#hRows + 1] = all
+        end
+        hCount.Text = "HIDDEN PLAYERS · " .. hn
+        hEmpty.Visible = hn == 0
+    end
+    State.onHiddenChanged = function() buildHidden(false) if CurrentTab == "Players" then build(false) end end
     build = function(animate)
+        buildHidden(animate)
         for _, r in ipairs(rows) do r:Destroy() end
         rows = {}
         local q = tb.Text:lower()
@@ -3854,6 +3818,178 @@ end)()
     end)
 end)()
 
+;(function() -- !char: wear any Roblox user's avatar (client side, synced to everyone running the hub)
+    local Char = {}
+    State.Char = Char
+    State.myChar, State.myCharName = 0, nil
+    local KINDS = { Accessory = true, Hat = true, Shirt = true, Pants = true, ShirtGraphic = true, BodyColors = true, CharacterMesh = true }
+    local cache, failed, busy, worn = {}, {}, {}, {}
+
+    -- build an appearance model: the normal way first, then piece by piece from the avatar's description
+    local function fromDescription(uid)
+        local desc
+        pcall(function() desc = Players:GetHumanoidDescriptionFromUserId(uid) end)
+        if not desc or not game.GetObjects then return nil end
+        local m = Instance.new("Model")
+        local function grab(id)
+            id = tonumber(id)
+            if not id or id == 0 then return end
+            pcall(function() for _, o in ipairs(game:GetObjects("rbxassetid://" .. id)) do o.Parent = m end end)
+        end
+        for _, field in ipairs({ "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShouldersAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory" }) do
+            for id in tostring(desc[field] or ""):gmatch("%d+") do grab(id) end
+        end
+        pcall(function() for _, a in ipairs(desc:GetAccessories(true)) do if a.IsLayered then grab(a.AssetId) end end end)
+        grab(desc.Shirt) grab(desc.Pants) grab(desc.GraphicTShirt) grab(desc.Face)
+        local bc = Instance.new("BodyColors")
+        bc.HeadColor3, bc.TorsoColor3 = desc.HeadColor, desc.TorsoColor
+        bc.LeftArmColor3, bc.RightArmColor3 = desc.LeftArmColor, desc.RightArmColor
+        bc.LeftLegColor3, bc.RightLegColor3 = desc.LeftLegColor, desc.RightLegColor
+        bc.Parent = m
+        return m
+    end
+    local function fetch(uid)
+        if cache[uid] then return cache[uid] end
+        if failed[uid] and tick() - failed[uid] < 60 then return nil end
+        local m
+        pcall(function() m = Players:GetCharacterAppearanceAsync(uid) end)
+        if not m or #m:GetChildren() == 0 then m = fromDescription(uid) end
+        if m then cache[uid] = m else failed[uid] = tick() end
+        return m
+    end
+
+    local function weld(char, acc)
+        local handle = acc:FindFirstChild("Handle")
+        if not handle then return end
+        handle.CanCollide, handle.Anchored = false, false
+        pcall(function() handle.Massless = true handle.CanQuery = false handle.CanTouch = false end)
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        acc.Parent = char
+        if hum then pcall(function() hum:AddAccessory(acc) end) end
+        if handle:FindFirstChildWhichIsA("JointInstance") or handle:FindFirstChildWhichIsA("WeldConstraint") then return end
+        for _, att in ipairs(handle:GetChildren()) do
+            if att:IsA("Attachment") then
+                local target = char:FindFirstChild(att.Name, true)
+                if target and target:IsA("Attachment") and target.Parent ~= handle then
+                    local w = Instance.new("Weld")
+                    w.Name, w.Part0, w.Part1 = "AccessoryWeld", handle, target.Parent
+                    w.C0, w.C1 = att.CFrame, target.CFrame
+                    w.Parent = handle
+                    return
+                end
+            end
+        end
+        local head = char:FindFirstChild("Head")
+        if head then
+            local w = Instance.new("Weld")
+            w.Part0, w.Part1, w.C1 = handle, head, CFrame.new(0, 0.6, 0)
+            w.Parent = handle
+        end
+    end
+
+    local function restore(plr)
+        local r = worn[plr]
+        if not r then return end
+        worn[plr] = nil
+        for _, o in ipairs(r.added) do pcall(function() o:Destroy() end) end
+        if r.char and r.char.Parent then
+            for _, o in ipairs(r.stash) do pcall(function() o.Parent = r.char end) end
+            for part, col in pairs(r.colors) do pcall(function() part.Color = col end) end
+            if r.face and r.faceTex then pcall(function() r.face.Texture = r.faceTex end) end
+        end
+    end
+    Char.restore = restore
+
+    local function apply(plr, uid)
+        local char = plr.Character
+        if not char or not char:FindFirstChildOfClass("Humanoid") then return false end
+        local m = fetch(uid)
+        if not m or plr.Character ~= char then return false end
+        restore(plr)
+        local r = { uid = uid, char = char, stash = {}, added = {}, colors = {} }
+        worn[plr] = r
+        for _, o in ipairs(char:GetChildren()) do
+            if KINDS[o.ClassName] then r.stash[#r.stash + 1] = o o.Parent = nil
+            elseif o:IsA("BasePart") then r.colors[o] = o.Color end
+        end
+        local head = char:FindFirstChild("Head")
+        r.face = head and head:FindFirstChildOfClass("Decal")
+        r.faceTex = r.face and r.face.Texture
+        for _, o in ipairs(m:GetDescendants()) do
+            if o:IsA("Decal") and (o.Name == "face" or o.Parent == m) and r.face then r.face.Texture = o.Texture end
+        end
+        for _, o in ipairs(m:GetChildren()) do
+            if o:IsA("Accoutrement") then
+                local c = o:Clone() weld(char, c) r.added[#r.added + 1] = c
+            elseif KINDS[o.ClassName] then
+                local c = o:Clone() c.Parent = char r.added[#r.added + 1] = c
+                if o:IsA("BodyColors") then
+                    local map = { Head = "HeadColor3", Torso = "TorsoColor3", UpperTorso = "TorsoColor3", LowerTorso = "TorsoColor3",
+                        ["Left Arm"] = "LeftArmColor3", LeftUpperArm = "LeftArmColor3", LeftLowerArm = "LeftArmColor3", LeftHand = "LeftArmColor3",
+                        ["Right Arm"] = "RightArmColor3", RightUpperArm = "RightArmColor3", RightLowerArm = "RightArmColor3", RightHand = "RightArmColor3",
+                        ["Left Leg"] = "LeftLegColor3", LeftUpperLeg = "LeftLegColor3", LeftLowerLeg = "LeftLegColor3", LeftFoot = "LeftLegColor3",
+                        ["Right Leg"] = "RightLegColor3", RightUpperLeg = "RightLegColor3", RightLowerLeg = "RightLegColor3", RightFoot = "RightLegColor3" }
+                    for part in pairs(r.colors) do local k = map[part.Name] if k then pcall(function() part.Color = o[k] end) end end
+                end
+            end
+        end
+        return true
+    end
+
+    function Char.wear(name)
+        name = tostring(name or ""):gsub("^%s*@?", ""):gsub("%s+$", "")
+        if name == "" then notify("Usage", "!char <username>  (their username, not display name)") return end
+        local uid
+        pcall(function() uid = Players:GetUserIdFromNameAsync(name) end)
+        if not uid then notify("User not found", "No Roblox account has the username \"" .. name .. "\". Use their username, not their display name.", 5) return end
+        local real = name
+        pcall(function() real = Players:GetNameFromUserIdAsync(uid) end)
+        notify("Loading avatar…", "@" .. real, 2)
+        failed[uid] = nil
+        if not fetch(uid) then notify("Couldn't load that avatar", "Roblox didn't send @" .. real .. "'s avatar. Try again in a minute.", 5) return end
+        State.myChar, State.myCharName = uid, real
+        apply(LP, uid)
+        Active.add("char", "Wearing @" .. real, function() Char.unwear(true) end)
+        if State.announceNow then State.announceNow() end
+        notify("Avatar changed", "You're wearing @" .. real .. "'s avatar. Hub users see it too. Say !unchar to go back.", 5)
+    end
+    function Char.unwear(fromPill)
+        if State.myChar == 0 then if not fromPill then notify("You're already in your own avatar") end return end
+        State.myChar, State.myCharName = 0, nil
+        restore(LP)
+        Active.remove("char")
+        if State.announceNow then State.announceNow() end
+        notify("Back to your avatar", "You're wearing your own avatar again.")
+    end
+
+    -- keep everyone in sync: you, plus every hub user in this server who is wearing someone (respawns included)
+    task.spawn(function()
+        while Gui.Parent do
+            local online = State.getOnline and State.getOnline() or {}
+            for _, plr in ipairs(Players:GetPlayers()) do
+                local want = 0
+                if plr == LP then want = State.myChar or 0
+                else
+                    local e = online[plr.UserId]
+                    if e and e.j == game.JobId then want = tonumber(e.c) or 0 end
+                end
+                local r = worn[plr]
+                if Hidden[plr] then
+                    -- leave hidden players alone; they get their outfit once you unhide them
+                elseif want == 0 then
+                    if r then restore(plr) end
+                elseif not busy[plr] and (not r or r.uid ~= want or r.char ~= plr.Character) and plr.Character then
+                    busy[plr] = true
+                    task.spawn(function() pcall(apply, plr, want) busy[plr] = nil end)
+                end
+            end
+            for plr in pairs(worn) do if not plr.Parent then worn[plr] = nil end end
+            task.wait(1)
+        end
+    end)
+    onCleanup(function() for plr in pairs(worn) do pcall(restore, plr) end end)
+end)()
+
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
     local tb = inputBox(page, "Search settings & commands...")
@@ -4439,7 +4575,7 @@ end
         if changed then save() end
     end
     local function announce()
-        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none" }))
+        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0 }))
         Sync.pub = ok and "ok" or tostring(code)
         return ok
     end
@@ -4999,7 +5135,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v9.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v9.6 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
