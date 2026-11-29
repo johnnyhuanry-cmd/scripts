@@ -1436,10 +1436,10 @@ local CurrentTab, PanelOpen = nil, false
 local TabBtns = {}
 local headIcon
 local function sideWidth() return SB.Expanded and SB.EXP or SB.W end
-local function panelPos(dy) return UDim2.new(0.5, 0, 0, 62 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 40 - (dy or 0)) end
+local function panelPos(dy) return UDim2.new(0.5, 0, 0, 10 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 40 - (dy or 0)) end
 local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
-    Panel.Size = UDim2.fromOffset(math.min(440, vp.X - 24), math.min(520, vp.Y - 200))
+    Panel.Size = UDim2.fromOffset(math.min(440, vp.X - 24), math.min(540, vp.Y - 150))
 end
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
@@ -2523,6 +2523,67 @@ local Commands = {
     add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
     add({ name = "emotes", desc = "Open the emote wheel (or hold B)", alias = { "wheel" }, run = function() if State.openWheel then State.openWheel() end end })
     add({ name = "card", desc = "Open a player's profile card", arg = "player", ask = "Whose profile card?", alias = { "profilecard" }, run = function(p) if Registry.openProfile then Registry.openProfile(p) end end })
+    -- ECHO GUARD: silence everyone else's voice on your side so it can't echo back into your mic
+    do
+        local saved = {}
+        local function setMic(muted)
+            local ok = false
+            pcall(function()
+                for _, d in ipairs(LP:GetDescendants()) do if d:IsA("AudioDeviceInput") then d.Muted = muted ok = true end end
+            end)
+            pcall(function() game:GetService("VoiceChatInternal"):PublishPause(muted) ok = true end)
+            return ok
+        end
+        local function guardPass(on)
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP and not Hidden[p] then
+                    for _, d in ipairs(p:GetDescendants()) do
+                        if d:IsA("AudioDeviceInput") then
+                            pcall(function()
+                                if on then
+                                    if saved[d] == nil then saved[d] = d.Volume end
+                                    d.Volume = 0
+                                elseif saved[d] ~= nil then
+                                    d.Volume = saved[d]
+                                    saved[d] = nil
+                                end
+                            end)
+                        end
+                    end
+                    pcall(function() game:GetService("VoiceChatInternal"):SubscribePause(p.UserId, on) end)
+                end
+            end
+        end
+        task.spawn(function()
+            while Gui.Parent do
+                if State.EchoGuard then guardPass(true) end
+                task.wait(1)
+            end
+        end)
+        State.setEchoGuard = function(v)
+            State.EchoGuard = v
+            if v then
+                guardPass(true)
+                notify("Echo Guard on", "Everyone else's voice is silenced for you, so nothing can echo into your mic.", 5)
+            else
+                guardPass(false)
+                notify("Echo Guard off", "You can hear voice chat again.")
+            end
+        end
+        onCleanup(function() if State.EchoGuard then guardPass(false) end end)
+        add({ name = "antivc", desc = "Echo Guard: silence other players' voices so nothing echoes into your mic", alias = { "echoguard", "antiecho", "eg" },
+            run = function()
+                local t = Toggles.EchoGuard
+                if t then t:Set(not t.Value) else State.setEchoGuard(not State.EchoGuard) end
+            end })
+        add({ name = "mutemic", desc = "Mute your own microphone", alias = { "mm" }, run = function()
+            if setMic(true) then
+                Active.add("mic", "🎙️ Mic muted", function() setMic(false) end)
+                notify("Mic muted", "Tap the pill at the bottom or type !unmutemic to unmute")
+            else notify("No voice chat", "Voice chat isn't on in this game") end
+        end })
+        add({ name = "unmutemic", desc = "Unmute your microphone", alias = { "umm" }, run = function() setMic(false) Active.remove("mic") notify("Mic unmuted") end })
+    end
     add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
     add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
         if not a:match("^[%d%s%+%-%*/%%%^%(%)%.]+$") then notify("Calc", "Only numbers and + - * / ^ % ( )") return end
@@ -2874,6 +2935,8 @@ end)()
     section(page, "UTILITY")
     toggle({ parent = page, id = "AntiAFK", text = "Anti-AFK", desc = "Stops the 20 minute idle kick", cb = function(v) State.AntiAFK = v end })
     toggle({ parent = page, id = "CtrlTP", text = "Ctrl + Click TP", desc = "Hold Ctrl and click anywhere to teleport", cb = function(v) State.CtrlTP = v end })
+    toggle({ parent = page, id = "EchoGuard", text = "Echo Guard", desc = "Silence others' voices so nothing echoes into your mic", noRemember = false,
+        cb = function(v) if State.setEchoGuard and State.EchoGuard ~= v then State.setEchoGuard(v) end end })
     toggle({ parent = page, id = "AntiVoid", text = "Anti-Void", desc = "Saves you if you fall out of the map", cb = function(v) State.AntiVoid = v end })
     button(page, "Quick Bar", "Press ; anywhere to type a command instantly", function() if State.openQuickBar then State.openQuickBar() end end, "terminal")
     button(page, "Open Shaders", "Realistic, cartoony, aesthetic, sunset", openShaders, "sun")
@@ -4802,7 +4865,7 @@ end)
 local function setVisible(v)
     SB.Visible = v
     if v then
-        tw(SideWrap, 0.55, { Position = UDim2.new(0.5, 0, 0, 62) }, Enum.EasingStyle.Back)
+        tw(SideWrap, 0.55, { Position = UDim2.new(0.5, 0, 0, 10) }, Enum.EasingStyle.Back)
     else
         closePanel()
         hideTip()
@@ -4924,7 +4987,7 @@ do
     task.delay(0.36, function() splash:Destroy() end)
     local _ = tint
 end
-tw(SideWrap, 0.75, { Position = UDim2.new(0.5, 0, 0, 62) }, Enum.EasingStyle.Back)
+tw(SideWrap, 0.75, { Position = UDim2.new(0.5, 0, 0, 10) }, Enum.EasingStyle.Back)
 task.delay(0.25, function()
     tw(LogoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     local i = 0
