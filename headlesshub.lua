@@ -238,6 +238,14 @@ ICONS.close = function(h) P_bar(h, 15, 1.9, 11, 11, 45) P_bar(h, 15, 1.9, 11, 11
 ICONS.chev = function(h) P_chev(h, 11, 11, 4, 1.9) end
 ICONS.updown = function(h) P_chev(h, 11, 6.5, 3.6, 2, -90) P_chev(h, 11, 15.5, 3.6, 2, 90) end
 ICONS.play = function(h) P_chev(h, 11, 11, 5, 2.2) end
+ICONS.up = function(h) P_chev(h, 11, 8, 5, 2.1, -90) P_bar(h, 2.1, 10, 11, 14.5) end
+ICONS.up2 = function(h) P_chev(h, 11, 6.5, 4.5, 2, -90) P_chev(h, 11, 14.5, 4.5, 2, -90) end
+ICONS.layers = function(h) P_box(h, 12, 12, 8.5, 8.5, 3, 1.7) P_box(h, 12, 12, 13.5, 13.5, 3, 1.7) end
+ICONS.eye = function(h) P_box(h, 19, 11, 11, 11, 5.5, 1.7) P_ring(h, 6, 11, 11, 1.8) P_bar(h, 2.4, 2.4, 11, 11) end
+ICONS.target = function(h)
+    P_ring(h, 14, 11, 11, 1.7) P_bar(h, 3, 3, 11, 11)
+    P_bar(h, 1.8, 4, 11, 2) P_bar(h, 1.8, 4, 11, 20) P_bar(h, 4, 1.8, 2, 11) P_bar(h, 4, 1.8, 20, 11)
+end
 end
 
 local function makeIcon(name, parent, size, color)
@@ -296,6 +304,7 @@ end
 ------------------------------------------------------------------ active effects bar
 -- everything you turn on shows up here as a pill; tap a pill to stop it
 local Active = {}
+local Registry = { hub = {} } -- searchable settings + hub users (read by search & player rows)
 do
     local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(0, 32),
         AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 15, Parent = Gui }, {
@@ -419,6 +428,7 @@ local function toggle(o)
     local h = o.desc and 58 or 46
     local c = card(o.parent, h)
     hoverable(c)
+    Registry[#Registry + 1] = { card = c, text = o.text, desc = o.desc or "Toggle" }
     local tx = 14
     if o.swatch then
         tx = 54
@@ -466,6 +476,7 @@ end
 local function slider(parent, text, min, max, default, step, suffix, cb, fmt)
     local c = card(parent, 60)
     hoverable(c)
+    Registry[#Registry + 1] = { card = c, text = text, desc = "Slider · " .. min .. " to " .. max }
     label(c, text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -110, 0, 20) })
     local val = label(c, "", 13, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9),
         Size = UDim2.fromOffset(100, 20), TextXAlignment = Enum.TextXAlignment.Right })
@@ -524,6 +535,7 @@ local function button(parent, text, desc, cb, iconName)
     local c = card(parent, h)
     c.ClipsDescendants = true
     hoverable(c)
+    Registry[#Registry + 1] = { card = c, text = text, desc = desc or "Button" }
     local tx = 14
     if iconName then
         tx = 50
@@ -597,6 +609,11 @@ local function playerRow(parent, plr, order, reserve, animDelay)
     local r = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = order, ClipsDescendants = true, Parent = parent },
         { corner(12), stroke(Theme.Stroke, 1, 0.35) })
     local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = r }, { corner(17) })
+    if Registry.hub[plr.UserId] then
+        new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, 43), Size = UDim2.fromOffset(28, 13), BackgroundColor3 = Theme.Accent,
+            Text = "HUB", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.GothamBlack, ZIndex = 3, Parent = r },
+            { corner(6), new("UIStroke", { Color = Theme.Card, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+    end
     headshot(av, plr.UserId)
     label(r, plr.DisplayName, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
     label(r, "@" .. plr.Name, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -60 - reserve, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
@@ -1129,6 +1146,7 @@ end)
 ------------------------------------------------------------------ SIDEBAR
 local SB = { W = 56, EXP = 178, Expanded = false, Collapsed = false, Visible = true }
 local TABS = {
+    { id = "Search",    icon = "search",   title = "Search",    sub = "Find any setting or command" },
     { id = "Main",      icon = "list",     title = "Main",      sub = "Movement & essentials" },
     { id = "Commands",  icon = "terminal", title = "Commands",  sub = "Type or tap a command" },
     { id = "Visuals",   icon = "sun",      title = "Visuals",   sub = "Shaders, ESP & camera" },
@@ -1267,6 +1285,22 @@ local Panel = new("CanvasGroup", { AnchorPoint = Vector2.new(1, 0.5), Size = UDi
     GroupTransparency = 1, Visible = false, Parent = Gui }, { corner(18) })
 innerBorder(Panel, 18, 0.1)
 local PanelScale = new("UIScale", { Parent = Panel })
+;(function() -- slow drifting aurora blobs behind everything
+    local blobs = {}
+    for i = 1, 3 do
+        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(260, 260), BackgroundColor3 = i == 2 and Color3.fromRGB(255, 255, 255) or Theme.Accent,
+            BackgroundTransparency = i == 2 and 0.97 or 0.92, BorderSizePixel = 0, Parent = Panel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        if i ~= 2 then onAccent(function(a) b.BackgroundColor3 = a end) end
+        blobs[i] = b
+    end
+    bind(RunService.RenderStepped, function()
+        if not Panel.Visible then return end
+        local t = tick() * 0.25
+        blobs[1].Position = UDim2.new(0.2 + math.sin(t) * 0.15, 0, 0.25 + math.cos(t * 0.8) * 0.12, 0)
+        blobs[2].Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.15, 0, 0.55 + math.sin(t * 1.1) * 0.15, 0)
+        blobs[3].Position = UDim2.new(0.35 + math.sin(t * 0.6 + 2) * 0.2, 0, 0.9 + math.cos(t * 0.9) * 0.08, 0)
+    end)
+end)()
 local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
     { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.78, 1) }) })
 onAccent(function(a) PTint.BackgroundColor3 = a end)
@@ -1284,7 +1318,33 @@ PCloseIc.Position = UDim2.fromScale(0.5, 0.5)
 local divider = new("Frame", { Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel }, {
     new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }) }) })
 onAccent(function(a) divider.BackgroundColor3 = a end)
-local PageHolder = new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 1, -70), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Panel })
+local PageHolder = new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 1, -102), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Panel })
+
+;(function() -- live status footer
+    local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = Theme.Bar,
+        BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = Panel })
+    new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
+    local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Good, Parent = foot },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local txt = label(foot, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -40, 1, 0), RichText = true })
+    task.spawn(function()
+        while Gui.Parent do
+            if Panel.Visible then
+                local sy = State.Sync
+                dot.BackgroundColor3 = (sy and sy.ok) and Theme.Good or Theme.Bad
+                txt.Text = ('<font color="#ececf2"><b>%d</b></font> FPS   ·   <font color="#ececf2"><b>%d</b></font> ms   ·   <font color="#ececf2"><b>%d</b></font> players   ·   <font color="#ececf2"><b>%d</b></font> hub')
+                    :format(Stat.fps, getPing(), #Players:GetPlayers(), sy and sy.count or 1)
+            end
+            task.wait(0.5)
+        end
+    end)
+    local pulse = 0
+    bind(RunService.RenderStepped, function(dt)
+        if not Panel.Visible then return end
+        pulse = pulse + dt * 3
+        dot.BackgroundTransparency = (math.sin(pulse) + 1) * 0.25
+    end)
+end)()
 
 local Pages, PageHooks = {}, {}
 local function makePage(id)
@@ -1305,7 +1365,7 @@ local function sideWidth() return SB.Expanded and SB.EXP or SB.W end
 local function panelX() return -(14 + sideWidth() + 12) end
 local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
-    Panel.Size = UDim2.fromOffset(math.min(340, vp.X - sideWidth() - 50), math.min(480, vp.Y - 40))
+    Panel.Size = UDim2.fromOffset(math.min(370, vp.X - sideWidth() - 50), math.min(560, vp.Y - 40))
 end
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
@@ -1440,6 +1500,12 @@ local ExpBtn = new("TextButton", { Text = "", AutoButtonColor = false, Position 
 local ExpIc = makeIcon("chev", ExpBtn, 14, Theme.Sub)
 ExpIc.Position = UDim2.fromOffset(20, 13)
 local FULL_H = y + 34
+do -- shrink the whole sidebar on short screens so nothing gets cut off
+    local sc = new("UIScale", { Parent = SideWrap })
+    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.Y - 30) / FULL_H, 0.6, 1) end
+    fit()
+    bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fit)
+end
 do
     local b = TabBtns.Players
     local badge = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 2, 0, 0), Size = UDim2.fromOffset(17, 17), BackgroundColor3 = Theme.Accent,
@@ -2310,6 +2376,11 @@ local Commands = {
         notify("Unknown color", "Try violet, crimson, ocean, mint, amber or snow")
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
+    add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
+        if State.syncNow then State.syncNow() end
+        local sy = State.Sync
+        notify("Nametag sync", sy and sy.msg or "Starting...", 5)
+    end })
     add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
     add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
         if not a:match("^[%d%s%+%-%*/%%%^%(%)%.]+$") then notify("Calc", "Only numbers and + - * / ^ % ( )") return end
@@ -2370,6 +2441,7 @@ end)
 ;(function()
     local page = makePage("Commands")
     local tb = inputBox(page, "Type a command... e.g. !shaders")
+    SB.cmdBox = tb
     local hintRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
     local hint = label(hintRow, "Tap a command or press Enter · also works in chat", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0) })
     local views = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
@@ -2555,7 +2627,7 @@ end)()
     label(hero, LP.DisplayName, 19, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(80, 33), Size = UDim2.new(1, -90, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd })
     local keyLbl = label(hero, "", 11, Color3.fromRGB(235, 235, 240), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(80, 56), Size = UDim2.new(1, -90, 0, 14), TextTransparency = 0.3 })
     task.spawn(function()
-        while Gui.Parent do keyLbl.Text = "Press " .. Saved.key .. " to hide · " .. Stat.fps .. " fps" task.wait(1) end
+        while Gui.Parent do keyLbl.Text = "Press " .. Saved.key .. " to hide · " .. ((State.Sync and State.Sync.count) or 1) .. " hub user(s) here" task.wait(1) end
     end)
     local shine = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 40, 2, 0), Rotation = 20,
         BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hero }, {
@@ -2568,6 +2640,55 @@ end)()
         end
     end)
 
+    section(page, "QUICK TOGGLES")
+    local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
+        { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 78), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local QUICK = { { "Fly", "up", "Fly" }, { "Noclip", "layers", "Noclip" }, { "ESP", "eye", "ESP" }, { "Shaders", "sun", "Shaders" }, { "ClickTP", "target", "Click TP" }, { "InfJump", "up2", "Inf Jump" } }
+    for i, q in ipairs(QUICK) do
+        local id = q[1]
+        local t = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = grid }, { corner(14) })
+        local st = stroke(Theme.Stroke, 1, 0.35)
+        st.Parent = t
+        local glow = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = t },
+            { corner(14), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.55, 0.95) }) })
+        local ic = makeIcon(q[2], t, 22, Theme.Icon)
+        ic.Position = UDim2.new(0.5, 0, 0, 30)
+        local icS = ic:FindFirstChildOfClass("UIScale")
+        local icBase = icS.Scale
+        local lb = label(t, q[3], 12, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+        local dot = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Stroke, Parent = t },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local last
+        local function vis(on)
+            if on == last then return end
+            last = on
+            tw(glow, 0.35, { BackgroundTransparency = on and 0 or 1 })
+            paint(ic, on and Color3.new(1, 1, 1) or Theme.Icon, 0.25)
+            tw(lb, 0.25, { TextColor3 = on and Theme.Text or Theme.Sub })
+            tw(dot, 0.25, { BackgroundColor3 = on and Theme.Good or Theme.Stroke })
+            tw(st, 0.25, { Color = on and Theme.Accent or Theme.Stroke, Transparency = on and 0 or 0.35 })
+            if on then icS.Scale = icBase * 0.7 tw(icS, 0.5, { Scale = icBase }, Enum.EasingStyle.Elastic) end
+        end
+        onAccent(function(a) glow.BackgroundColor3 = a if last then st.Color = a end end)
+        t.MouseEnter:Connect(function() play("hover") tw(t, 0.18, { BackgroundColor3 = Theme.Card2 }) tw(icS, 0.25, { Scale = icBase * 1.15 }, Enum.EasingStyle.Back) end)
+        t.MouseLeave:Connect(function() tw(t, 0.25, { BackgroundColor3 = Theme.Card }) tw(icS, 0.25, { Scale = icBase }) end)
+        t.MouseButton1Click:Connect(function()
+            local tg = Toggles[id]
+            if not tg then return end
+            play(tg.Value and "off" or "on")
+            press(t)
+            local m = UIS:GetMouseLocation()
+            ripple(t, m.X, m.Y)
+            tg:Set(not tg.Value)
+        end)
+        task.spawn(function()
+            while Gui.Parent do
+                local tg = Toggles[id]
+                vis(tg and tg.Value or false)
+                task.wait(0.15)
+            end
+        end)
+    end
     section(page, "MOVEMENT")
     toggle({ parent = page, id = "Fly", text = "Fly", desc = "WASD to move · Space/E up · Ctrl/Q down", cb = setFly })
     slider(page, "Fly Speed", 10, 300, State.FlySpeed, 1, "", function(v) State.FlySpeed = v end)
@@ -2858,6 +2979,89 @@ end)()
 end)()
 
 ------------------------------------------------------------------ SETTINGS PAGE
+;(function() -- SEARCH: find any setting or command
+    local page = makePage("Search")
+    local tb = inputBox(page, "Search settings & commands...")
+    local info = section(page, "TRY: fly, shaders, speed, friend, volume")
+    local list = listFrame(page, 6)
+    local empty = emptyLabel(list, "Nothing found. Try another word.")
+    local rows = {}
+    local function pageOf(c) for id, pg in pairs(Pages) do if c:IsDescendantOf(pg) then return id end end end
+    local function flash(c)
+        local st = c:FindFirstChildOfClass("UIStroke")
+        if not st then return end
+        local c0, t0, tr0 = st.Color, st.Thickness, st.Transparency
+        for _ = 1, 2 do
+            tw(st, 0.18, { Color = Theme.Accent, Thickness = 2.4, Transparency = 0 })
+            task.wait(0.25)
+            tw(st, 0.25, { Color = c0, Thickness = t0, Transparency = tr0 })
+            task.wait(0.25)
+        end
+    end
+    local function jump(e)
+        local pid = pageOf(e.card)
+        if not pid then
+            if e.card:IsDescendantOf(ShaderWin) then openShaders() task.delay(0.3, flash, e.card) end
+            return
+        end
+        openTab(pid)
+        task.delay(0.15, function()
+            local pg = Pages[pid]
+            pg.CanvasPosition = Vector2.new(0, math.max(0, e.card.AbsolutePosition.Y - pg.AbsolutePosition.Y + pg.CanvasPosition.Y - 14))
+            flash(e.card)
+        end)
+    end
+    local function build()
+        for _, r in ipairs(rows) do r:Destroy() end
+        rows = {}
+        local q = (tb.Text:lower():gsub("^%s+", ""):gsub("%s+$", ""))
+        if q == "" then info.Text = "TRY: fly, shaders, speed, friend, volume" empty.Visible = false return end
+        local qc = (q:gsub("^!", ""))
+        local n = 0
+        local function addRow(title, sub, chip, cb)
+            n = n + 1
+            local c = card(list, 52, n)
+            c.ClipsDescendants = true
+            hoverable(c)
+            label(c, title, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -120, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(c, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -120, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X,
+                BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.8, Text = chip, TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.GothamBold, Parent = c },
+                { corner(7), new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
+            c.MouseButton1Click:Connect(function() play("click") press(c) cb() end)
+            rows[#rows + 1] = c
+            c.Size = UDim2.new(1, 0, 0, 0)
+            task.delay(math.min(n, 12) * 0.02, function() if c.Parent then tw(c, 0.3, { Size = UDim2.new(1, 0, 0, 52) }) end end)
+        end
+        for _, e in ipairs(Registry) do
+            if n >= 25 then break end
+            if e.card.Parent and (e.text:lower():find(qc, 1, true) or e.desc:lower():find(qc, 1, true)) then
+                addRow(e.text, e.desc, pageOf(e.card) or "Shaders", function() jump(e) end)
+            end
+        end
+        for _, cmd in ipairs(Commands) do
+            if n >= 45 then break end
+            if cmd.name:find(qc, 1, true) or cmd.desc:lower():find(qc, 1, true) then
+                addRow("!" .. cmd.name, cmd.desc, "Command", function()
+                    if cmd.arg and not cmd.optional then
+                        openTab("Commands")
+                        if SB.cmdBox then SB.cmdBox.Text = "!" .. cmd.name .. " " end
+                    else
+                        cmd.run("")
+                    end
+                end)
+            end
+        end
+        info.Text = n .. " RESULT" .. (n == 1 and "" or "S")
+        empty.Visible = n == 0
+    end
+    tb:GetPropertyChangedSignal("Text"):Connect(build)
+    PageHooks.Search = function()
+        task.wait(0.1)
+        if not UIS.TouchEnabled then tb:CaptureFocus() end
+    end
+end)()
+
 local StatsPill
 ;(function()
     local page = makePage("Settings")
@@ -3172,40 +3376,68 @@ end
     bind(Players.PlayerRemoving, removeTag)
 
     -- sync: announce ourselves and learn who else in this server uses the hub
+    -- (cache-busted so executors that cache HttpGet still get fresh data; uses request() when available)
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    State.Sync = { ok = false, msg = "Connecting...", count = 1 }
+    local function bust(url) return url .. (url:find("?", 1, true) and "&" or "?") .. "_=" .. math.random(1, 999999999) end
+    local function get(url)
+        url = bust(url)
+        if REQ then
+            local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
+            if ok and type(res) == "table" and type(res.Body) == "string" and (not res.StatusCode or res.StatusCode < 300) then return true, res.Body end
+        end
+        return pcall(function() return game:HttpGet(url, true) end)
+    end
     local function publish(msg)
-        return pcall(function() return game:HttpGet(NTFY .. "/publish?message=" .. HttpService:UrlEncode(msg)) end)
+        if REQ then
+            local ok, res = pcall(REQ, { Url = NTFY, Method = "POST", Body = msg, Headers = { ["Content-Type"] = "text/plain", ["Cache-Control"] = "no-cache" } })
+            if ok and type(res) == "table" and (not res.StatusCode or res.StatusCode < 300) then return true end
+        end
+        return get(NTFY .. "/publish?message=" .. HttpService:UrlEncode(msg))
     end
     local function poll()
-        local ok, body = pcall(function() return game:HttpGet(NTFY .. "/json?poll=1&since=50s") end)
+        local ok, body = get(NTFY .. "/json?poll=1&since=60s")
         if ok and type(body) == "string" then
             local seen, gone = {}, {}
             for line in body:gmatch("[^\r\n]+") do
                 local ok2, m = pcall(function() return HttpService:JSONDecode(line) end)
                 if ok2 and type(m) == "table" and m.event == "message" and type(m.message) == "string" then
-                    local kind, id = m.message:match("^(%a+):(%d+)$")
+                    local kind, id = m.message:match("^(%a+):(%d+)")
                     id = tonumber(id)
                     if id and kind == "hh" then seen[id] = math.max(seen[id] or 0, m.time or 0)
                     elseif id and kind == "bye" then gone[id] = math.max(gone[id] or 0, m.time or 0) end
                 end
             end
-            local set = { [LP.UserId] = true }
-            for id, t in pairs(seen) do if not gone[id] or gone[id] < t then set[id] = true end end
+            local set, n = { [LP.UserId] = true }, 1
+            for id, t in pairs(seen) do
+                if (not gone[id] or gone[id] < t) and not set[id] then set[id] = true n = n + 1 end
+            end
             HubUsers = set
+            Registry.hub = set
+            State.Sync.ok, State.Sync.count = true, n
+            State.Sync.msg = n > 1 and ("Connected · " .. (n - 1) .. " other hub user" .. (n > 2 and "s" or "") .. " here") or "Connected · no other hub users here yet"
             return true
         end
+        State.Sync.ok = false
+        State.Sync.msg = "Offline · can't reach ntfy.sh"
         if not warned then
             warned = true
             notify("Nametag sync offline", "Your tag still shows. Other hub users will appear when the connection comes back.", 6)
         end
     end
-    -- say "I'm here" every 20s, check who else is here every 10s
+    function State.syncNow()
+        task.spawn(function() publish("hh:" .. LP.UserId) task.wait(1) poll() end)
+    end
+    -- announce right away, then every 16s; check who's here every 8s
     task.spawn(function()
+        publish("hh:" .. LP.UserId)
+        task.wait(2)
         local n = 0
         while Gui.Parent do
-            if n % 2 == 0 then publish("hh:" .. LP.UserId) end
             poll()
             n = n + 1
-            task.wait(10)
+            task.wait(8)
+            if n % 2 == 0 then publish("hh:" .. LP.UserId) end
         end
     end)
     onCleanup(function()
