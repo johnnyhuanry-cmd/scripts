@@ -1267,7 +1267,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v9.8 · fly menu", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v9.9 · cleanup", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1915,7 +1915,6 @@ local Commands = {
     { name = "spectate",   desc = "Watch a player's camera",           arg = "player", ask = "Who do you want to spectate?", alias = { "view" }, run = function(p) spectate(p) end },
     { name = "unspectate", desc = "Stop spectating",                   alias = { "unview" }, run = function() spectate(nil) notify("Stopped spectating") end },
     { name = "fly",        desc = "Open the fly menu and start flying", run = function() if State.openFlyGui then State.openFlyGui(true) else notify("Fly menu missing", "It didn't load. Flying without it.") if Toggles.Fly and not Toggles.Fly.Value then Toggles.Fly:Set(true) end end end },
-    { name = "flygui",     desc = "Open the fly menu (speed, up/down, options)", alias = { "flymenu" }, run = function() if State.openFlyGui then State.openFlyGui(false) end end },
     { name = "noclip",     desc = "Toggle noclip",                     run = function() flip("Noclip") end },
     { name = "clicktp",    desc = "Toggle the Click TP tool",          run = function() flip("ClickTP") end },
     { name = "esp",        desc = "Toggle player ESP",                 run = function() flip("ESP") end },
@@ -2818,7 +2817,7 @@ end)()
     section(page, "QUICK TOGGLES")
     local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
         { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 78), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
-    local QUICK = { { "Fly", "up", "Fly" }, { "Noclip", "layers", "Noclip" }, { "ESP", "eye", "ESP" }, { "Shaders", "sun", "Shaders" }, { "ClickTP", "target", "Click TP" }, { "InfJump", "up2", "Inf Jump" } }
+    local QUICK = { { "AntiAFK", "user", "Anti-AFK" }, { "Noclip", "layers", "Noclip" }, { "ESP", "eye", "ESP" }, { "Shaders", "sun", "Shaders" }, { "ClickTP", "target", "Click TP" }, { "InfJump", "up2", "Inf Jump" } }
     for i, q in ipairs(QUICK) do
         local id = q[1]
         local t = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = grid }, { corner(14) })
@@ -2865,8 +2864,7 @@ end)()
         end)
     end
     section(page, "MOVEMENT")
-    toggle({ parent = page, id = "Fly", text = "Fly", desc = "WASD to move · Space/E up · Ctrl/Q down", cb = setFly })
-    slider(page, "Fly Speed", 10, 300, State.FlySpeed, 1, "", function(v) State.FlySpeed = v end)
+    toggle({ parent = page, id = "Fly", text = "Fly", desc = "Opens the fly menu · speed and controls are in there", cb = setFly })
     toggle({ parent = page, id = "Noclip", text = "Noclip", desc = "Walk through walls", cb = setNoclip })
     toggle({ parent = page, id = "ClickTP", text = "Click TP", desc = "Gives a tool — click anywhere to teleport", cb = setClickTP })
     toggle({ parent = page, id = "InfJump", text = "Infinite Jump", desc = "Jump again in mid-air", cb = function(v) State.InfJump = v end })
@@ -3372,7 +3370,7 @@ end)()
     end)
 end)()
 
-;local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly (starts flying) or !flygui
+;local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or the Fly toggle on the Main tab
     local MINS, MAXS = 10, 500
     local W, H = 272, 348
     local function isFlying() return State.Fly == true end
@@ -5319,7 +5317,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v9.8 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v9.9 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
