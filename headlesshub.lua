@@ -2999,7 +2999,9 @@ end
 ------------------------------------------------------------------ HUB NAMETAGS (synced between hub users)
 ;(function()
     local OWNER_ID = 9755612419
-    local RELAY = "https://scripts-aktreyhub1.vercel.app/api/relay"
+    -- sync runs through ntfy.sh (free, no account): one private-ish topic per server
+    local TOPIC = "hh5" .. ((game.JobId ~= "" and game.JobId or ("studio" .. game.PlaceId)):gsub("[^%w]", "")):sub(1, 40)
+    local NTFY = "https://ntfy.sh/" .. TOPIC
     local FAR = 90 -- studs; past this a tag shrinks into a clickable profile circle
     local Tags = {}
     local HubUsers = { [LP.UserId] = true }
@@ -3169,33 +3171,45 @@ end
     end)
     bind(Players.PlayerRemoving, removeTag)
 
-    -- sync: tell the relay we're here and learn who else in this server uses the hub
-    local function poll(leave)
-        local url = RELAY .. "?job=" .. HttpService:UrlEncode(game.JobId ~= "" and game.JobId or ("studio-" .. game.PlaceId)) .. "&uid=" .. LP.UserId .. (leave and "&leave=1" or "")
-        local ok, body = pcall(function() return game:HttpGet(url) end)
-        if leave then return end
-        if ok then
-            local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
-            if ok2 and type(data) == "table" and type(data.users) == "table" then
-                local set = { [LP.UserId] = true }
-                for _, u in ipairs(data.users) do local n = tonumber(u) if n then set[n] = true end end
-                HubUsers = set
-                return
+    -- sync: announce ourselves and learn who else in this server uses the hub
+    local function publish(msg)
+        return pcall(function() return game:HttpGet(NTFY .. "/publish?message=" .. HttpService:UrlEncode(msg)) end)
+    end
+    local function poll()
+        local ok, body = pcall(function() return game:HttpGet(NTFY .. "/json?poll=1&since=50s") end)
+        if ok and type(body) == "string" then
+            local seen, gone = {}, {}
+            for line in body:gmatch("[^\r\n]+") do
+                local ok2, m = pcall(function() return HttpService:JSONDecode(line) end)
+                if ok2 and type(m) == "table" and m.event == "message" and type(m.message) == "string" then
+                    local kind, id = m.message:match("^(%a+):(%d+)$")
+                    id = tonumber(id)
+                    if id and kind == "hh" then seen[id] = math.max(seen[id] or 0, m.time or 0)
+                    elseif id and kind == "bye" then gone[id] = math.max(gone[id] or 0, m.time or 0) end
+                end
             end
+            local set = { [LP.UserId] = true }
+            for id, t in pairs(seen) do if not gone[id] or gone[id] < t then set[id] = true end end
+            HubUsers = set
+            return true
         end
         if not warned then
             warned = true
-            notify("Nametag sync offline", "Your tag still shows. Other hub users appear once the relay is online.", 6)
+            notify("Nametag sync offline", "Your tag still shows. Other hub users will appear when the connection comes back.", 6)
         end
     end
+    -- say "I'm here" every 20s, check who else is here every 10s
     task.spawn(function()
+        local n = 0
         while Gui.Parent do
-            poll(false)
-            task.wait(6)
+            if n % 2 == 0 then publish("hh:" .. LP.UserId) end
+            poll()
+            n = n + 1
+            task.wait(10)
         end
     end)
     onCleanup(function()
-        task.spawn(poll, true)
+        task.spawn(publish, "bye:" .. LP.UserId)
         for plr in pairs(Tags) do removeTag(plr) end
     end)
 end)()
