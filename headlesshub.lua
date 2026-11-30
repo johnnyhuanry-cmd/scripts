@@ -75,7 +75,7 @@ local Theme = {
     Stroke = Color3.fromRGB(50, 50, 60),
     Text   = Color3.fromRGB(236, 236, 242),
     Sub    = Color3.fromRGB(148, 148, 160),
-    Icon   = Color3.fromRGB(200, 200, 210),
+    Icon   = Color3.fromRGB(222, 222, 230),
     Good   = Color3.fromRGB(70, 200, 125),
     Bad    = Color3.fromRGB(230, 75, 85),
 }
@@ -1317,7 +1317,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v10.9 · side bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v10.9b · side bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1597,8 +1597,9 @@ for _, t in ipairs(TABS) do
             BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
         local bst = stroke(Theme.Stroke, 1, 0.5)
         bst.Parent = btn
-        local ic = makeIcon(t.icon, btn, 20)
+        local ic = makeIcon(t.icon, btn, 25) -- bigger and bolder, like the original sidebar
         ic.Position = UDim2.fromScale(0.5, 0.5)
+        for _, d in ipairs(ic:GetDescendants()) do if d:IsA("UIStroke") then d.Thickness = d.Thickness * 1.3 end end
         local icScale = ic:FindFirstChildOfClass("UIScale")
         local base = icScale.Scale
         local lbl = label(btn, t.title, 14, Theme.Icon, Enum.Font.GothamMedium, { Visible = false })
