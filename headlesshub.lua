@@ -1333,7 +1333,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11 · mono + menus", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.1 · bigger bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1764,7 +1764,11 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
 end
 do -- shrink the dock on narrow screens
     local sc = new("UIScale", { Parent = SideWrap })
-    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 120), 0.5, 0.82) end
+    local function fit()
+        local want = tonumber(Saved.dockScale) or 1.05
+        sc.Scale = math.min(want, math.max(0.5, (workspace.CurrentCamera.ViewportSize.X - 40) / FULL_W))
+    end
+    SB.dockFit = fit
     fit()
     bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fit)
 end
@@ -5174,6 +5178,10 @@ local StatsPill
             setAccent(i)
         end)
     end
+    slider(page, "Top Bar Size", 70, 130, math.floor((tonumber(Saved.dockScale) or 1.05) * 100 + 0.5), 1, "%", function(v)
+        Saved.dockScale = v / 100 save()
+        if SB.dockFit then SB.dockFit() end
+    end)
     toggle({ parent = page, text = "Remember Toggles", desc = "Turn your toggles back on next time you load", default = Saved.remember ~= false, silentDefault = true,
         cb = function(v) Saved.remember = v save() end })
     do
