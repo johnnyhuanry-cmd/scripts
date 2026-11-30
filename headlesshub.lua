@@ -309,7 +309,7 @@ end
 ------------------------------------------------------------------ notifications
 local notify
 do
-local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -96), Size = UDim2.fromOffset(290, 400),
+local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -104, 1, -16), Size = UDim2.fromOffset(290, 400),
     BackgroundTransparency = 1, Parent = Gui }, {
     new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
@@ -1261,7 +1261,7 @@ local TabById = {}
 SB.tabIndex = {}
 for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabIndex[t.id] = i end end
 
-local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 160), BackgroundTransparency = 1, Parent = Gui })
+local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 160, 0.5, 0), BackgroundTransparency = 1, Parent = Gui })
 new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.new(1, 14, 1, 14),
     BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, ZIndex = 0, Parent = SideWrap }, { corner(34) })
 local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.08, ClipsDescendants = false, Parent = SideWrap }, {
@@ -1272,7 +1272,7 @@ local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), Back
 -- logo
 local Logo, LogoScale, LogoIcon, HubTitle, HubVer
 do
-Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(10, 13), Size = UDim2.fromOffset(44, 44),
+Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(13, 10), Size = UDim2.fromOffset(44, 44),
     BackgroundColor3 = Color3.new(1, 1, 1), Parent = Side }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 local LogoGrad = new("UIGradient", { Parent = Logo })
 onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(0.7, Theme.Green), ColorSequenceKeypoint.new(1, a) }) end)
@@ -1317,12 +1317,12 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v10.8 · bottom bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v10.9 · side bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
 -- tooltip
-local Tip = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
+local Tip = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
     BackgroundColor3 = Theme.Card, BackgroundTransparency = 1, Visible = false, ZIndex = 20, Parent = Gui }, { corner(9),
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
 local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.GothamMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
@@ -1332,10 +1332,10 @@ local function showTip(btn, text)
     tipId = tipId + 1
     TipText.Text = text
     local gp = Gui.AbsolutePosition -- corrects for the top-bar inset
-    local x = btn.AbsolutePosition.X - gp.X + btn.AbsoluteSize.X / 2
-    local y = Side.AbsolutePosition.Y - gp.Y - 26
+    local x = Side.AbsolutePosition.X - gp.X - 14
+    local y = btn.AbsolutePosition.Y - gp.Y + btn.AbsoluteSize.Y / 2
     Tip.Visible = true
-    Tip.Position = UDim2.fromOffset(x, y + 8)
+    Tip.Position = UDim2.fromOffset(x + 8, y)
     tw(Tip, 0.25, { Position = UDim2.fromOffset(x, y), BackgroundTransparency = 0 })
     tw(TipText, 0.2, { TextTransparency = 0 })
 end
@@ -1389,7 +1389,7 @@ local function addMotes(parent, height, count)
 end
 
 -- panel
-local Panel = new("Frame", { ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
+local Panel = new("Frame", { ClipsDescendants = true, AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
     Visible = false, Parent = Gui }, { corner(18) })
 innerBorder(Panel, 18, 0.1)
 local PanelScale = new("UIScale", { Parent = Panel })
@@ -1486,10 +1486,10 @@ local CurrentTab, PanelOpen = nil, false
 local TabBtns = {}
 local headIcon
 local function sideWidth() return SB.Expanded and SB.EXP or SB.W end
-local function panelPos(dy) return UDim2.new(0.5, 0, 1, -(14 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 30) + (dy or 0)) end
+local function panelPos(dy) return UDim2.new(1, -(14 + 70 * (SideWrap:FindFirstChildOfClass("UIScale") and SideWrap:FindFirstChildOfClass("UIScale").Scale or 1) + 18) + (dy or 0), 0.5, 0) end
 local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
-    Panel.Size = UDim2.fromOffset(math.min(440, vp.X - 24), math.min(540, vp.Y - 150))
+    Panel.Size = UDim2.fromOffset(math.min(460, vp.X - 130), math.min(580, vp.Y - 70))
 end
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
@@ -1562,7 +1562,7 @@ local DOCK_H = 70
 local MID = 35 -- icons are centered vertically and never grow outside the dock
 local GAP = 6
 local Sel = new("Frame", { Name = "Sel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, { corner(14) })
-local SelBar = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(0, 4),
+local SelBar = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Size = UDim2.fromOffset(4, 0),
     BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Sel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 onAccent(function(a) Sel.BackgroundColor3 = a SelBar.BackgroundColor3 = a end)
 function SB.moveSel()
@@ -1571,13 +1571,13 @@ function SB.moveSel()
         if Sel.Parent ~= b.btn then
             Sel.Parent = b.btn
             Sel.BackgroundTransparency = 1
-            SelBar.Size = UDim2.fromOffset(0, 4)
+            SelBar.Size = UDim2.fromOffset(4, 0)
         end
         tw(Sel, 0.3, { BackgroundTransparency = 0.8 })
-        tw(SelBar, 0.45, { Size = UDim2.fromOffset(6, 4) }, Enum.EasingStyle.Back)
+        tw(SelBar, 0.45, { Size = UDim2.fromOffset(4, 18) }, Enum.EasingStyle.Back)
     else
         tw(Sel, 0.2, { BackgroundTransparency = 1 })
-        tw(SelBar, 0.2, { Size = UDim2.fromOffset(0, 4) })
+        tw(SelBar, 0.2, { Size = UDim2.fromOffset(4, 0) })
     end
 end
 
@@ -1586,14 +1586,14 @@ local x = 64
 local Dividers = {}
 for _, t in ipairs(TABS) do
     if t == "divider" then
-        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 4, MID), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Theme.Stroke, BorderSizePixel = 0, Parent = Side },
+        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 4), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Theme.Stroke, BorderSizePixel = 0, Parent = Side },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         Dividers[#Dividers + 1] = d
         Order[#Order + 1] = { d = d }
         x = x + 8 + GAP
     else
         local b = { hovered = false, s = 1, baseX = x }
-        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 22, MID), Size = UDim2.fromOffset(44, 44),
+        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 22), Size = UDim2.fromOffset(44, 44),
             BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
         local bst = stroke(Theme.Stroke, 1, 0.5)
         bst.Parent = btn
@@ -1639,7 +1639,7 @@ for _, t in ipairs(TABS) do
     end
 end
 onAccent(function() refreshTabs() end)
-local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
+local DockClock = new("Frame", { Position = UDim2.fromOffset(6, x + 2), Size = UDim2.fromOffset(58, 44), BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
 label(DockClock, "", 15, Theme.Text, Enum.Font.GothamBlack, { Name = "T", Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
 label(DockClock, "", 10, Theme.Sub, Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
 task.spawn(function()
@@ -1649,14 +1649,14 @@ task.spawn(function()
         task.wait(1)
     end
 end)
-local FULL_W = x + 80
+local FULL_W = x + 58 -- length of the bar (top to bottom)
 local FULL_H = DOCK_H
 for _, it in ipairs(Order) do if it.b then it.b.baseRel = it.b.baseX + 22 - FULL_W / 2 end end
 local ExpBtn = new("Frame", { Visible = false, Parent = Side })
 local ExpIc = ExpBtn
 local _unused = ExpIc
 
--- every frame: work out how big each icon should be, then lay them out left to right so nothing overlaps
+-- every frame: lay the icons out top to bottom so nothing overlaps (no zooming, so they never shimmer)
 bind(RunService.RenderStepped, function()
     if SB.Collapsed or not SB.Visible then return end
     local m = UIS:GetMouseLocation()
@@ -1673,37 +1673,34 @@ bind(RunService.RenderStepped, function()
         local ds = Side:FindFirstChildOfClass("UIStroke")
         if ds then tw(ds, 0.3, { Color = inside and Theme.Accent or Theme.Stroke, Transparency = inside and 0.45 or 0.1 }) end
     end
-    local rel = (m.X - centerX) / scale
     local xx = 64
     local now = tick()
+    local _ = centerX
     for _, it in ipairs(Order) do
         if it.d then
-            it.d.Position = UDim2.fromOffset(xx + 4, MID)
+            it.d.Position = UDim2.fromOffset(MID, xx + 4)
             xx = xx + 8 + GAP
         else
             local b = it.b
-            local target = 1
-            if inside then target = 1 + 0.12 * math.max(0, 1 - math.abs(rel - b.baseRel) / 110) ^ 1.5 end
-            b.s = b.s + (target - b.s) * 0.22
-            b.mag.Scale = b.s
-            local w = 44 * b.s
+            b.s, b.mag.Scale = 1, 1
+            local w = 44
             local hop = 0
             if b.hopT then
                 local k = (now - b.hopT) / 0.45
                 if k < 1 then hop = math.sin(k * math.pi) * 5 else b.hopT = nil end
             end
             b.btn.Size = UDim2.fromOffset(w, w)
-            b.btn.Position = UDim2.fromOffset(math.floor(xx + w / 2 + 0.5), math.floor(MID - hop + 0.5))
-            b.icScale.Scale = b.base * b.s
-            if b.hovered and Tip.Visible then -- keep the name label floating right above the hovered icon
+            b.btn.Position = UDim2.fromOffset(math.floor(MID - hop + 0.5), math.floor(xx + w / 2 + 0.5))
+            b.icScale.Scale = b.base
+            if b.hovered and Tip.Visible then -- keep the name label floating to the left of the hovered icon
                 local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
-                Tip.Position = UDim2.fromOffset(ap.X - gp.X + as.X / 2, top - 26 * scale) -- above the lights, never on them
+                Tip.Position = UDim2.fromOffset(left - 14 * scale, ap.Y - gp.Y + as.Y / 2)
             end
             xx = xx + w + GAP
         end
     end
-    DockClock.Position = UDim2.fromOffset(xx + 2, 13)
-    SideWrap.Size = UDim2.fromOffset(xx + 80, DOCK_H)
+    DockClock.Position = UDim2.fromOffset(6, xx + 2)
+    SideWrap.Size = UDim2.fromOffset(DOCK_H, xx + 58)
 end)
 
 if not SZN.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
@@ -1723,9 +1720,9 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
     for i = 1, n do
         local fx = i / (n + 1)
         local sag = math.sin(fx * math.pi * 3) * 3
-        local bb = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(fx, 0, 0, -9 - sag), Size = UDim2.fromOffset(6, 9),
+        local bb = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -7 - sag, fx, 0), Size = UDim2.fromOffset(9, 6),
             BackgroundColor3 = cols[(i - 1) % #cols + 1], BorderSizePixel = 0, ZIndex = 2, Parent = SideWrap }, { corner(3) })
-        new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(4, 3), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, Parent = bb })
+        new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -1, 0.5, 0), Size = UDim2.fromOffset(3, 4), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, Parent = bb })
         bulbs[i] = bb
     end
     bind(RunService.RenderStepped, function()
@@ -1740,7 +1737,7 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
 end
 do -- shrink the dock on narrow screens
     local sc = new("UIScale", { Parent = SideWrap })
-    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 120), 0.5, 0.82) end
+    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.Y - 40) / (FULL_W + 40), 0.5, 1) end
     fit()
     bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fit)
 end
@@ -1761,7 +1758,7 @@ do
     bind(Players.PlayerAdded, upd)
     bind(Players.PlayerRemoving, function() task.defer(upd) end)
 end
-SideWrap.Size = UDim2.fromOffset(FULL_W, DOCK_H)
+SideWrap.Size = UDim2.fromOffset(DOCK_H, FULL_W)
 
 Logo.MouseEnter:Connect(function() play("hover") tw(LogoScale, 0.25, { Scale = 1.1 }, Enum.EasingStyle.Back) showTip(Logo, SB.Collapsed and "Open dock" or "Minimize dock") end)
 Logo.MouseLeave:Connect(function() tw(LogoScale, 0.25, { Scale = 1 }) hideTip() end)
@@ -1773,7 +1770,7 @@ Logo.MouseButton1Click:Connect(function()
     for _, b in pairs(TabBtns) do b.btn.Visible = not SB.Collapsed end
     DockClock.Visible = not SB.Collapsed
     for _, d in ipairs(Dividers) do d.Visible = not SB.Collapsed end
-    tw(SideWrap, 0.5, { Size = UDim2.fromOffset(SB.Collapsed and DOCK_H or FULL_W, DOCK_H) }, Enum.EasingStyle.Back)
+    tw(SideWrap, 0.5, { Size = UDim2.fromOffset(DOCK_H, SB.Collapsed and DOCK_H or FULL_W) }, Enum.EasingStyle.Back)
     LogoScale.Scale = 0.8
     tw(LogoScale, 0.6, { Scale = 1.08 }, Enum.EasingStyle.Elastic)
 end)
@@ -3775,7 +3772,7 @@ end
     local GHOST = Color3.fromRGB(150, 215, 255)
     local function isOn() return State.Noclip == true end
     local function setOn(v) if Toggles.Noclip then Toggles.Noclip:Set(v) else setNoclip(v) end end
-    local win = new("Frame", { Name = "NoclipMenu", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, 0), Size = UDim2.fromOffset(W, H),
+    local win = new("Frame", { Name = "NoclipMenu", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -110, 0.5, 0), Size = UDim2.fromOffset(W, H),
         BackgroundColor3 = Theme.Bg, Visible = false, ZIndex = 40, Active = true, Parent = Gui }, { corner(16) })
     local isOpen = false
     local scale = new("UIScale", { Scale = 0.85, Parent = win })
@@ -3934,7 +3931,7 @@ end
         if not isOpen then return end
         isOpen = false
         tw(scale, 0.18, { Scale = 0.85 })
-        tw(win, 0.18, { Position = UDim2.new(1, 6, 0.5, 0) })
+        tw(win, 0.18, { Position = UDim2.new(1, -80, 0.5, 0) })
         task.delay(0.19, function() if not isOpen then win.Visible = false end end)
     end
     function State.openNoclipGui(turnOn)
@@ -3942,8 +3939,8 @@ end
             isOpen = true
             win.Visible = true
             scale.Scale = 0.85
-            win.Position = UDim2.new(1, 20, 0.5, 0)
-            tw(win, 0.45, { Position = UDim2.new(1, -24, 0.5, 0) }, Enum.EasingStyle.Quint)
+            win.Position = UDim2.new(1, -66, 0.5, 0)
+            tw(win, 0.45, { Position = UDim2.new(1, -110, 0.5, 0) }, Enum.EasingStyle.Quint)
             tw(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
         end
         if turnOn and not isOn() then setOn(true) end
@@ -6335,12 +6332,12 @@ end)
 local function setVisible(v)
     SB.Visible = v
     if v then
-        tw(SideWrap, 0.55, { Position = UDim2.new(0.5, 0, 1, -14) }, Enum.EasingStyle.Back)
+        tw(SideWrap, 0.55, { Position = UDim2.new(1, -14, 0.5, 0) }, Enum.EasingStyle.Back)
     else
         closePanel()
         hideTip()
         if ShaderWin.Visible then closeShaders() end
-        tw(SideWrap, 0.4, { Position = UDim2.new(0.5, 0, 1, 160) })
+        tw(SideWrap, 0.4, { Position = UDim2.new(1, 160, 0.5, 0) })
     end
 end
 SB.setVisible = setVisible
@@ -6760,7 +6757,7 @@ do
     local _ = tint
 end
 end end)()
-tw(SideWrap, 0.75, { Position = UDim2.new(0.5, 0, 1, -14) }, Enum.EasingStyle.Back)
+tw(SideWrap, 0.75, { Position = UDim2.new(1, -14, 0.5, 0) }, Enum.EasingStyle.Back)
 task.delay(0.25, function()
     tw(LogoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     local i = 0
