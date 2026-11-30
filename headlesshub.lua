@@ -10,16 +10,20 @@
 local SEASON = "Christmas"
 local SEASONS = {
     Christmas = { lights = { Color3.fromRGB(235, 45, 60), Color3.fromRGB(45, 190, 95), Color3.fromRGB(255, 200, 70), Color3.fromRGB(70, 150, 255) },
-        flake = Color3.fromRGB(255, 255, 255), cap = Color3.fromRGB(245, 248, 255), wire = Color3.fromRGB(30, 70, 40), greet = "Merry Christmas", event = "Christmas", month = 12, day = 25, song = true,
+        flake = Color3.fromRGB(255, 255, 255), cap = Color3.fromRGB(245, 248, 255), wire = Color3.fromRGB(30, 70, 40), greet = "Merry Christmas",
+        accent = Color3.fromRGB(215, 35, 50), glow = Color3.fromRGB(255, 255, 255), flow2 = Color3.fromRGB(40, 170, 90), event = "Christmas", month = 12, day = 25, song = true,
         steps = { "Wrapping presents...", "Hanging the lights...", "Waking up the reindeer..." } },
     Fall = { lights = { Color3.fromRGB(240, 130, 40), Color3.fromRGB(200, 70, 35), Color3.fromRGB(250, 200, 80), Color3.fromRGB(150, 90, 45) },
-        flake = Color3.fromRGB(235, 140, 55), wire = Color3.fromRGB(70, 45, 25), greet = "Happy Fall", event = "Halloween", month = 10, day = 31,
+        flake = Color3.fromRGB(235, 140, 55), wire = Color3.fromRGB(70, 45, 25), greet = "Happy Fall",
+        accent = Color3.fromRGB(225, 115, 40), glow = Color3.fromRGB(255, 215, 130), flow2 = Color3.fromRGB(140, 70, 35), event = "Halloween", month = 10, day = 31,
         steps = { "Raking the leaves...", "Carving pumpkins...", "Brewing cider..." } },
     Thanksgiving = { lights = { Color3.fromRGB(225, 120, 40), Color3.fromRGB(180, 60, 40), Color3.fromRGB(240, 190, 80), Color3.fromRGB(120, 80, 40) },
-        flake = Color3.fromRGB(225, 150, 70), wire = Color3.fromRGB(70, 45, 25), greet = "Happy Thanksgiving", event = "Thanksgiving", thanksgiving = true,
+        flake = Color3.fromRGB(225, 150, 70), wire = Color3.fromRGB(70, 45, 25), greet = "Happy Thanksgiving",
+        accent = Color3.fromRGB(200, 105, 40), glow = Color3.fromRGB(255, 205, 125), flow2 = Color3.fromRGB(150, 60, 30), event = "Thanksgiving", thanksgiving = true,
         steps = { "Setting the table...", "Baking the pie...", "Carving the turkey..." } },
     Summer = { lights = { Color3.fromRGB(60, 200, 230), Color3.fromRGB(255, 215, 80), Color3.fromRGB(255, 110, 160), Color3.fromRGB(120, 220, 110) },
-        flake = Color3.fromRGB(255, 235, 160), wire = Color3.fromRGB(40, 60, 70), greet = "Happy Summer", event = "the 4th of July", month = 7, day = 4,
+        flake = Color3.fromRGB(255, 235, 160), wire = Color3.fromRGB(40, 60, 70), greet = "Happy Summer",
+        accent = Color3.fromRGB(40, 185, 225), glow = Color3.fromRGB(255, 230, 120), flow2 = Color3.fromRGB(255, 110, 160), event = "the 4th of July", month = 7, day = 4,
         steps = { "Putting on sunscreen...", "Filling the pool...", "Lighting the grill..." } },
     None = { off = true, lights = {}, flake = Color3.fromRGB(255, 255, 255), greet = "Welcome", steps = { "Getting things ready..." } },
 }
@@ -74,16 +78,19 @@ local Theme = {
     Good   = Color3.fromRGB(70, 200, 125),
     Bad    = Color3.fromRGB(230, 75, 85),
 }
--- { name, accent color, glow color (hover lights + fading gradients) }
+-- { name, accent color, glow color (hover lights + fading gradients), second fade color }
+-- the first one is always the current SEASON's colours (set by the owner at the top); players can pick any colour but can't change the season
 local ACCENTS = {
-    { "Mono",    Color3.fromRGB(112, 112, 124), Color3.fromRGB(255, 255, 255) }, -- default: white, grey and black
+    { "Mono",    Color3.fromRGB(112, 112, 124), Color3.fromRGB(255, 255, 255) }, -- white, grey and black
     { "Violet",  Color3.fromRGB(140, 110, 255) },
     { "Crimson", Color3.fromRGB(235, 70, 90) },
     { "Ocean",   Color3.fromRGB(60, 150, 255) },
     { "Mint",    Color3.fromRGB(55, 210, 150) },
     { "Amber",   Color3.fromRGB(255, 170, 60) },
 }
-if not Saved.mono2026 then Saved.accent = 1 Saved.mono2026 = true end -- everyone starts on the new Mono layout once
+if SZN.accent then table.insert(ACCENTS, 1, { SEASON, SZN.accent, SZN.glow, SZN.flow2 }) end
+Saved.themeSeason = Saved.themeSeason or ""
+if Saved.themeSeason ~= SEASON then Saved.accent = 1 Saved.themeSeason = SEASON end -- a new season puts everyone on its colours once
 if not ACCENTS[Saved.accent] then Saved.accent = 1 end
 Theme.Accent = ACCENTS[Saved.accent][2]
 Theme.Glow = ACCENTS[Saved.accent][3] or Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.35)
@@ -1333,7 +1340,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.1 · bigger bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.2 · season colors", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1368,7 +1375,7 @@ local function glowBorder(target, r, z)
     local grad = new("UIGradient", { Parent = g, Transparency = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.25, 0.9), NumberSequenceKeypoint.new(0.5, 0.35),
         NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 0.15) }) })
-    onAccent(function(a) grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, Theme.Glow), ColorSequenceKeypoint.new(0.66, Color3.fromRGB(70, 70, 80)), ColorSequenceKeypoint.new(1, a) }) end)
+    onAccent(function(a) local e = ACCENTS[Saved.accent] or ACCENTS[1] grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, Theme.Glow), ColorSequenceKeypoint.new(0.66, e[4] or Color3.fromRGB(70, 70, 80)), ColorSequenceKeypoint.new(1, a) }) end)
     local ts = target:FindFirstChildOfClass("UIScale")
     bind(RunService.RenderStepped, function(dt)
         g.Visible = target.Visible
@@ -1385,7 +1392,8 @@ end
 -- slowly turning colour-fade (accent -> glow -> dark grey) on any border; the stroke itself is white so the gradient shows true
 local FlowGrads = {}
 local function flowSeq()
-    return ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.35, Theme.Glow), ColorSequenceKeypoint.new(0.7, Color3.fromRGB(60, 60, 70)), ColorSequenceKeypoint.new(1, Theme.Accent) })
+    local a = ACCENTS[Saved.accent] or ACCENTS[1]
+    return ColorSequence.new({ ColorSequenceKeypoint.new(0, Theme.Accent), ColorSequenceKeypoint.new(0.35, Theme.Glow), ColorSequenceKeypoint.new(0.7, a[4] or Color3.fromRGB(60, 60, 70)), ColorSequenceKeypoint.new(1, Theme.Accent) })
 end
 local function flowStroke(st, speed)
     st.Color = Color3.new(1, 1, 1)
@@ -1623,6 +1631,8 @@ for _, t in ipairs(TABS) do
         bst.Parent = btn
         local ic = makeIcon(t.icon, btn, 20)
         ic.Position = UDim2.fromScale(0.5, 0.5)
+        ic.ZIndex = 5
+        for _, d in ipairs(ic:GetDescendants()) do if d:IsA("GuiObject") then d.ZIndex = 5 end end
         local icScale = ic:FindFirstChildOfClass("UIScale")
         local base = icScale.Scale
         local lbl = label(btn, t.title, 14, Theme.Icon, Enum.Font.GothamMedium, { Visible = false })
@@ -1630,12 +1640,12 @@ for _, t in ipairs(TABS) do
             BackgroundTransparency = 1, ZIndex = 0, Parent = btn }, { corner(14), new("UIStroke", { Color = Theme.Accent, Thickness = 3, Transparency = 1 }) })
         local glowOuter = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 14), BackgroundColor3 = Theme.Accent,
             BackgroundTransparency = 1, ZIndex = 0, Parent = btn }, { corner(20) })
-        onAccent(function() local g = Theme.Glow glow.BackgroundColor3 = g glow.UIStroke.Color = g glowOuter.BackgroundColor3 = g end)
+        onAccent(function(a) glow.BackgroundColor3 = a glow.UIStroke.Color = Theme.Glow glowOuter.BackgroundColor3 = a end)
         function b.refresh(hov)
             local active = CurrentTab == t.id and PanelOpen
-            tw(glow, 0.25, { BackgroundTransparency = hov and 0.72 or 1 })
-            tw(glow.UIStroke, 0.25, { Transparency = hov and 0.55 or 1 })
-            tw(glowOuter, 0.3, { BackgroundTransparency = hov and 0.88 or 1 })
+            tw(glow, 0.3, { BackgroundTransparency = hov and 0.82 or 1 })
+            tw(glow.UIStroke, 0.3, { Transparency = hov and 0.45 or 1 })
+            tw(glowOuter, 0.35, { BackgroundTransparency = hov and 0.9 or 1 })
             tw(btn, 0.22, { BackgroundColor3 = hov and Theme.Card2 or Theme.Card, BackgroundTransparency = active and 1 or (hov and 0 or 0.35) })
             tw(bst, 0.22, { Color = hov and Theme.Accent or Theme.Stroke, Transparency = active and 1 or (hov and 0.2 or 0.5) })
             paint(ic, active and Theme.Accent or (hov and Color3.new(1, 1, 1) or Theme.Icon), 0.22)
@@ -1765,7 +1775,7 @@ end
 do -- shrink the dock on narrow screens
     local sc = new("UIScale", { Parent = SideWrap })
     local function fit()
-        local want = tonumber(Saved.dockScale) or 1.05
+        local want = tonumber(Saved.dockScale) or 0.92
         sc.Scale = math.min(want, math.max(0.5, (workspace.CurrentCamera.ViewportSize.X - 40) / FULL_W))
     end
     SB.dockFit = fit
@@ -2605,12 +2615,13 @@ local Commands = {
     end })
     add({ name = "hidehub", desc = "Hide the hub (press your key to show)", run = function() if SB.setVisible then SB.setVisible(false) end end })
     add({ name = "unload", desc = "Turn everything off & remove the hub", alias = { "destroy" }, run = function() if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end end })
-    add({ name = "theme", usage = "color", arg = "value", desc = "mono, violet, crimson, ocean, mint, amber", alias = { "accent" }, run = function(a)
+    add({ name = "theme", usage = "color", arg = "value", desc = "season, mono, violet, crimson, ocean, mint, amber", alias = { "accent" }, run = function(a)
         a = a:lower()
         for i, c in ipairs(ACCENTS) do
             if c[1]:lower():sub(1, #a) == a then setAccent(i) notify("Theme", c[1]) return end
         end
-        notify("Unknown color", "Try mono, violet, crimson, ocean, mint or amber")
+        if a == "season" then setAccent(1) notify("Theme", ACCENTS[1][1]) return end
+        notify("Unknown color", "Try " .. SEASON:lower() .. ", mono, violet, crimson, ocean, mint or amber")
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
     if LP.UserId == 9755612419 then
@@ -5178,7 +5189,7 @@ local StatsPill
             setAccent(i)
         end)
     end
-    slider(page, "Top Bar Size", 70, 130, math.floor((tonumber(Saved.dockScale) or 1.05) * 100 + 0.5), 1, "%", function(v)
+    slider(page, "Top Bar Size", 70, 130, math.floor((tonumber(Saved.dockScale) or 0.92) * 100 + 0.5), 1, "%", function(v)
         Saved.dockScale = v / 100 save()
         if SB.dockFit then SB.dockFit() end
     end)
