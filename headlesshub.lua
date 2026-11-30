@@ -229,33 +229,23 @@ end
 ------------------------------------------------------------------ icons (drawn with frames)
 local ICONS = {}
 do
--- icons are drawn at their real pixel size (no shrinking), with whole-pixel edges and lines at least 2px thick, so they stay crisp
--- IS = how much the icon gets shrunk/grown by its parents (e.g. the top bar's size), so we can still land on real screen pixels
-local IK, IS = 1, 1
-local function ipx(v) return math.max(1, math.floor(v * IK * IS + 0.5)) / IS end
-local function ithick(t) return math.max(IK * IS >= 0.7 and 2 or 1, math.floor((t or 1.6) * IK * IS + 0.5)) / IS end
-local function snap(c, sz) return (math.floor(c * IK * IS - sz * IS / 2 + 0.5) + sz * IS / 2) / IS end
 local function P_ring(h, d, x, y, th)
-    local D, T = ipx(d), ithick(th)
-    return new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(snap(x, D), snap(y, D)), Size = UDim2.fromOffset(D, D), BackgroundTransparency = 1, Parent = h },
-        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Thickness = T, Color = Theme.Icon }) })
+    return new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(d, d), BackgroundTransparency = 1, Parent = h },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Thickness = th or 1.6, Color = Theme.Icon }) })
 end
 local function P_box(h, w, hh, x, y, r, th)
-    local W, H, T = ipx(w), ipx(hh), ithick(th)
-    return new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(snap(x, W), snap(y, H)), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Parent = h },
-        { corner(math.floor((r or 3) * IK * IS + 0.5) / IS), new("UIStroke", { Thickness = T, Color = Theme.Icon }) })
+    return new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, hh), BackgroundTransparency = 1, Parent = h },
+        { corner(r or 3), new("UIStroke", { Thickness = th or 1.6, Color = Theme.Icon }) })
 end
 local function P_bar(h, w, hh, x, y, rot, rad)
-    local W, H = ipx(w), ipx(hh)
-    if (rot or 0) == 0 then W, H = math.max(W, 2 / IS), math.max(H, 2 / IS) end
-    local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(snap(x, W), snap(y, H)), Size = UDim2.fromOffset(W, H),
+    local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, hh),
         Rotation = rot or 0, BorderSizePixel = 0, BackgroundColor3 = Theme.Icon, Parent = h },
-        { new("UICorner", { CornerRadius = rad and UDim.new(0, math.max(1, math.floor(rad * IK * IS + 0.5)) / IS) or UDim.new(1, 0) }) })
+        { new("UICorner", { CornerRadius = rad and UDim.new(0, rad) or UDim.new(1, 0) }) })
     f:SetAttribute("fill", true)
     return f
 end
 local function P_chev(h, x, y, d, th, rot)
-    local g = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x * IK, y * IK), Size = UDim2.fromOffset(d * 2 * IK, d * 2 * IK),
+    local g = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(d * 2, d * 2),
         BackgroundTransparency = 1, Rotation = rot or 0, Parent = h })
     local L = d * 1.414 + th * 0.6
     P_bar(g, L, th, d, d - d / 2, 45)
@@ -263,32 +253,31 @@ local function P_chev(h, x, y, d, th, rot)
     return g
 end
 
-ICONS.list = function(h) for i = 0, 2 do local y = 5 + i * 6 P_bar(h, 3.5, 3.5, 4.5, y) P_bar(h, 12, 2.6, 14.5, y) end end
-ICONS.terminal = function(h) P_box(h, 20, 16, 11, 11, 4, 1.8) P_chev(h, 7.5, 11, 2.8, 2) P_bar(h, 5.5, 2.2, 14, 13.8) end
+ICONS.list = function(h) for i = 0, 2 do local y = 5 + i * 6 P_box(h, 4, 4, 5, y, 1, 1.4) P_bar(h, 10, 2, 15, y) end end
+ICONS.terminal = function(h) P_box(h, 20, 16, 11, 11, 4, 1.6) P_chev(h, 7.5, 11, 2.6, 1.6) P_bar(h, 5, 1.6, 13.5, 13.6) end
 ICONS.sun = function(h)
-    P_bar(h, 9, 9, 11, 11)
-    for i = 0, 7 do local a = math.rad(i * 45) P_bar(h, 2.8, 2.8, 11 + math.sin(a) * 8.4, 11 - math.cos(a) * 8.4) end
+    P_ring(h, 8, 11, 11, 1.6)
+    for i = 0, 7 do local a = math.rad(i * 45) P_bar(h, 1.8, 3.4, 11 + math.sin(a) * 8.2, 11 - math.cos(a) * 8.2, i * 45) end
 end
-ICONS.userplus = function(h) P_bar(h, 7.5, 7.5, 8, 6.5) P_bar(h, 14, 7, 8, 17, nil, 3.5) P_bar(h, 8, 2.2, 18, 9, nil, 1) P_bar(h, 2.2, 8, 18, 9, nil, 1) end
-ICONS.server = function(h) P_box(h, 18, 7, 11, 6, 2.5, 1.8) P_box(h, 18, 7, 11, 16, 2.5, 1.8) P_bar(h, 2.6, 2.6, 6, 6) P_bar(h, 2.6, 2.6, 6, 16) P_bar(h, 5, 2, 14.5, 6, nil, 1) P_bar(h, 5, 2, 14.5, 16, nil, 1) end
-ICONS.scroll = function(h) P_ring(h, 12, 11, 9, 1.9) P_bar(h, 4, 4, 11, 9) P_bar(h, 2.4, 6, 11, 17.5, nil, 1.2) end
+ICONS.userplus = function(h) P_ring(h, 7, 8, 7, 1.6) P_box(h, 13, 7, 8, 17.5, 4, 1.6) P_bar(h, 7, 1.7, 18, 10) P_bar(h, 1.7, 7, 18, 10) end
+ICONS.server = function(h) P_box(h, 18, 7, 11, 6.5, 2.5, 1.6) P_box(h, 18, 7, 11, 15.5, 2.5, 1.6) P_bar(h, 2.2, 2.2, 6, 6.5) P_bar(h, 2.2, 2.2, 6, 15.5) end
+ICONS.scroll = function(h) P_box(h, 15, 18, 11, 11, 3, 1.6) P_bar(h, 7, 1.6, 11, 7) P_bar(h, 7, 1.6, 11, 11) P_bar(h, 5, 1.6, 10, 15) end
 ICONS.music = function(h)
-    P_bar(h, 7, 6, 6, 17) P_bar(h, 7, 6, 15, 15)
-    P_bar(h, 2, 13, 9, 10.5, nil, 1) P_bar(h, 2, 11, 18, 9.5, nil, 1) P_bar(h, 11, 3, 13.5, 4.5, nil, 1)
+    P_bar(h, 6, 6, 6.5, 17) P_bar(h, 6, 6, 16.5, 15)
+    P_bar(h, 1.8, 13, 9, 10) P_bar(h, 1.8, 13, 19, 8) P_bar(h, 11.5, 2.6, 14, 2.6, -11, 1)
 end
 ICONS.gear = function(h)
-    P_ring(h, 11, 11, 11, 2.6) P_bar(h, 3.6, 3.6, 11, 11)
-    for i = 0, 3 do local a = math.rad(i * 90) P_bar(h, 5, 4.6, 11 + math.sin(a) * 8.2, 11 - math.cos(a) * 8.2, nil, 1) end
-    for i = 0, 3 do local a = math.rad(45 + i * 90) P_bar(h, 4.4, 4.4, 11 + math.sin(a) * 7.6, 11 - math.cos(a) * 7.6, 45, 1) end
+    P_ring(h, 11, 11, 11, 1.8) P_ring(h, 4, 11, 11, 1.6)
+    for i = 0, 7 do local a = math.rad(i * 45) P_bar(h, 3.4, 3.6, 11 + math.sin(a) * 7.4, 11 - math.cos(a) * 7.4, i * 45, 1) end
 end
-ICONS.user = function(h) P_bar(h, 8, 8, 11, 6.5) P_bar(h, 15, 7, 11, 17, nil, 3.5) end
-ICONS.users = function(h) P_bar(h, 6, 6, 16, 7) P_bar(h, 9, 5.5, 17.5, 15.5, nil, 2.5) P_bar(h, 7.5, 7.5, 8, 7.5) P_bar(h, 13, 7, 8, 17, nil, 3.5) end
-ICONS.search = function(h) P_ring(h, 11, 9.5, 9.5, 2.1) P_bar(h, 2.8, 7, 16.5, 16.5, -45) end
+ICONS.user = function(h) P_ring(h, 8, 11, 7, 1.6) P_box(h, 15, 7, 11, 18, 4, 1.6) end
+ICONS.users = function(h) P_ring(h, 7, 8, 7.5, 1.6) P_box(h, 12, 6.5, 8, 17.5, 3.5, 1.6) P_ring(h, 5.5, 16.5, 8.5, 1.5) P_box(h, 6, 5.5, 18.5, 17, 2.5, 1.5) end
+ICONS.search = function(h) P_ring(h, 10, 9, 9, 1.8) P_bar(h, 1.9, 6, 16, 16, -45) end
 ICONS.close = function(h) P_bar(h, 15, 1.9, 11, 11, 45) P_bar(h, 15, 1.9, 11, 11, -45) end
 ICONS.chev = function(h) P_chev(h, 11, 11, 4, 1.9) end
 ICONS.updown = function(h) P_chev(h, 11, 6.5, 3.6, 2, -90) P_chev(h, 11, 15.5, 3.6, 2, 90) end
 ICONS.play = function(h) P_chev(h, 11, 11, 5, 2.2) end
-ICONS.globe = function(h) P_ring(h, 18, 11, 11, 1.9) P_box(h, 7, 18, 11, 11, 3.5, 1.7) P_bar(h, 17, 2, 11, 11) end
+ICONS.globe = function(h) P_ring(h, 18, 11, 11, 1.7) P_box(h, 8, 18, 11, 11, 4, 1.5) P_bar(h, 17, 1.5, 11, 11) end
 ICONS.up = function(h) P_chev(h, 11, 8, 5, 2.1, -90) P_bar(h, 2.1, 10, 11, 14.5) end
 ICONS.up2 = function(h) P_chev(h, 11, 6.5, 4.5, 2, -90) P_chev(h, 11, 14.5, 4.5, 2, -90) end
 ICONS.layers = function(h) P_box(h, 12, 12, 8.5, 8.5, 3, 1.7) P_box(h, 12, 12, 13.5, 13.5, 3, 1.7) end
@@ -299,14 +288,10 @@ ICONS.target = function(h)
 end
 end
 
-local function makeIcon(name, parent, size, color, screenScale)
-    IK, IS = (size or 22) / 22, screenScale or 1
-    local px = math.floor(22 * IK * IS + 0.5) / IS
-    local holder = new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px, px), BackgroundTransparency = 1, Parent = parent })
-    new("UIScale", { Scale = 1, Parent = holder })
+local function makeIcon(name, parent, size, color)
+    local holder = new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Parent = parent })
+    new("UIScale", { Scale = (size or 22) / 22, Parent = holder })
     ICONS[name](holder)
-    holder:SetAttribute("IS", IS)
-    IK, IS = 1, 1
     if color then
         for _, d in ipairs(holder:GetDescendants()) do
             if d:IsA("UIStroke") then d.Color = color elseif d:GetAttribute("fill") then d.BackgroundColor3 = color end
@@ -1331,7 +1316,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v10.6 · sharp icons", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v10.4b · season themes", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1607,7 +1592,6 @@ for _, t in ipairs(TABS) do
         bst.Parent = btn
         local ic = makeIcon(t.icon, btn, 20)
         ic.Position = UDim2.fromScale(0.5, 0.5)
-        b.ic = ic
         local icScale = ic:FindFirstChildOfClass("UIScale")
         local base = icScale.Scale
         local lbl = label(btn, t.title, 14, Theme.Icon, Enum.Font.GothamMedium, { Visible = false })
@@ -1623,7 +1607,7 @@ for _, t in ipairs(TABS) do
             tw(glowOuter, 0.3, { BackgroundTransparency = hov and 0.88 or 1 })
             tw(btn, 0.22, { BackgroundColor3 = hov and Theme.Card2 or Theme.Card, BackgroundTransparency = active and 1 or (hov and 0 or 0.35) })
             tw(bst, 0.22, { Color = hov and Theme.Accent or Theme.Stroke, Transparency = active and 1 or (hov and 0.2 or 0.5) })
-            paint(b.ic, active and Theme.Accent or (hov and Color3.new(1, 1, 1) or Theme.Icon), 0.22)
+            paint(ic, active and Theme.Accent or (hov and Color3.new(1, 1, 1) or Theme.Icon), 0.22)
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
         btn.MouseLeave:Connect(function() b.hovered = false b.refresh(false) hideTip() end)
@@ -1640,7 +1624,7 @@ for _, t in ipairs(TABS) do
             openTab(t.id)
             task.delay(0.05, function() b.refresh(b.hovered) end)
         end)
-        b.btn, b.lbl, b.icScale, b.base, b.icon = btn, lbl, icScale, base, t.icon
+        b.btn, b.lbl, b.icScale, b.base = btn, lbl, icScale, base
         b.mag = { Scale = 1 }
         TabBtns[t.id] = b
         Order[#Order + 1] = { b = b }
@@ -1749,37 +1733,8 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
 end
 do -- shrink the dock on narrow screens
     local sc = new("UIScale", { Parent = SideWrap })
-    local builtFor = 1
-    local function fit()
-        sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 120), 0.5, 0.82)
-        if math.abs(sc.Scale - builtFor) > 0.001 then -- redraw the tab icons for this exact size so they stay pixel-sharp
-            builtFor = sc.Scale
-            for _, b in pairs(TabBtns) do
-                local old = b.ic
-                local ic = makeIcon(b.icon, b.btn, 20, nil, sc.Scale)
-                ic.Position = UDim2.fromScale(0.5, 0.5)
-                ic.ZIndex = old.ZIndex
-                local us = ic:FindFirstChildOfClass("UIScale") us.Scale = b.icScale.Scale
-                b.ic, b.icScale = ic, us
-                old:Destroy()
-                b.refresh(b.hovered)
-            end
-        end
-    end
+    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 120), 0.5, 0.82) end
     fit()
-    -- nudge each tab icon onto whole screen pixels (the bar's position can land between pixels)
-    bind(RunService.RenderStepped, function()
-        for _, b in pairs(TabBtns) do
-            local ic = b.ic
-            if ic and ic.Parent and math.abs(b.icScale.Scale - 1) < 0.01 then
-                local S = sc.Scale
-                local ap = ic.AbsolutePosition
-                local cur = ic.Position
-                local fx, fy = (math.floor(ap.X + 0.5) - ap.X) / S, (math.floor(ap.Y + 0.5) - ap.Y) / S
-                if math.abs(fx) > 0.01 or math.abs(fy) > 0.01 then ic.Position = UDim2.new(0.5, cur.X.Offset + fx, 0.5, cur.Y.Offset + fy) end
-            end
-        end
-    end)
     bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fit)
 end
 do
