@@ -1316,7 +1316,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v10.4b · season themes", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v10.5 · fps dropdown", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2116,11 +2116,6 @@ local Commands = {
         if looped then Active.add("anim", "Dancing", stopAnims) end
     end
 
-    local function setQuality(v)
-        local u = UGS()
-        pcall(function() u.SavedQualityLevel = Enum.SavedQualitySetting["QualityLevel" .. v] end)
-        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel["Level" .. string.format("%02d", math.clamp(math.floor(v * 2.1), 1, 21))] end)
-    end
     local function preset(name)
         if SB.presets and SB.presets[name] then
             if SB.presets[name].Value then notify("Already on", name) else SB.presets[name]:Set(true) end
@@ -2434,10 +2429,8 @@ local Commands = {
             end
         end
         Lighting.GlobalShadows = false
-        setQuality(1)
         notify("FPS boosted", "Rejoin to undo")
     end })
-    add({ name = "quality", usage = "1-10", arg = "value", desc = "Set graphics quality", alias = { "graphics" }, run = function(a) setQuality(math.clamp(math.floor(num(a, 5)), 1, 10)) notify("Graphics", "Quality " .. math.clamp(math.floor(num(a, 5)), 1, 10)) end })
     add({ name = "realistic", desc = "Realistic shaders", run = function() preset("Realistic") end })
     add({ name = "cartoony", desc = "Cartoony shaders", run = function() preset("Cartoony") end })
     add({ name = "aesthetic", desc = "Aesthetic shaders with a big sun", run = function() preset("Aesthetic") end })
@@ -2458,18 +2451,6 @@ local Commands = {
     end })
 
     ---------------------------------------------------------------- audio
-    add({ name = "volume", usage = "0-100", arg = "value", desc = "Set game volume", alias = { "vol" }, run = function(a)
-        local u = UGS()
-        local v = math.clamp(num(a, 100), 0, 100)
-        if not pcall(function() u.MasterVolume = v / 100 end) then notify("Volume", "Use the Settings slider on this executor") return end
-        notify("Game volume", v .. "%")
-    end })
-    add({ name = "mute", desc = "Mute the game", run = function()
-        local u = UGS()
-        pcall(function() PrevVol = u.MasterVolume u.MasterVolume = 0 end)
-        Active.add("mute", "Game muted", function() local u2 = UGS() pcall(function() u2.MasterVolume = PrevVol or 1 end) end)
-    end })
-    add({ name = "unmute", desc = "Unmute the game", run = function() local u = UGS() pcall(function() u.MasterVolume = PrevVol or 1 end) Active.remove("mute") end })
     add({ name = "music", usage = "audio id", arg = "value", desc = "Play music by ID", alias = { "play" }, run = function(a)
         local s = SoundService:FindFirstChild("HH_Music")
         local id = a:match("%d+")
@@ -2554,8 +2535,8 @@ local Commands = {
         if id then notify("Teleporting", "Place " .. id) TeleportService:Teleport(id, LP) end
     end })
     add({ name = "leave", desc = "Leave the game", alias = { "exit" }, run = function() LP:Kick("You left with Headless Hub.") end })
-    add({ name = "fpscap", usage = "fps", arg = "value", desc = "Cap or uncap FPS (0 = unlimited)", run = function(a)
-        if setfpscap then setfpscap(num(a, 0)) notify("FPS cap", num(a, 0) == 0 and "Unlimited" or tostring(num(a, 0))) else notify("Not supported", "Your executor has no setfpscap") end
+    add({ name = "fpscap", usage = "5/30/60/80/120/140/180/240", arg = "value", desc = "Cap your FPS (same choices as Settings)", run = function(a)
+        if State.setFpsCap then State.setFpsCap(num(a, 60)) end
     end })
 
     ---------------------------------------------------------------- hub
@@ -4733,46 +4714,56 @@ local StatsPill
     local UGS
     pcall(function() UGS = UserSettings():GetService("UserGameSettings") end)
 
-    section(page, "GAME")
-    local curVol = 1
-    pcall(function() curVol = UGS.MasterVolume end)
-    local warnedVol = false
-    slider(page, "Game Volume", 0, 100, curVol * 100, 1, "%", function(v)
-        local ok = pcall(function() UGS.MasterVolume = v / 100 end)
-        if not ok then
-            for _, s in ipairs(game:GetDescendants()) do
-                if s:IsA("Sound") and s.Name:sub(1, 3) ~= "HH_" then
-                    pcall(function()
-                        if s:GetAttribute("HHVol") == nil then s:SetAttribute("HHVol", s.Volume) end
-                        s.Volume = s:GetAttribute("HHVol") * v / 100
-                    end)
-                end
+    section(page, "PERFORMANCE")
+    do -- FPS cap: pick from a dropdown instead of a slider
+        local OPTS = { 5, 30, 60, 80, 120, 140, 180, 240 }
+        local function nearest(v) local best = OPTS[1] for _, o in ipairs(OPTS) do if math.abs(o - v) < math.abs(best - v) then best = o end end return best end
+        local c = card(page, 52)
+        c.ClipsDescendants = true
+        hoverable(c)
+        label(c, "FPS Cap", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 0, 52) })
+        local pick = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 11), Size = UDim2.fromOffset(104, 30),
+            BackgroundColor3 = Theme.Card2, Parent = c }, { corner(8), stroke(Theme.Stroke, 1, 0.3) })
+        local pickT = label(pick, "", 12, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0) })
+        local arrow = makeIcon("chev", pick, 12, Theme.Sub)
+        arrow.Position = UDim2.new(1, -14, 0.5, 0) arrow.Rotation = 90
+        local grid = new("Frame", { Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 0, 76), BackgroundTransparency = 1, Parent = c },
+            { new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 0, 34), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local chips, open = {}, false
+        local function draw()
+            local cur = Saved.fpsCap
+            pickT.Text = cur and (cur .. " fps") or "Not set"
+            for _, ch in ipairs(chips) do
+                local on = ch.v == cur
+                tw(ch.b, 0.2, { BackgroundColor3 = on and Theme.Accent or Theme.Card2 })
+                ch.b.TextColor3 = on and Color3.new(1, 1, 1) or Theme.Text
             end
-            if not warnedVol then warnedVol = true notify("Volume", "Using fallback mode for this executor.") end
         end
-    end)
-    local curQ = 5
-    pcall(function()
-        local v = UGS.SavedQualityLevel.Value
-        if v > 0 then curQ = v end
-    end)
-    local autoT
-    local function setQuality(v)
-        pcall(function() UGS.SavedQualityLevel = Enum.SavedQualitySetting["QualityLevel" .. v] end)
-        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel["Level" .. string.format("%02d", math.clamp(math.floor(v * 2.1), 1, 21))] end)
-    end
-    slider(page, "Graphics Quality", 1, 10, curQ, 1, "", function(v)
-        if autoT and autoT.Value then autoT:Set(false, true) end
-        setQuality(v)
-    end, function(v) return v .. " / 10" end)
-    autoT = toggle({ parent = page, text = "Automatic Graphics", desc = "Let Roblox pick quality for you", cb = function(v)
-        if v then
-            pcall(function() UGS.SavedQualityLevel = Enum.SavedQualitySetting.Automatic end)
-            pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic end)
+        local function setOpen(v)
+            open = v
+            tw(c, 0.35, { Size = UDim2.new(1, 0, 0, v and 142 or 52) })
+            tw(arrow, 0.3, { Rotation = v and -90 or 90 })
         end
-    end })
-    if setfpscap then
-        slider(page, "FPS Cap", 30, 360, 240, 10, "", function(v) pcall(setfpscap, v >= 360 and 0 or v) end, function(v) return v >= 360 and "Unlimited" or (v .. " fps") end)
+        function State.setFpsCap(v, quiet)
+            v = nearest(v)
+            if not setfpscap then if not quiet then notify("Not supported", "Your executor can't cap FPS") end return end
+            pcall(setfpscap, v)
+            Saved.fpsCap = v save()
+            draw()
+            if not quiet then notify("FPS cap", v .. " fps") end
+        end
+        for i, v in ipairs(OPTS) do
+            local b = new("TextButton", { Text = v .. "", AutoButtonColor = false, BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12,
+                LayoutOrder = i, Parent = grid }, { corner(8) })
+            local sc = new("UIScale", { Parent = b })
+            b.MouseEnter:Connect(function() play("hover") tw(sc, 0.2, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
+            b.MouseLeave:Connect(function() tw(sc, 0.25, { Scale = 1 }) end)
+            b.MouseButton1Click:Connect(function() play("click") State.setFpsCap(v) setOpen(false) end)
+            chips[#chips + 1] = { b = b, v = v }
+        end
+        pick.MouseButton1Click:Connect(function() play("click") setOpen(not open) end)
+        draw()
+        if Saved.fpsCap and setfpscap then pcall(setfpscap, Saved.fpsCap) end
     end
     button(page, "FPS Boost", "Strips textures & particles (rejoin to undo)", function()
         local n = 0
@@ -4785,7 +4776,6 @@ local StatsPill
         end
         Lighting.GlobalShadows = false
         pcall(function() workspace.Terrain.WaterWaveSize = 0 workspace.Terrain.WaterReflectance = 0 end)
-        setQuality(1)
         notify("FPS Boost applied", n .. " parts simplified.")
     end)
     toggle({ parent = page, text = "FPS & Ping Counter", desc = "Small overlay in the top-left", cb = function(v)
