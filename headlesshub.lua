@@ -1258,7 +1258,8 @@ local TABS = {
     { id = "Hub",       icon = "globe",    title = "Hub Users", sub = "Everyone using Headless Hub right now" },
 }
 local TabById = {}
-for _, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t end end
+SB.tabIndex = {}
+for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabIndex[t.id] = i end end
 
 local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -160), BackgroundTransparency = 1, Parent = Gui })
 new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.new(1, 14, 1, 14),
@@ -1316,7 +1317,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v10.5 · fps dropdown", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v10.7 · fun pack", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1504,6 +1505,7 @@ local function closePanel()
 end
 local function openTab(id)
     if CurrentTab == id and PanelOpen then closePanel() return end
+    local prevTab = CurrentTab
     CurrentTab = id
     refreshTabs()
     local t = TabById[id]
@@ -1535,8 +1537,13 @@ local function openTab(id)
         tw(Panel, 0.5, { Position = panelPos(0) })
         tw(PanelScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     else
-        pg.Position = UDim2.fromOffset(0, 18)
-        tw(pg, 0.35, { Position = UDim2.fromOffset(0, 0) })
+        -- slide the new page in from the side you moved toward
+        local dir = (SB.tabIndex[id] or 0) >= (SB.tabIndex[prevTab or ""] or 0) and 1 or -1
+        pg.Position = UDim2.fromOffset(dir * 46, 0)
+        tw(pg, 0.45, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
+        SB.ptBase = SB.ptBase or PTitle.Position
+        PTitle.Position = SB.ptBase + UDim2.fromOffset(dir * 14, 0)
+        tw(PTitle, 0.4, { Position = SB.ptBase }, Enum.EasingStyle.Quint)
         PTitle.TextTransparency, PSub.TextTransparency = 1, 1
         tw(PTitle, 0.25, { TextTransparency = 0 })
         tw(PSub, 0.35, { TextTransparency = 0 })
@@ -2539,6 +2546,94 @@ local Commands = {
         if State.setFpsCap then State.setFpsCap(num(a, 60)) end
     end })
 
+    ---------------------------------------------------------------- fun pack (v10.7)
+    local function Fn() return State.Fun or {} end
+    local function others() local t = {} for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then t[#t + 1] = p end end return t end
+    local function distTo(p) local a, b = getRoot(), p.Character and p.Character:FindFirstChild("HumanoidRootPart") return (a and b) and (a.Position - b.Position).Magnitude or math.huge end
+    local function toyNote(on, what) notify(what, on and "On · tap its pill or run the command again to stop" or "Off") end
+    add({ name = "jetpack", desc = "Hold Space to blast upward with flames", run = function() toyNote(Fn().jetpack(), "Jetpack") end })
+    add({ name = "float", desc = "Hover at your current height (walk normally)", alias = { "hover" }, run = function() toyNote(Fn().float(), "Float") end })
+    add({ name = "doublejump", desc = "Jump again in mid-air", alias = { "djump" }, run = function() toyNote(Fn().doublejump(), "Double jump") end })
+    add({ name = "glide", desc = "Fall slowly like a glider", run = function() toyNote(Fn().glide(), "Glide") end })
+    add({ name = "sprint", desc = "Hold Shift to run almost twice as fast", run = function() toyNote(Fn().sprint(), "Sprint") end })
+    add({ name = "bounce", desc = "Keep bouncing every time you land", run = function() toyNote(Fn().bounce(), "Bounce") end })
+    add({ name = "earthquake", desc = "Shake your camera for a few seconds", alias = { "shake" }, run = function() Fn().earthquake() end })
+    add({ name = "rain", desc = "Make it rain around you (only you see it)", run = function() toyNote(Fn().rain(), "Rain") end })
+    add({ name = "tpclosest", desc = "Teleport to the closest player", alias = { "tpnear" }, run = function()
+        local best, bd for _, p in ipairs(others()) do local d = distTo(p) if not bd or d < bd then best, bd = p, d end end
+        if best then tpTo(best) else notify("Nobody to teleport to") end
+    end })
+    add({ name = "tpfar", desc = "Teleport to the farthest player", run = function()
+        local best, bd for _, p in ipairs(others()) do local d = distTo(p) if not bd or d > bd then best, bd = p, d end end
+        if best then tpTo(best) else notify("Nobody to teleport to") end
+    end })
+    add({ name = "tpanyone", desc = "Teleport to a random player", alias = { "tprandomplayer" }, run = function()
+        local t = others() if #t > 0 then tpTo(t[math.random(#t)]) else notify("Nobody to teleport to") end
+    end })
+    add({ name = "nearest", desc = "Who's closest to you", run = function()
+        local best, bd for _, p in ipairs(others()) do local d = distTo(p) if not bd or d < bd then best, bd = p, d end end
+        if best then notify("Closest player", best.DisplayName .. " (@" .. best.Name .. ") · " .. math.floor(bd) .. " studs") else notify("Nobody else is here") end
+    end })
+    add({ name = "distance", desc = "How far a player is from you", arg = "player", ask = "Distance to who?", alias = { "dist" }, run = function(p)
+        local d = distTo(p) notify(p.DisplayName, d == math.huge and "Not spawned" or (math.floor(d) .. " studs away"))
+    end })
+    add({ name = "age", desc = "How old a player's account is", arg = "player", ask = "Whose account age?", alias = { "accountage" }, run = function(p)
+        local d = p.AccountAge
+        notify(p.DisplayName .. "'s account", (d >= 365 and (math.floor(d / 365) .. "y " .. (d % 365) .. "d") or (d .. " days")) .. " old")
+    end })
+    add({ name = "timer", usage = "seconds", arg = "value", desc = "Start a countdown (shows in the top bar)", run = function(a)
+        local m, sec = a:match("^(%d+):(%d+)$") local n = m and (tonumber(m) * 60 + tonumber(sec)) or num(a, 60)
+        Fn().timer(n) notify("Timer started", tostring(a ~= "" and a or 60) .. (m and "" or "s"))
+    end })
+    add({ name = "stopwatch", desc = "Start / stop a stopwatch", alias = { "sw" }, run = function() Fn().stopwatch() end })
+    add({ name = "note", usage = "text", arg = "value", desc = "Save a quick note (kept between sessions)", run = function(a)
+        if a == "" then notify("Usage", "!note something to remember") return end
+        Saved.notes = type(Saved.notes) == "table" and Saved.notes or {}
+        table.insert(Saved.notes, 1, os.date("%b %d") .. " · " .. a:sub(1, 120))
+        while #Saved.notes > 30 do table.remove(Saved.notes) end
+        save() notify("Note saved", a)
+    end })
+    add({ name = "notes", desc = "Show your latest notes", run = function()
+        local n = type(Saved.notes) == "table" and Saved.notes or {}
+        if #n == 0 then notify("No notes yet", "Save one with !note") return end
+        for i = math.min(4, #n), 1, -1 do notify("Note " .. i, n[i], 8) end
+    end })
+    add({ name = "clearnotes", desc = "Delete all your notes", run = function() Saved.notes = {} save() notify("Notes cleared") end })
+    add({ name = "roll", usage = "max", arg = "value", optional = true, desc = "Roll a random number (default 1-100)", alias = { "dice" }, run = function(a)
+        local mx = math.max(2, math.floor(num(a, 100))) play("click") notify("🎲 You rolled", math.random(1, mx) .. " (1-" .. mx .. ")")
+    end })
+    add({ name = "coinflip", desc = "Heads or tails", alias = { "flip" }, run = function() play("click") notify("🪙 Coin flip", math.random(2) == 1 and "Heads" or "Tails") end })
+    add({ name = "8ball", usage = "question", arg = "value", optional = true, desc = "Ask the magic 8-ball", run = function()
+        local A = { "Yes.", "No.", "Definitely.", "Ask again later.", "Don't count on it.", "Without a doubt.", "Very doubtful.", "Signs point to yes.", "Better not tell you now.", "Absolutely not." }
+        notify("🎱 Magic 8-ball", A[math.random(#A)])
+    end })
+    add({ name = "chatlogs", desc = "Open a window with recent chat messages", alias = { "chatlog", "logs" }, run = function() Fn().chatlogs() end })
+    add({ name = "antivoid", desc = "Toggle Anti-Void (saves you if you fall)", run = function() flip("AntiVoid") end })
+    add({ name = "ctrltp", desc = "Toggle Ctrl + Click teleport", run = function() flip("CtrlTP") end })
+    add({ name = "fullserver", desc = "Join the busiest server that still has room", alias = { "busy" }, run = function() hop("Desc", "Busy server") end })
+    add({ name = "trail", usage = "rainbow/snow/fire/gold/ocean/candy/galaxy", arg = "value", optional = true, desc = "A glowing trail behind you (hub users see it)", run = function(a)
+        a = a:lower()
+        if a == "" then a = "rainbow" end
+        if a == "off" or a == "none" then Fn().setTrail(nil) notify("Trail off") return end
+        if Fn().setTrail(a) then notify("Trail", a .. " · other hub users see it too") else notify("Unknown trail", "rainbow, snow, fire, gold, ocean, candy or galaxy") end
+    end })
+    add({ name = "untrail", desc = "Remove your trail", run = function() Fn().setTrail(nil) notify("Trail off") end })
+    add({ name = "fireworks", desc = "Launch fireworks around you (hub users see them)", alias = { "fw" }, run = function() Fn().fireworks(LP) if State.sendFx then State.sendFx("fireworks") end end })
+    add({ name = "confetti", desc = "Confetti burst (hub users see it)", run = function() Fn().confetti(LP) if State.sendFx then State.sendFx("confetti") end end })
+    add({ name = "combo", desc = "Jump, spin, confetti and fireworks (hub users see it)", alias = { "celebrate" }, run = function() Fn().combo(LP) if State.sendFx then State.sendFx("combo") end end })
+    add({ name = "entrance", usage = "snow/lightning/portal/fire/candy/off", arg = "value", optional = true, desc = "Your join effect (hub users see it when you load in)", run = function(a)
+        a = a:lower()
+        if a == "" then Fn().entrance(LP, Saved.entrance) return end
+        if a ~= "off" and not (Fn().ENTRANCES or {})[a] then notify("Unknown entrance", "snow, lightning, portal, fire, candy or off") return end
+        Saved.entrance = a save()
+        if a == "off" then notify("Entrance off") else Fn().entrance(LP, a) notify("Entrance", a .. " · plays when you load the hub") end
+    end })
+    add({ name = "afk", usage = "reason", arg = "value", optional = true, desc = "Show AFK on your hub nametag", run = function(a) if State.setAfk then State.setAfk(true, a) end end })
+    add({ name = "unafk", desc = "You're back", alias = { "imback" }, run = function() if State.setAfk then State.setAfk(false) end end })
+    add({ name = "status", usage = "text", arg = "value", optional = true, desc = "A short status hub users see in Hub Users", run = function(a) if State.setStatus then State.setStatus(a) end end })
+    add({ name = "pinghub", desc = "Ping a hub user (they get a notification)", arg = "value", usage = "name", alias = { "hubping" }, run = function(a) if State.pingHubByName then State.pingHubByName(a) end end })
+    add({ name = "hubusers", desc = "Open the Hub Users tab", alias = { "hubs" }, run = function() openTab("Hub") end })
+
     ---------------------------------------------------------------- hub
     add({ name = "cmds", desc = "Open the Commands tab", alias = { "help", "commands" }, run = function() openTab("Commands") end })
     add({ name = "open", usage = "tab", arg = "value", desc = "Open a tab by name", run = function(a)
@@ -2862,6 +2957,39 @@ end)()
             task.wait(5)
         end
     end)
+
+    do -- live numbers that count up each time you open Main
+        local strip = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
+            { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local stats = {}
+        local function stat(i, title, get)
+            local c = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = strip }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+            local v = label(c, "0", 22, Theme.Text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
+            label(c, title, 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+            local bar = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = c }, { corner(1) })
+            onAccent(function(a) bar.BackgroundColor3 = a end)
+            stats[i] = { v = v, get = get, bar = bar }
+        end
+        stat(1, "IN SERVER", function() return #Players:GetPlayers() end)
+        stat(2, "HUB USERS", function() local n = 0 for _ in pairs(State.getOnline and State.getOnline() or {}) do n = n + 1 end return math.max(n, 1) end)
+        stat(3, "COMMANDS", function() return #Commands end)
+        local function countUp()
+            for i, st in ipairs(stats) do
+                local target = st.get()
+                local nv = Instance.new("NumberValue")
+                st.v.Text = "0"
+                st.bar.Size = UDim2.fromOffset(0, 2)
+                nv.Changed:Connect(function(x) st.v.Text = tostring(math.floor(x + 0.5)) end)
+                task.delay(0.12 + i * 0.09, function()
+                    tw(nv, 1, { Value = target }, Enum.EasingStyle.Quint)
+                    tw(st.bar, 0.8, { Size = UDim2.fromOffset(28, 2) }, Enum.EasingStyle.Quint)
+                    task.delay(1.1, function() nv:Destroy() end)
+                end)
+            end
+        end
+        PageHooks.Main = countUp
+        countUp()
+    end
 
     section(page, "QUICK TOGGLES")
     local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
@@ -4625,6 +4753,410 @@ end)()
     x.MouseButton1Click:Connect(function() play("click") State.closeCountryGui() end)
 end)()
 
+;local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, effects (trails / fireworks / confetti / entrances synced to hub users)
+    local F = {}
+    State.Fun = F
+    local WHITE = Color3.new(1, 1, 1)
+    local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+    local FX = new("Folder", { Name = "HH_FX", Parent = workspace })
+    onCleanup(function() pcall(function() FX:Destroy() end) end)
+    local function rootOf(plr) local c = plr and plr.Character return c and c:FindFirstChild("HumanoidRootPart") end
+    local function seqOf(cols)
+        local kp = {}
+        for i, c in ipairs(cols) do kp[i] = ColorSequenceKeypoint.new((i - 1) / math.max(#cols - 1, 1), c) end
+        if #kp == 1 then kp[2] = ColorSequenceKeypoint.new(1, cols[1]) end
+        return ColorSequence.new(kp)
+    end
+    local function anchorAt(pos)
+        return new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(pos), Parent = FX })
+    end
+    local function burst(pos, cols, count, speed, size, life)
+        local p = anchorAt(pos)
+        local e = new("ParticleEmitter", { Texture = SPARK, Color = seqOf(cols), Rate = 0, Speed = NumberRange.new(speed * 0.6, speed), SpreadAngle = Vector2.new(180, 180),
+            Lifetime = NumberRange.new(life * 0.7, life), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }), LightEmission = 1, Drag = 2.5,
+            Acceleration = Vector3.new(0, -12, 0), Parent = p })
+        e:Emit(count)
+        game:GetService("Debris"):AddItem(p, life + 0.5)
+    end
+    local function ring(pos, col, size, t)
+        local r = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = col, Shape = Enum.PartType.Cylinder,
+            Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.2, Parent = FX })
+        tw(r, t, { Size = Vector3.new(0.15, size, size), Transparency = 1 }, Enum.EasingStyle.Quint)
+        game:GetService("Debris"):AddItem(r, t + 0.1)
+    end
+    local function beam(pos, col, h, t)
+        local b = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = col, Shape = Enum.PartType.Cylinder,
+            Size = Vector3.new(h, 0.4, 0.4), CFrame = CFrame.new(pos + Vector3.new(0, h / 2 - 3, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.15, Parent = FX })
+        tw(b, 0.25, { Size = Vector3.new(h, 4, 4) }, Enum.EasingStyle.Back)
+        task.delay(0.25, function() tw(b, t, { Size = Vector3.new(h, 0.1, 0.1), Transparency = 1 }, Enum.EasingStyle.Quint) end)
+        game:GetService("Debris"):AddItem(b, t + 0.4)
+    end
+
+    ------------------------------------------------------------ effects (also played for other hub users)
+    local PARTY = { Color3.fromRGB(255, 80, 90), Color3.fromRGB(255, 210, 80), Color3.fromRGB(80, 220, 140), Color3.fromRGB(80, 160, 255), Color3.fromRGB(200, 120, 255) }
+    function F.fireworks(plr)
+        local r = rootOf(plr)
+        if not r then return end
+        for i = 1, 5 do
+            task.delay((i - 1) * 0.35, function()
+                local base = r.Parent and r.Position or nil
+                if not base then return end
+                local pos = base + Vector3.new(math.random(-10, 10), math.random(14, 22), math.random(-10, 10))
+                local c = PARTY[math.random(#PARTY)]
+                local trailP = anchorAt(base)
+                tw(trailP, 0.35, { CFrame = CFrame.new(pos) }, Enum.EasingStyle.Quad)
+                local te = new("ParticleEmitter", { Texture = SPARK, Color = ColorSequence.new(c), Rate = 120, Lifetime = NumberRange.new(0.3), Speed = NumberRange.new(0),
+                    Size = NumberSequence.new(0.5, 0), LightEmission = 1, Parent = trailP })
+                task.delay(0.35, function()
+                    te.Enabled = false
+                    burst(pos, { c, WHITE, c }, 90, 30, 1.1, 1.4)
+                    ring(pos, c, 14, 0.7)
+                end)
+                game:GetService("Debris"):AddItem(trailP, 1.2)
+            end)
+        end
+    end
+    function F.confetti(plr)
+        local r = rootOf(plr)
+        if not r then return end
+        burst(r.Position + Vector3.new(0, 3, 0), PARTY, 160, 26, 0.6, 2.2)
+        if plr == LP then -- screen confetti too
+            for _ = 1, 70 do
+                local c = PARTY[math.random(#PARTY)]
+                local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(math.random(), 0, 0, -20), Size = UDim2.fromOffset(math.random(6, 11), math.random(10, 16)),
+                    Rotation = math.random(0, 360), BackgroundColor3 = c, BorderSizePixel = 0, ZIndex = 90, Parent = Gui })
+                local tt = 1.6 + math.random() * 1.4
+                tw(f, tt, { Position = UDim2.new(math.random(), 0, 1, 30), Rotation = f.Rotation + math.random(-540, 540) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                game:GetService("Debris"):AddItem(f, tt + 0.1)
+            end
+        end
+    end
+    function F.combo(plr)
+        local r = rootOf(plr)
+        if not r then return end
+        if plr == LP then
+            local hum = getHum()
+            if hum then hum.Jump = true end
+            task.delay(0.15, function()
+                local t0 = tick()
+                local cn
+                cn = RunService.Heartbeat:Connect(function(dt)
+                    local rr = getRoot()
+                    if not rr or tick() - t0 > 0.9 then cn:Disconnect() return end
+                    rr.CFrame = rr.CFrame * CFrame.Angles(0, dt * math.pi * 4.4, 0)
+                end)
+            end)
+        end
+        task.delay(0.5, function() F.confetti(plr) end)
+        task.delay(0.9, function() F.fireworks(plr) end)
+    end
+    local ENTRANCES = {
+        snow = { Color3.fromRGB(235, 245, 255), Color3.fromRGB(140, 200, 255) },
+        lightning = { Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 255, 255) },
+        portal = { Color3.fromRGB(170, 90, 255), Color3.fromRGB(80, 220, 255) },
+        fire = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(255, 60, 40) },
+        candy = { Color3.fromRGB(230, 40, 60), Color3.fromRGB(255, 255, 255) },
+    }
+    F.ENTRANCES = ENTRANCES
+    function F.entrance(plr, style)
+        local cols = ENTRANCES[style or ""] or ENTRANCES.snow
+        local r = rootOf(plr)
+        if not r then return end
+        local pos = r.Position
+        beam(pos, cols[1], 60, 1.1)
+        ring(pos - Vector3.new(0, 2.8, 0), cols[2], 26, 0.9)
+        task.delay(0.15, function() ring(pos - Vector3.new(0, 2.8, 0), cols[1], 16, 0.8) end)
+        burst(pos, { cols[1], WHITE, cols[2] }, 140, 28, 0.8, 1.6)
+        local light = new("PointLight", { Color = cols[1], Brightness = 6, Range = 22, Parent = r })
+        tw(light, 1.4, { Brightness = 0 })
+        game:GetService("Debris"):AddItem(light, 1.5)
+    end
+
+    ------------------------------------------------------------ trails (hub users see each other's)
+    local TRAILS = {
+        rainbow = { Color3.fromRGB(255, 70, 90), Color3.fromRGB(255, 200, 70), Color3.fromRGB(90, 230, 120), Color3.fromRGB(70, 160, 255), Color3.fromRGB(190, 110, 255) },
+        snow = { WHITE, Color3.fromRGB(170, 215, 255) },
+        fire = { Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 120, 40), Color3.fromRGB(220, 40, 30) },
+        gold = { Color3.fromRGB(255, 240, 170), Color3.fromRGB(240, 180, 50) },
+        ocean = { Color3.fromRGB(120, 230, 255), Color3.fromRGB(40, 110, 230) },
+        candy = { Color3.fromRGB(230, 40, 60), WHITE, Color3.fromRGB(40, 170, 90) },
+        galaxy = { Color3.fromRGB(120, 70, 255), Color3.fromRGB(240, 110, 220), Color3.fromRGB(80, 200, 255) },
+    }
+    F.TRAILS = TRAILS
+    State.myTrail = TRAILS[Saved.trail or ""] and Saved.trail or nil
+    local trails = {}
+    local function dropTrail(plr)
+        local t = trails[plr]
+        if t then for _, o in ipairs(t.objs) do pcall(function() o:Destroy() end) end trails[plr] = nil end
+    end
+    local function putTrail(plr, style)
+        dropTrail(plr)
+        local r = rootOf(plr)
+        if not r then return end
+        local a0 = new("Attachment", { Name = "HH_T0", Position = Vector3.new(0, 0.9, 0), Parent = r })
+        local a1 = new("Attachment", { Name = "HH_T1", Position = Vector3.new(0, -1.3, 0), Parent = r })
+        local tr = new("Trail", { Attachment0 = a0, Attachment1 = a1, Color = seqOf(TRAILS[style]), Lifetime = 0.7, LightEmission = 0.7, MinLength = 0.05, FaceCamera = true,
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+            WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) }), Parent = r })
+        trails[plr] = { style = style, root = r, objs = { a0, a1, tr } }
+    end
+    function F.setTrail(style)
+        if style and not TRAILS[style] then return false end
+        State.myTrail, Saved.trail = style, style or "none"
+        save()
+        if style then Active.add("trail", style:sub(1, 1):upper() .. style:sub(2) .. " trail", function() F.setTrail(nil) end) else Active.remove("trail") end
+        if State.announceNow then State.announceNow() end
+        return true
+    end
+    if State.myTrail then Active.add("trail", State.myTrail:sub(1, 1):upper() .. State.myTrail:sub(2) .. " trail", function() F.setTrail(nil) end) end
+    task.spawn(function()
+        while Gui.Parent do
+            local online = State.getOnline and State.getOnline() or {}
+            for _, plr in ipairs(Players:GetPlayers()) do
+                local want
+                if plr == LP then want = State.myTrail
+                else local e = online[plr.UserId] if e and e.j == game.JobId and TRAILS[e.tr or ""] then want = e.tr end end
+                if Hidden[plr] then want = nil end
+                local t = trails[plr]
+                if not want then if t then dropTrail(plr) end
+                elseif not t or t.style ~= want or not t.root.Parent or t.root ~= rootOf(plr) then putTrail(plr, want) end
+            end
+            for plr in pairs(trails) do if not plr.Parent then dropTrail(plr) end end
+            task.wait(1)
+        end
+    end)
+    onCleanup(function() for plr in pairs(trails) do dropTrail(plr) end end)
+
+    ------------------------------------------------------------ movement toys (each one is a toggle with a pill to stop it)
+    local toys = {}
+    local function toy(id, labelText, start)
+        if toys[id] then toys[id]() return false end
+        local stopFn = start()
+        toys[id] = function()
+            toys[id] = nil
+            pcall(stopFn)
+            Active.remove(id)
+        end
+        Active.add(id, labelText, function() if toys[id] then local f = toys[id] toys[id] = nil pcall(stopFn) end end)
+        return true
+    end
+    F.toy = toy
+    function F.jetpack()
+        return toy("jetpack", "Jetpack · hold Space", function()
+            local holding = false
+            local fire
+            local c1 = UIS.InputBegan:Connect(function(i, gp) if not gp and i.KeyCode == Enum.KeyCode.Space then holding = true end end)
+            local c2 = UIS.InputEnded:Connect(function(i) if i.KeyCode == Enum.KeyCode.Space then holding = false end end)
+            local c3 = RunService.Heartbeat:Connect(function()
+                local r = getRoot()
+                if not r then return end
+                if not fire or fire.Parent ~= r then
+                    if fire then fire:Destroy() end
+                    fire = new("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds", Color = seqOf({ Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 90, 40) }),
+                        Rate = 0, Lifetime = NumberRange.new(0.25, 0.4), Speed = NumberRange.new(10, 14), EmissionDirection = Enum.NormalId.Bottom, LightEmission = 1,
+                        Size = NumberSequence.new(1.2, 0), Parent = r })
+                end
+                local up = holding or State.flyUp
+                fire.Rate = up and 90 or 0
+                if up then local v = r.AssemblyLinearVelocity r.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, 38), v.Z) end
+            end)
+            return function() c1:Disconnect() c2:Disconnect() c3:Disconnect() if fire then fire:Destroy() end end
+        end)
+    end
+    function F.float()
+        return toy("float", "Floating", function()
+            local r0 = getRoot()
+            local y0 = r0 and r0.Position.Y or 0
+            local c = RunService.Heartbeat:Connect(function()
+                local r = getRoot()
+                if not r then return end
+                local v = r.AssemblyLinearVelocity
+                r.AssemblyLinearVelocity = Vector3.new(v.X, (y0 - r.Position.Y) * 10, v.Z)
+            end)
+            return function() c:Disconnect() end
+        end)
+    end
+    function F.doublejump()
+        return toy("djump", "Double jump", function()
+            local used = false
+            local c1 = UIS.JumpRequest:Connect(function()
+                local h, r = getHum(), getRoot()
+                if not h or not r then return end
+                local st = h:GetState()
+                if (st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping) and not used then
+                    used = true
+                    local v = r.AssemblyLinearVelocity
+                    r.AssemblyLinearVelocity = Vector3.new(v.X, 52, v.Z)
+                    burst(r.Position - Vector3.new(0, 2.5, 0), { WHITE, Color3.fromRGB(170, 215, 255) }, 30, 10, 0.5, 0.6)
+                end
+            end)
+            local c2 = RunService.Heartbeat:Connect(function()
+                local h = getHum()
+                if h and h.FloorMaterial ~= Enum.Material.Air then used = false end
+            end)
+            return function() c1:Disconnect() c2:Disconnect() end
+        end)
+    end
+    function F.glide()
+        return toy("glide", "Gliding", function()
+            local c = RunService.Heartbeat:Connect(function()
+                local r = getRoot()
+                if not r then return end
+                local v = r.AssemblyLinearVelocity
+                if v.Y < -14 then r.AssemblyLinearVelocity = Vector3.new(v.X, -14, v.Z) end
+            end)
+            return function() c:Disconnect() end
+        end)
+    end
+    function F.sprint()
+        return toy("sprint", "Sprint · hold Shift", function()
+            local held = false
+            local c1 = UIS.InputBegan:Connect(function(i, gp) if not gp and (i.KeyCode == Enum.KeyCode.LeftShift or i.KeyCode == Enum.KeyCode.RightShift) then held = true end end)
+            local c2 = UIS.InputEnded:Connect(function(i) if i.KeyCode == Enum.KeyCode.LeftShift or i.KeyCode == Enum.KeyCode.RightShift then held = false local h = getHum() if h then h.WalkSpeed = State.WS or 16 end end end)
+            local c3 = RunService.Heartbeat:Connect(function() if held then local h = getHum() if h then h.WalkSpeed = (State.WS or 16) * 1.9 end end end)
+            return function() c1:Disconnect() c2:Disconnect() c3:Disconnect() local h = getHum() if h then h.WalkSpeed = State.WS or 16 end end
+        end)
+    end
+    function F.bounce()
+        return toy("bounce", "Bouncing", function()
+            local c = RunService.Heartbeat:Connect(function()
+                local h = getHum()
+                if h and h.FloorMaterial ~= Enum.Material.Air then h.Jump = true end
+            end)
+            return function() c:Disconnect() end
+        end)
+    end
+    function F.earthquake()
+        local t0 = tick()
+        pcall(function() RunService:UnbindFromRenderStep("HH_Shake") end)
+        RunService:BindToRenderStep("HH_Shake", Enum.RenderPriority.Camera.Value + 1, function()
+            local k = 1 - (tick() - t0) / 4
+            if k <= 0 then RunService:UnbindFromRenderStep("HH_Shake") return end
+            local cam = workspace.CurrentCamera
+            cam.CFrame = cam.CFrame * CFrame.new((math.random() - 0.5) * k * 0.9, (math.random() - 0.5) * k * 0.9, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * k * 0.03)
+        end)
+    end
+    function F.rain()
+        return toy("rain", "Rain", function()
+            local p = anchorAt(workspace.CurrentCamera.CFrame.Position)
+            p.Size = Vector3.new(80, 1, 80)
+            new("ParticleEmitter", { Texture = SPARK, Color = ColorSequence.new(Color3.fromRGB(170, 200, 235)), Rate = 900, Lifetime = NumberRange.new(0.8, 1),
+                Speed = NumberRange.new(70, 85), EmissionDirection = Enum.NormalId.Bottom, Size = NumberSequence.new(0.12), Transparency = NumberSequence.new(0.35),
+                Squash = NumberSequence.new(-3.5), Orientation = Enum.ParticleOrientation.VelocityParallel, Shape = Enum.ParticleEmitterShape.Box, Parent = p })
+            local c = RunService.RenderStepped:Connect(function() p.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 30, 0)) end)
+            return function() c:Disconnect() p:Destroy() end
+        end)
+    end
+
+    ------------------------------------------------------------ little tools
+    function F.timer(sec)
+        sec = math.clamp(math.floor(sec), 1, 86400)
+        Active.remove("timer")
+        local tok = {}
+        F.timerTok = tok
+        local endAt = tick() + sec
+        local function fmt(s) s = math.max(0, math.ceil(s)) return s >= 3600 and ("%d:%02d:%02d"):format(s // 3600, s % 3600 // 60, s % 60) or ("%d:%02d"):format(s // 60, s % 60) end
+        Active.add("timer", "Timer " .. fmt(sec), function() F.timerTok = nil end)
+        task.spawn(function()
+            while F.timerTok == tok do
+                local left = endAt - tick()
+                if left <= 0 then
+                    Active.remove("timer")
+                    for i = 1, 3 do task.delay(i * 0.25, function() play("on") end) end
+                    notify("⏰ Timer done", fmt(sec) .. " is up!", 6)
+                    F.timerTok = nil
+                    return
+                end
+                Active.add("timer", "Timer " .. fmt(left), function() F.timerTok = nil end)
+                task.wait(0.5)
+            end
+        end)
+    end
+    function F.stopwatch()
+        if F.swTok then
+            local t = tick() - F.swStart
+            F.swTok = nil
+            Active.remove("stopwatch")
+            notify("⏱ Stopwatch", ("%d:%05.2f"):format(t // 60, t % 60), 6)
+            return
+        end
+        local tok = {}
+        F.swTok, F.swStart = tok, tick()
+        task.spawn(function()
+            while F.swTok == tok do
+                local t = tick() - F.swStart
+                Active.add("stopwatch", ("Stopwatch %d:%04.1f"):format(t // 60, t % 60), function() F.stopwatch() end)
+                task.wait(0.1)
+            end
+        end)
+    end
+
+    ------------------------------------------------------------ chat log window
+    local log = {}
+    local function addLine(who, msg)
+        log[#log + 1] = { who = who, msg = msg, t = os.date("%H:%M") }
+        if #log > 150 then table.remove(log, 1) end
+        if F.onLog then pcall(F.onLog) end
+    end
+    pcall(function()
+        local TCS = game:GetService("TextChatService")
+        bind(TCS.MessageReceived, function(m)
+            local src = m.TextSource
+            local plr = src and Players:GetPlayerByUserId(src.UserId)
+            if plr then addLine(plr.DisplayName, m.Text) end
+        end)
+    end)
+    local function hookLegacy(plr) bind(plr.Chatted, function(msg) if not game:GetService("TextChatService").ChatVersion.Name:find("TextChatService") then addLine(plr.DisplayName, msg) end end) end
+    pcall(function() for _, p in ipairs(Players:GetPlayers()) do hookLegacy(p) end bind(Players.PlayerAdded, hookLegacy) end)
+    function F.chatlogs()
+        if F.logWin then F.logWin.Visible = not F.logWin.Visible return end
+        local W, H = 340, 360
+        local win = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = UDim2.fromOffset(W, H), BackgroundColor3 = Theme.Bg, ZIndex = 42, Active = true, Parent = Gui },
+            { corner(16), new("UIStroke", { Color = Theme.Stroke, Thickness = 1.2 }) })
+        F.logWin = win
+        local head = new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
+        new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
+        label(head, "Chat Log", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(150, 46) })
+        draggable(head, win)
+        local cp = pill(head, "Copy all", -46, 70, Theme.Card2, function()
+            local lines = {}
+            for _, l in ipairs(log) do lines[#lines + 1] = "[" .. l.t .. "] " .. l.who .. ": " .. l.msg end
+            copy(table.concat(lines, "\n")) notify("Copied", #log .. " messages")
+        end)
+        cp.TextColor3 = Theme.Text
+        local x = pill(head, "X", -10, 30, Theme.Card2, function() win.Visible = false end)
+        x.TextColor3 = Theme.Text
+        local sc = new("ScrollingFrame", { Position = UDim2.fromOffset(10, 52), Size = UDim2.new(1, -20, 1, -60), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+            ScrollBarImageColor3 = Theme.Sub, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = win },
+            { new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local n = 0
+        local function render()
+            for _, c in ipairs(sc:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+            for i, l in ipairs(log) do
+                local t = label(sc, "<font color=\"#8a8a96\">" .. l.t .. "</font>  <b>" .. l.who:gsub("[<>&]", "") .. "</b>  " .. l.msg:gsub("[<>&]", ""), 12, Theme.Text, Enum.Font.Gotham,
+                    { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, RichText = true, LayoutOrder = i })
+                n = i
+            end
+            if #log == 0 then label(sc, "Messages people send will show up here.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 30) }) end
+            task.defer(function() sc.CanvasPosition = Vector2.new(0, 1e6) end)
+        end
+        F.onLog = function() if win.Visible then render() end end
+        render()
+    end
+
+    ------------------------------------------------------------ entrance when you load in (others with the hub see it too)
+    Saved.entrance = Saved.entrance or (SEASON == "Christmas" and "candy" or "snow")
+    task.delay(2.5, function()
+        if Saved.entrance ~= "off" then
+            local t0 = tick()
+            while not State.loaderDone and Saved.loader ~= false and tick() - t0 < 12 do task.wait(0.2) end
+            pcall(F.entrance, LP, Saved.entrance)
+        end
+    end)
+end)
+if not funOk then task.defer(function() notify("Fun pack failed to load", (tostring(funErr):gsub("^.-:%d+: ", "")), 8) end) end
+
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
     local tb = inputBox(page, "Search settings & commands...")
@@ -4893,6 +5425,46 @@ end
     }
     local THEME_ORDER = { "classic", "christmas", "fall", "thanksgiving", "summer" }
 
+    -- custom profile pictures from any image link (PNG or JPG). Roblox can't load web images directly,
+    -- so each hub user's executor downloads it once, saves it as a file and loads that file as the picture.
+    local picCache, picWaiters, picWarned = {}, {}, false
+    local function picFor(uid)
+        local g = uid and Saved.tags[tostring(uid)]
+        return (g and not g.off and type(g.p) == "string" and g.p:match("^https?://")) and g.p or nil
+    end
+    local function urlPic(url, img, onFail)
+        if not url or not img then return end
+        local function put(id) if img.Parent then img.Image = id img.ScaleType = Enum.ScaleType.Crop end end
+        local c = picCache[url]
+        if c then put(c) return end
+        if c == false then if onFail then onFail() end return end
+        local loadAsset = getcustomasset or getsynasset
+        if not (loadAsset and writefile) then
+            picCache[url] = false
+            if not picWarned then picWarned = true notify("Custom pictures", "Your executor can't load pictures from links, so you'll see Roblox headshots.") end
+            if onFail then onFail() end
+            return
+        end
+        if picWaiters[url] then table.insert(picWaiters[url], { put, onFail }) return end
+        picWaiters[url] = { { put, onFail } }
+        task.spawn(function()
+            local data
+            pcall(function() data = game:HttpGet(url) end)
+            local ext = type(data) == "string" and ((data:sub(1, 8) == "\137PNG\r\n\26\n" and "png") or (data:sub(1, 3) == "\255\216\255" and "jpg")) or nil
+            local id
+            if ext then
+                local h = 0
+                for i = 1, #url do h = (h * 31 + url:byte(i)) % 2147483647 end
+                local file = "HeadlessHub_pic_" .. h .. "." .. ext
+                pcall(function() writefile(file, data) id = loadAsset(file) end)
+            end
+            picCache[url] = id or false
+            for _, w in ipairs(picWaiters[url]) do if id then w[1](id) elseif w[2] then w[2]() end end
+            picWaiters[url] = nil
+        end)
+    end
+    State.urlPic, State.picFor = urlPic, picFor
+
     -- what tag should this person have? -> theme, top line, bottom line
     local function tagFor(uid, display)
         local g = Saved.tags[tostring(uid)]
@@ -4907,7 +5479,7 @@ end
     end
 
     -- the tag card (world tags + studio preview)
-    local function makeCard(parent, theme, name, role, userId)
+    local function makeCard(parent, theme, name, role, userId, picUrl)
         local S = THEMES[theme] or THEMES.classic
         local c = { alive = true, parts = {}, fx = S.fx, slow = S.slow }
         local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(210, 56),
@@ -4923,6 +5495,9 @@ end
         local avs = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = av })
         new("UIGradient", { Color = S.grad, Parent = avs })
         if userId then headshot(av, userId) end
+        local pu = picUrl
+        if pu == nil then pu = picFor(userId) end
+        if pu ~= "" then urlPic(pu, av) end
         c.nameL = label(full, name, 14, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -84, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
         local roleL = label(full, "", 12, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -62, 0, 16), ZIndex = 3 })
         c.tagG = new("UIGradient", { Color = S.tag or S.grad, Parent = roleL })
@@ -4979,7 +5554,7 @@ end
     end
     local function build(plr, head, hum, theme, name, role)
         local S = THEMES[theme]
-        local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role }
+        local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") }
         local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(240, 72), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
             AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
         t.bb = bb
@@ -4993,6 +5568,7 @@ end
         local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = C3(30, 30, 36),
             AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         headshot(pic, plr.UserId)
+        urlPic(picFor(plr.UserId), pic)
         local cap = label(bb, name, 14, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4),
             Size = UDim2.fromOffset(180, 18), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
         t.bub, t.bsc, t.cap = bub, bsc, cap
@@ -5048,12 +5624,14 @@ end
             local head = ch and ch:FindFirstChild("Head")
             local hum = ch and ch:FindFirstChildOfClass("Humanoid")
             local theme, name, role = tagFor(plr.UserId, plr.DisplayName)
+            local oe = plr == LP and { afk = State.afk } or Online[plr.UserId]
+            if oe and oe.afk and (plr == LP or oe.j == game.JobId) then role = "💤 AFK" end
             local fl = State.flagFor and State.flagFor(plr)
             if fl and fl ~= "" then name = fl .. " " .. name end
             local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
             local t = Tags[plr]
             if want then
-                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role then
+                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") then
                     removeTag(plr)
                     build(plr, head, hum, theme, name, role)
                     t = Tags[plr]
@@ -5143,7 +5721,8 @@ end
         local key = tostring(uid)
         local cur = Saved.tags[key]
         if cur and (cur.t or 0) >= (tonumber(e.t) or 0) then return false end
-        Saved.tags[key] = { n = tostring(e.n or ""):sub(1, 24), r = tostring(e.r or ""):sub(1, 20), th = tostring(e.th or "classic"), t = tonumber(e.t) or 0, off = e.off and true or nil }
+        local pic = type(e.p) == "string" and e.p:match("^https?://%S+$") and e.p:sub(1, 500) or nil
+        Saved.tags[key] = { n = tostring(e.n or ""):sub(1, 24), r = tostring(e.r or ""):sub(1, 20), th = tostring(e.th or "classic"), t = tonumber(e.t) or 0, off = e.off and true or nil, p = pic }
         if uid == LP.UserId and not IS_OWNER then
             if e.off then notify("Custom nametag removed", "Your tag is back to normal.")
             else notify((THEMES[e.th or ""] and THEMES[e.th].emoji or "✨") .. " You got a custom nametag!", "\"" .. tostring(e.n) .. "\" · " .. tostring(e.r ~= "" and e.r or "User"), 6) end
@@ -5171,6 +5750,8 @@ end
         Registry.hub = set
         Sync.count, Sync.online = here, all
     end
+    local Seen, LOADED_AT = {}, os.time()
+    local activity
     local function pollLive()
         local ok, body, code = get(LIVE .. "/json?poll=1&since=" .. WINDOW)
         Sync.code = tostring(code)
@@ -5185,11 +5766,37 @@ end
             if d.k == "p" and u then
                 if not fresh[u] or fresh[u].time < d.time then fresh[u] = d end
             elseif d.k == "bye" and u then byes[u] = math.max(byes[u] or 0, d.time)
+            elseif d.k == "fx" or d.k == "ping" then
+                local key = d.k .. tostring(d.u) .. "|" .. tostring(d.time) .. "|" .. tostring(d.fx or d.to)
+                if not Seen[key] and (d.time or 0) >= LOADED_AT - 5 and u ~= LP.UserId then
+                    Seen[key] = true
+                    if d.k == "fx" and d.j == game.JobId then
+                        local plr = Players:GetPlayerByUserId(u)
+                        local F = State.Fun
+                        if plr and F and F[d.fx] and not Hidden[plr] and (d.fx == "fireworks" or d.fx == "confetti" or d.fx == "combo") then task.spawn(F[d.fx], plr) end
+                    elseif d.k == "ping" and tonumber(d.to) == LP.UserId then
+                        play("on") task.delay(0.15, function() play("on") end)
+                        local plr = Players:GetPlayerByUserId(u)
+                        notify("📣 " .. tostring(d.d or "A hub user") .. " pinged you!", plr and "They're in your server" or "From another server", 6)
+                        if plr and plr.Character then
+                            local hl = new("Highlight", { FillTransparency = 0.6, OutlineColor = Color3.new(1, 1, 1), FillColor = Theme.Accent, Adornee = plr.Character, Parent = WorldFolder })
+                            game:GetService("Debris"):AddItem(hl, 5)
+                        end
+                    end
+                end
             else changed = handleGrant(d) or changed end
         end
         for u, b in pairs(byes) do if fresh[u] and fresh[u].time <= b then fresh[u] = nil end end
+        -- someone with the hub just loaded into this server: play their entrance
+        for u2, e in pairs(fresh) do
+            if u2 ~= LP.UserId and e.j == game.JobId and e.hi and not Online[u2] and os.time() - (e.time or 0) < 45 and not Seen["hi" .. u2] then
+                Seen["hi" .. u2] = true
+                local plr = Players:GetPlayerByUserId(u2)
+                if plr and State.Fun and e.en ~= "off" then task.spawn(State.Fun.entrance, plr, e.en) notify("✨ " .. tostring(e.d) .. " loaded Headless Hub") end
+            end
+        end
         Online = fresh
-        Online[LP.UserId] = { u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, time = os.time() }
+        Online[LP.UserId] = { u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, time = os.time(), s = (Saved.status ~= "" and Saved.status) or nil, afk = State.afk and (State.afkWhy ~= "" and State.afkWhy or true) or nil, act = activity(), tr = State.myTrail }
         if changed then save() end
         rebuildHubSet()
         Sync.ok = true
@@ -5203,8 +5810,19 @@ end
         for _, d in ipairs(messages(body)) do changed = handleGrant(d) or changed end
         if changed then save() end
     end
+    local firstAnnounce = true
+    activity = function()
+        if State.afk then return nil end
+        if State.Fly then return "Flying" end
+        if State.Noclip then return "Ghosting through walls" end
+        if (State.myChar or 0) ~= 0 then return "Wearing @" .. tostring(State.myCharName) end
+        return nil
+    end
     local function announce()
-        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0, f = State.myCountry and State.myCountry() or nil }))
+        local hi = firstAnnounce
+        firstAnnounce = false
+        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0, f = State.myCountry and State.myCountry() or nil,
+            tr = State.myTrail, s = (Saved.status ~= "" and Saved.status) or nil, afk = State.afk and (State.afkWhy ~= "" and State.afkWhy or true) or nil, act = activity(), hi = hi or nil, en = Saved.entrance }))
         Sync.pub = ok and "ok" or tostring(code)
         return ok
     end
@@ -5214,6 +5832,48 @@ end
         if n > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all })) end
     end
     State.getOnline = function() return Online end
+    local lastFx, lastPing, annTok = 0, {}, 0
+    function State.sendFx(kind)
+        if tick() - lastFx < 6 then return end
+        lastFx = tick()
+        task.spawn(publish, LIVE, HttpService:JSONEncode({ k = "fx", u = LP.UserId, fx = kind, j = game.JobId }))
+    end
+    local function announceSoon() -- groups quick changes into one message (ntfy has a daily limit)
+        annTok = annTok + 1
+        local my = annTok
+        task.delay(3, function() if my == annTok then pcall(announce) end end)
+    end
+    function State.pingHub(uid, dname)
+        uid = tonumber(uid)
+        if not uid or uid == LP.UserId then return end
+        if tick() - (lastPing[uid] or 0) < 10 then notify("Slow down", "You can ping " .. tostring(dname or "them") .. " again in a few seconds.") return end
+        lastPing[uid] = tick()
+        task.spawn(publish, LIVE, HttpService:JSONEncode({ k = "ping", u = LP.UserId, d = LP.DisplayName, to = uid }))
+        notify("📣 Pinged " .. tostring(dname or uid), "They'll get it within about 10 seconds.")
+    end
+    function State.pingHubByName(q)
+        q = tostring(q or ""):lower()
+        if q == "" then openTab("Hub") return end
+        for uid, e in pairs(Online) do
+            if uid ~= LP.UserId and (tostring(e.d):lower():find(q, 1, true) or tostring(e.nm):lower():find(q, 1, true)) then State.pingHub(uid, e.d) return end
+        end
+        notify("No hub user found", "Nobody running the hub matches \"" .. q .. "\"")
+    end
+    Saved.status = type(Saved.status) == "string" and Saved.status or ""
+    function State.setStatus(t)
+        t = tostring(t or ""):gsub("[\r\n]", " "):sub(1, 40)
+        Saved.status = t save()
+        notify(t ~= "" and "Status set" or "Status cleared", t ~= "" and ("\"" .. t .. "\" · hub users see it") or nil)
+        if State.refreshHubPage then State.refreshHubPage() end
+        announceSoon()
+    end
+    function State.setAfk(on, why)
+        State.afk, State.afkWhy = on and true or nil, on and tostring(why or ""):sub(1, 30) or nil
+        if on then Active.add("afk", "AFK" .. ((why and why ~= "") and (" · " .. why) or ""), function() State.setAfk(false) end) else Active.remove("afk") end
+        notify(on and "💤 You're AFK" or "Welcome back!", on and "Shows on your hub nametag" or nil)
+        if State.refreshHubPage then State.refreshHubPage() end
+        announceSoon()
+    end
     State.announceNow = function() task.spawn(function() pcall(announce) end) end
     function State.syncNow()
         task.spawn(function() pcall(announce) task.wait(1) pcall(pollLive) pcall(pollGrants, "5m") end)
@@ -5240,6 +5900,17 @@ end
     local hubPage = makePage("Hub")
     local hubInfo = label(new("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = hubPage }), "", 12, Theme.Sub, Enum.Font.GothamMedium,
         { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Center })
+    do
+        local me = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = hubPage }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13,
+            Text = Saved.status or "", PlaceholderText = "Set a status hub users can see...", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text,
+            TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = me })
+        tb.FocusLost:Connect(function() if tb.Text ~= (Saved.status or "") then State.setStatus(tb.Text) end end)
+        do local lastLen = #tb.Text tb:GetPropertyChangedSignal("Text"):Connect(function() if tb:IsFocused() and #tb.Text ~= lastLen then play("type") end lastLen = #tb.Text if #tb.Text > 40 then tb.Text = tb.Text:sub(1, 40) end end) end
+        local afkB
+        afkB = pill(me, "AFK", -10, 76, Theme.Card2, function() State.setAfk(not State.afk) afkB.Text = State.afk and "I'm back" or "AFK" end)
+        afkB.TextColor3 = Theme.Text
+    end
     local secHere = section(hubPage, "IN THIS SERVER")
     local listHere = listFrame(hubPage, 6)
     local secAll = section(hubPage, "ONLINE IN OTHER SERVERS")
@@ -5266,11 +5937,18 @@ end
         local avs = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = av })
         new("UIGradient", { Color = THEMES[theme].grad, Parent = avs })
         headshot(av, uid)
-        local reserve = IS_OWNER and 120 or 20
+        local reserve = IS_OWNER and 176 or (uid ~= LP.UserId and 70 or 20)
         label(r, name .. "  " .. (THEMES[theme].emoji or ""), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
         local sub = role .. " · @" .. tostring(p.nm or "?")
         if not here then sub = IS_OWNER and (role .. " · " .. gameName(p.pl)) or (role .. " · in another server") end
+        if p.afk then sub = "💤 AFK" .. (type(p.afk) == "string" and (" · " .. p.afk) or "") .. " · " .. sub
+        elseif p.s then sub = "“" .. tostring(p.s) .. "” · " .. sub
+        elseif p.act then sub = tostring(p.act) .. " · " .. sub end
         label(r, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -60 - reserve, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        if uid ~= LP.UserId then
+            local pg = pill(r, "Ping", IS_OWNER and -118 or -10, 52, Theme.Card2, function() State.pingHub(uid, p.d) end)
+            pg.TextColor3 = Theme.Text
+        end
         if IS_OWNER then
             pill(r, "Tag", -10, 46, C3(235, 40, 60), function() if State.openStudio then State.openStudio(uid) end end)
             if not here and p.j and p.pl then
@@ -5307,8 +5985,8 @@ end
 
     ---------------------------------------------------------------- owner: give / remove
     if not IS_OWNER then return end
-    local function giveTag(uid, name, role, theme)
-        local e = { k = "g", u = uid, n = name, r = role, th = theme, t = os.time() }
+    local function giveTag(uid, name, role, theme, pic)
+        local e = { k = "g", u = uid, n = name, r = role, th = theme, t = os.time(), p = pic }
         applyGrant(uid, e)
         save()
         local msg = HttpService:JSONEncode(e)
@@ -5414,10 +6092,14 @@ end
         local whoSub = label(who, "Type a user ID above", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -64, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         local nameBox = field(4, "DISPLAY NAME (top line)", "Their display name")
         local roleBox = field(5, "ROLE (bottom line)", "User")
+        local picBox = field(6, "PROFILE PICTURE LINK (optional)", "https://... a .png or .jpg image")
+        picBox.TextSize = 13
+        picBox.TextTruncate = Enum.TextTruncate.AtEnd
+        local picNote = label(picBox.Parent, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(160, 12), TextXAlignment = Enum.TextXAlignment.Right })
 
         -- theme picker
-        section(body, "THEME").Parent.LayoutOrder = 6
-        local tgrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 7, Parent = body },
+        section(body, "THEME").Parent.LayoutOrder = 7
+        local tgrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 8, Parent = body },
             { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 62), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
         local sel = { id = nil, display = nil, user = nil, theme = "christmas" }
         local chips = {}
@@ -5473,9 +6155,9 @@ end
             b.MouseLeave:Connect(function() tw(bs, 0.2, { Scale = 1 }) end)
             return b, l, bs
         end
-        local giveB, giveL, giveS = bigButton(8, "GIVE CUSTOM NAMETAG", RED, false)
-        local remB = bigButton(9, "Remove their custom tag", Theme.Bad, true)
-        section(body, "GIVEN TAGS").Parent.LayoutOrder = 10
+        local giveB, giveL, giveS = bigButton(9, "GIVE CUSTOM NAMETAG", RED, false)
+        local remB = bigButton(10, "Remove their custom tag", Theme.Bad, true)
+        section(body, "GIVEN TAGS").Parent.LayoutOrder = 11
         local listF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 100, Parent = body },
             { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
@@ -5483,9 +6165,26 @@ end
         local function trim(s2) return (s2:gsub("^%s+", ""):gsub("%s+$", "")) end
         local function curName() local n = trim(nameBox.Text) if n == "" then n = sel.display or "Display Name" end return n:sub(1, 24) end
         local function curRole() local r = trim(roleBox.Text) if r == "" then r = "User" end return r:sub(1, 20) end
+        local function curPic() local u = trim(picBox.Text) return u:match("^https?://%S+$") and u:sub(1, 500) or nil end
         refreshPreview = function()
             if preview then preview.destroy() end
-            preview = makeCard(holder, sel.theme, curName(), curRole(), sel.id)
+            local pu = curPic()
+            preview = makeCard(holder, sel.theme, curName(), curRole(), sel.id, pu or "")
+            if pu then
+                picNote.Text, picNote.TextColor3 = "loading...", Theme.Sub
+                urlPic(pu, Instance.new("ImageLabel"), function() if curPic() == pu then picNote.Text, picNote.TextColor3 = "not a PNG/JPG image", Theme.Bad end end)
+                task.delay(0.1, function() if picCache[pu] and curPic() == pu then picNote.Text, picNote.TextColor3 = "picture ready", Theme.Good end end)
+                task.spawn(function()
+                    for _ = 1, 40 do
+                        if picCache[pu] ~= nil then break end
+                        task.wait(0.25)
+                    end
+                    if curPic() == pu and picCache[pu] then picNote.Text, picNote.TextColor3 = "picture ready", Theme.Good end
+                end)
+            else
+                picNote.Text = trim(picBox.Text) ~= "" and "link must start with https://" or ""
+                picNote.TextColor3 = Theme.Bad
+            end
             local g = sel.id and Saved.tags[tostring(sel.id)]
             stageStatus.Text = (g and not g.off) and ("CURRENT: " .. g.n .. " · " .. (g.r ~= "" and g.r or "User")) or (sel.id and "NO CUSTOM TAG YET" or "")
         end
@@ -5521,13 +6220,19 @@ end
                 nameBox.PlaceholderText = display .. " (their display name)"
                 local g = Saved.tags[tostring(id)]
                 if g and not g.off then
-                    nameBox.Text, roleBox.Text = g.n or "", g.r or ""
+                    nameBox.Text, roleBox.Text, picBox.Text = g.n or "", g.r or "", g.p or ""
                     if THEMES[g.th or ""] and g.th ~= "owner" then sel.theme = g.th markTheme() end
                 end
                 refreshPreview()
             end)
         end
         idBox:GetPropertyChangedSignal("Text"):Connect(lookup)
+        local picTok = 0
+        picBox:GetPropertyChangedSignal("Text"):Connect(function()
+            picTok = picTok + 1
+            local my = picTok
+            task.delay(0.5, function() if my == picTok then refreshPreview() end end)
+        end)
         nameBox:GetPropertyChangedSignal("Text"):Connect(function() if preview then preview.nameL.Text = curName() end end)
         local roleTok = 0
         roleBox:GetPropertyChangedSignal("Text"):Connect(function()
@@ -5588,7 +6293,7 @@ end
             tw(giveS, 0.07, { Scale = 0.95 })
             task.delay(0.07, function() tw(giveS, 0.5, { Scale = 1 }, Enum.EasingStyle.Elastic) end)
             confetti(giveB)
-            giveTag(sel.id, name, role, sel.theme)
+            giveTag(sel.id, name, role, sel.theme, curPic())
             giveL.Text = "GIVEN!"
             task.delay(1.4, function() giveL.Text = "GIVE CUSTOM NAMETAG" end)
             notify((THEMES[sel.theme].emoji or "") .. " Nametag given", "\"" .. name .. "\" · " .. role .. " → shows for everyone within ~10s", 5)
@@ -5600,7 +6305,7 @@ end
             play("off")
             removeGrant(sel.id)
             notify("Tag removed", tostring(sel.display or sel.id))
-            nameBox.Text, roleBox.Text = "", ""
+            nameBox.Text, roleBox.Text, picBox.Text = "", "", ""
             rebuildList()
             refreshPreview()
         end)
