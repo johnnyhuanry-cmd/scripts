@@ -1402,7 +1402,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.2 · bans", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.3 · saved tags", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2730,8 +2730,8 @@ local Commands = {
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
     if State.ADMINS[LP.UserId] then
-        add({ name = "nametag", desc = "Owner / co-owner · open the Nametag Studio", alias = { "studio" }, run = function() if State.openStudio then State.openStudio() end end })
-        add({ name = "ban", desc = "Owner / co-owner · ban someone from Headless Hub", run = function() if State.openBan then State.openBan() end end })
+        add({ name = "nametag", desc = "🔒 Secret · only you and the co-owner see this · Nametag Studio", alias = { "studio" }, run = function() if State.openStudio then State.openStudio() end end })
+        add({ name = "ban", desc = "🔒 Secret · only you and the co-owner see this · ban someone", run = function() if State.openBan then State.openBan() end end })
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
         if State.syncNow then State.syncNow() end
@@ -6469,6 +6469,25 @@ end
         if n > 0 or nb > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all, bans = bans })) end
     end
     State.getOnline = function() return Online end
+    -- permanent backup: a nametags.json file next to the script on GitHub. Everyone reads it when they load,
+    -- so custom tags never get lost (even after updates, or if nobody has been online for days).
+    local TAG_BACKUP = "https://raw.githubusercontent.com/johnnyhuanry-cmd/scripts/refs/heads/main/nametags.json"
+    function State.loadTagBackup()
+        local ok, body = pcall(function() return game:HttpGet(TAG_BACKUP .. "?_=" .. math.random(1, 1e9)) end)
+        if not ok or type(body) ~= "string" or body:sub(1, 1) ~= "{" then return end
+        local ok2, d = pcall(HttpService.JSONDecode, HttpService, body)
+        if not ok2 or type(d) ~= "table" then return end
+        local changed = false
+        for uid, e in pairs(type(d.tags) == "table" and d.tags or d) do
+            if type(e) == "table" and applyGrant(uid, e) then changed = true end
+        end
+        if changed then save() end
+    end
+    function State.exportTags()
+        local out = {}
+        for k, e in pairs(Saved.tags) do if not e.off then out[k] = { n = e.n, r = e.r, th = e.th, t = e.t, p = e.p } end end
+        return HttpService:JSONEncode({ tags = out })
+    end
     function State.sendBan(to, days, why, nm) -- days: number, or 0 for permanent; nil = unban
         local r
         if days == nil then r = { k = "unban", to = to, t = os.time(), by = LP.UserId }
@@ -6529,6 +6548,7 @@ end
     task.spawn(function()
         pcall(announce)                -- show up for everyone the moment you load
         pcall(pollGrants, "12h")
+        pcall(State.loadTagBackup)
         local lastAnnounce, lastShare = tick(), tick() + math.random(0, 600)
         while Gui.Parent do
             pcall(pollLive)
@@ -6804,7 +6824,14 @@ end
         end
         local giveB, giveL, giveS = bigButton(9, "GIVE CUSTOM NAMETAG", RED, false)
         local remB = bigButton(10, "Remove their custom tag", Theme.Bad, true)
-        section(body, "GIVEN TAGS").Parent.LayoutOrder = 11
+        local saveB = bigButton(11, "COPY BACKUP FOR GITHUB", C3(60, 150, 255), true)
+        saveB.MouseButton1Click:Connect(function()
+            play("click")
+            local json = State.exportTags()
+            copy(json)
+            notify("Backup copied", "Paste it into nametags.json on your GitHub (next to headlesshub.lua) and commit.", 8)
+        end)
+        section(body, "GIVEN TAGS").Parent.LayoutOrder = 12
         local listF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 100, Parent = body },
             { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 
@@ -7419,7 +7446,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v11.2 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v11.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
