@@ -168,6 +168,75 @@ local function findPlayer(q, allowSelf)
     return nil, "No player matches \"" .. q .. "\"."
 end
 
+local State = { FlySpeed = 70 }
+------------------------------------------------------------------ admins + ban check (runs before the hub builds anything)
+local ADMINS = { [9755612419] = "Owner", [7379437318] = "Co-Owner" }
+State.ADMINS = ADMINS
+State.BAN_TOPIC = "https://ntfy.sh/hh5tags9755612419"
+function State.showBan(b)
+    local sg = Instance.new("ScreenGui")
+    sg.Name, sg.IgnoreGuiInset, sg.DisplayOrder, sg.ResetOnSpawn = "HH_Banned", true, 1000, false
+    pcall(function() sg.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+    if not sg.Parent then sg.Parent = LP:WaitForChild("PlayerGui") end
+    local dim = Instance.new("Frame") dim.Size = UDim2.fromScale(1, 1) dim.BackgroundColor3 = Color3.new(0, 0, 0) dim.BackgroundTransparency = 0.35 dim.Parent = sg
+    local c = Instance.new("Frame") c.AnchorPoint = Vector2.new(0.5, 0.5) c.Position = UDim2.fromScale(0.5, 0.5) c.Size = UDim2.fromOffset(380, 250)
+    c.BackgroundColor3 = Color3.fromRGB(18, 18, 22) c.Parent = sg
+    Instance.new("UICorner", c).CornerRadius = UDim.new(0, 16)
+    local st = Instance.new("UIStroke", c) st.Color = Color3.fromRGB(230, 60, 70) st.Thickness = 1.5
+    local function txt(t, y, h, size, col, font)
+        local l = Instance.new("TextLabel") l.BackgroundTransparency = 1 l.Position = UDim2.fromOffset(24, y) l.Size = UDim2.new(1, -48, 0, h)
+        l.Text, l.TextSize, l.TextColor3, l.Font, l.TextWrapped = t, size, col, font or Enum.Font.GothamMedium, true
+        l.TextXAlignment = Enum.TextXAlignment.Left l.Parent = c
+        return l
+    end
+    local left = (b.untilT or 0) == 0 and "Permanent" or nil
+    if not left then
+        local s = math.max(0, b.untilT - os.time())
+        left = s >= 86400 and (math.floor(s / 86400) .. " days " .. math.floor(s % 86400 / 3600) .. " hours left") or (math.floor(s / 3600) .. " hours " .. math.floor(s % 3600 / 60) .. " minutes left")
+        left = left .. " · ends " .. os.date("%b %d, %Y", b.untilT)
+    end
+    txt("🚫  Banned from Headless Hub", 22, 26, 20, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+    txt("Reason", 66, 14, 11, Color3.fromRGB(150, 150, 160), Enum.Font.GothamBold)
+    txt(tostring(b.why ~= "" and b.why or "No reason given"), 82, 44, 14, Color3.fromRGB(230, 230, 235))
+    txt("Length", 132, 14, 11, Color3.fromRGB(150, 150, 160), Enum.Font.GothamBold)
+    txt(left, 148, 20, 14, Color3.fromRGB(255, 120, 120), Enum.Font.GothamBold)
+    local ok = Instance.new("TextButton") ok.AnchorPoint = Vector2.new(0.5, 1) ok.Position = UDim2.new(0.5, 0, 1, -18) ok.Size = UDim2.fromOffset(120, 36)
+    ok.BackgroundColor3 = Color3.fromRGB(40, 40, 48) ok.Text = "OK" ok.TextColor3 = Color3.new(1, 1, 1) ok.Font = Enum.Font.GothamBold ok.TextSize = 14 ok.Parent = c
+    Instance.new("UICorner", ok).CornerRadius = UDim.new(0, 10)
+    ok.MouseButton1Click:Connect(function() sg:Destroy() end)
+end
+do
+    local b = Saved.myBan
+    if type(b) == "table" and not ADMINS[LP.UserId] then
+        local active = (tonumber(b.untilT) or 0) == 0 or b.untilT > os.time()
+        if active then -- maybe an admin unbanned us while the hub wasn't running
+            pcall(function()
+                local body = game:HttpGet(State.BAN_TOPIC .. "/json?poll=1&since=12h&_=" .. math.random(1, 1e9))
+                for line in tostring(body):gmatch("[^\n]+") do
+                    local ok, m = pcall(HttpService.JSONDecode, HttpService, line)
+                    local d = ok and m and m.message and select(2, pcall(HttpService.JSONDecode, HttpService, m.message))
+                    if type(d) == "table" then
+                        local recs = {}
+                        if d.k == "unban" or d.k == "ban" then recs[1] = d end
+                        if d.k == "all" and type(d.bans) == "table" then for _, r in pairs(d.bans) do recs[#recs + 1] = r end end
+                        for _, r in ipairs(recs) do
+                            if tonumber(r.to) == LP.UserId and (tonumber(r.t) or 0) > (tonumber(b.t) or 0) then
+                                if r.k == "unban" then active = false end
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+        if active then
+            State.showBan(b)
+            return -- the hub doesn't load while you're banned
+        end
+        Saved.myBan = nil
+        save()
+    end
+end
+
 ------------------------------------------------------------------ gui root
 local Gui = new("ScreenGui", {
     Name = "HH_" .. tostring(math.random(100000, 999999)), ResetOnSpawn = false,
@@ -697,7 +766,12 @@ local function playerRow(parent, plr, order, reserve, animDelay)
     end
     headshot(av, plr.UserId)
     label(r, plr.DisplayName, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-    label(r, "@" .. plr.Name, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 27), Size = UDim2.new(1, -60 - reserve, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+    local idB = new("TextButton", { Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId, AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(52, 27),
+        Size = UDim2.new(1, -60 - reserve, 0, 16), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3, Parent = r })
+    idB.MouseEnter:Connect(function() tw(idB, 0.15, { TextColor3 = Theme.Accent }) idB.Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId .. "  · click to copy" end)
+    idB.MouseLeave:Connect(function() tw(idB, 0.2, { TextColor3 = Theme.Sub }) idB.Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId end)
+    idB.MouseButton1Click:Connect(function() play("click") copy(tostring(plr.UserId)) notify("User ID copied", plr.DisplayName .. " · " .. plr.UserId) end)
     r.MouseEnter:Connect(function() tw(r, 0.18, { BackgroundColor3 = Theme.Card2 }) end)
     r.MouseLeave:Connect(function() tw(r, 0.25, { BackgroundColor3 = Theme.Card }) end)
     local open = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.new(1, -reserve - 20, 1, 0), ZIndex = 2, Parent = r })
@@ -738,7 +812,6 @@ local function draggable(handle, frame)
 end
 
 ------------------------------------------------------------------ FEATURES
-local State = { FlySpeed = 70 }
 local Stat = { fps = 60, frames = 0, t = 0 }
 bind(RunService.RenderStepped, function(dt)
     Stat.frames = Stat.frames + 1
@@ -1329,7 +1402,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.1 · emotes", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.2 · bans", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2656,8 +2729,9 @@ local Commands = {
         notify("Unknown color", "Try season, violet, crimson, ocean, mint, amber or snow")
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
-    if LP.UserId == 9755612419 then
-        add({ name = "nametag", desc = "Owner only · open the Nametag Studio", alias = { "studio" }, run = function() if State.openStudio then State.openStudio() end end })
+    if State.ADMINS[LP.UserId] then
+        add({ name = "nametag", desc = "Owner / co-owner · open the Nametag Studio", alias = { "studio" }, run = function() if State.openStudio then State.openStudio() end end })
+        add({ name = "ban", desc = "Owner / co-owner · ban someone from Headless Hub", run = function() if State.openBan then State.openBan() end end })
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
         if State.syncNow then State.syncNow() end
@@ -5497,6 +5571,192 @@ if not winsOk then
     task.defer(function() notify("Command menus failed to load", (tostring(winsErr):gsub("^.-:%d+: ", "")), 8) end)
 end
 
+;(function() -- BAN MANAGER (!ban) · owner and co-owner only
+    if not State.ADMINS[LP.UserId] then return end
+    local RED = Color3.fromRGB(230, 60, 70)
+    local W, H = 340, 560
+    local win = new("Frame", { Name = "BanManager", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H),
+        BackgroundColor3 = Theme.Bg, Visible = false, ZIndex = 44, Active = true, Parent = Gui }, { corner(16) })
+    local sc = new("UIScale", { Scale = 0.85, Parent = win })
+    local wst = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6, Parent = win })
+    local wg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, RED), ColorSequenceKeypoint.new(0.4, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(60, 60, 70)), ColorSequenceKeypoint.new(1, RED) }), Parent = wst })
+    bind(RunService.RenderStepped, function(dt) if win.Visible then wg.Rotation = (wg.Rotation + dt * 45) % 360 end end)
+    local isOpen = false
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
+    new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = RED, Parent = head }, { corner(9) })
+    label(badge, "⛔", 16, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+    label(head, "Ban Manager", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
+    label(head, State.ADMINS[LP.UserId] .. " only · bans people from Headless Hub", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(240, 14) })
+    local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
+    local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
+    x.MouseEnter:Connect(function() play("hover") tw(x, 0.2, { BackgroundTransparency = 0 }) end)
+    x.MouseLeave:Connect(function() tw(x, 0.3, { BackgroundTransparency = 1 }) end)
+    draggable(head, win)
+
+    local function cap(t, y) label(win, t, 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(300, 14) }) end
+    local function box(y, ph, h)
+        local c = new("Frame", { Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, h or 38), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
+        local st = new("UIStroke", { Color = Theme.Stroke, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = c })
+        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
+            PlaceholderText = ph, PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, TextWrapped = (h or 38) > 38,
+            TextYAlignment = (h or 38) > 38 and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center, Parent = c })
+        if (h or 38) > 38 then tb.Position = UDim2.fromOffset(12, 9) tb.Size = UDim2.new(1, -24, 1, -18) end
+        tb.Focused:Connect(function() tw(st, 0.2, { Color = RED, Transparency = 0 }) end)
+        tb.FocusLost:Connect(function() tw(st, 0.3, { Color = Theme.Stroke, Transparency = 0.3 }) end)
+        do local lastLen = 0 tb:GetPropertyChangedSignal("Text"):Connect(function() if tb:IsFocused() and #tb.Text ~= lastLen then play("type") end lastLen = #tb.Text end) end
+        return tb, c
+    end
+
+    -- who
+    cap("USER ID", 66)
+    local idBox, idCard = box(84, "Paste their Roblox user ID")
+    idBox.Size = UDim2.new(1, -70, 1, 0)
+    local who = new("ImageLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = Theme.Card2, Parent = idCard }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local whoT = label(win, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(16, 125), Size = UDim2.fromOffset(300, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    local target, targetName = nil, nil
+    local look = 0
+    idBox:GetPropertyChangedSignal("Text"):Connect(function()
+        local digits = idBox.Text:gsub("%D", "")
+        if digits ~= idBox.Text then idBox.Text = digits return end
+        look = look + 1
+        local my = look
+        target, targetName = nil, nil
+        who.Image = ""
+        whoT.Text, whoT.TextColor3 = "", Theme.Sub
+        local id = tonumber(digits)
+        if not id or #digits < 3 then return end
+        task.delay(0.4, function()
+            if my ~= look then return end
+            if State.ADMINS[id] then whoT.Text, whoT.TextColor3 = "You can't ban the owner or co-owner.", RED return end
+            local ok, name = pcall(function() return Players:GetNameFromUserIdAsync(id) end)
+            if my ~= look then return end
+            if ok and name then
+                target, targetName = id, name
+                pcall(headshot, who, id)
+                whoT.Text, whoT.TextColor3 = "@" .. name, Theme.Text
+            else
+                whoT.Text, whoT.TextColor3 = "No Roblox account has that ID.", RED
+            end
+        end)
+    end)
+
+    -- how long (dropdown)
+    cap("HOW LONG", 146)
+    local LENGTHS = { { "1 day", 1 }, { "3 days", 3 }, { "1 week", 7 }, { "2 weeks", 14 }, { "1 month", 30 }, { "3 months", 90 }, { "6 months", 182 }, { "Permanent", 0 } }
+    local choice = 3
+    local dd = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12, 164), Size = UDim2.new(1, -24, 0, 38), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
+    local ddSt = new("UIStroke", { Color = Theme.Stroke, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = dd })
+    local ddT = label(dd, "", 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -40, 1, 0) })
+    local arrow = makeIcon("chev", dd, 12, Theme.Sub) arrow.Position = UDim2.new(1, -16, 0.5, 0) arrow.Rotation = 90
+    local list = new("Frame", { Position = UDim2.fromOffset(12, 206), Size = UDim2.new(1, -24, 0, 0), BackgroundColor3 = Theme.Card, ClipsDescendants = true, ZIndex = 50, Visible = false, Parent = win },
+        { corner(10), new("UIStroke", { Color = Theme.Stroke, Transparency = 0.2 }), new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local opts = {}
+    local function drawChoice()
+        ddT.Text = LENGTHS[choice][1]
+        ddT.TextColor3 = LENGTHS[choice][2] == 0 and RED or Theme.Text
+        for i, o in ipairs(opts) do o.BackgroundTransparency = i == choice and 0 or 1 end
+    end
+    local function setList(open)
+        if open then
+            list.Visible = true
+            tw(list, 0.3, { Size = UDim2.new(1, -24, 0, #LENGTHS * 32) }, Enum.EasingStyle.Quint)
+        else
+            tw(list, 0.2, { Size = UDim2.new(1, -24, 0, 0) })
+            task.delay(0.21, function() if list.Size.Y.Offset < 2 then list.Visible = false end end)
+        end
+        tw(arrow, 0.25, { Rotation = open and -90 or 90 })
+        tw(ddSt, 0.2, { Color = open and RED or Theme.Stroke, Transparency = open and 0 or 0.3 })
+    end
+    for i, l in ipairs(LENGTHS) do
+        local o = new("TextButton", { Text = "   " .. l[1], AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1,
+            TextColor3 = l[2] == 0 and RED or Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = i, ZIndex = 51, Parent = list })
+        o.MouseEnter:Connect(function() play("hover") if i ~= choice then tw(o, 0.15, { BackgroundTransparency = 0.5 }) end end)
+        o.MouseLeave:Connect(function() if i ~= choice then tw(o, 0.2, { BackgroundTransparency = 1 }) end end)
+        o.MouseButton1Click:Connect(function() play("click") choice = i drawChoice() setList(false) end)
+        opts[i] = o
+    end
+    dd.MouseButton1Click:Connect(function() play("click") setList(not list.Visible or list.Size.Y.Offset < 2) end)
+    drawChoice()
+
+    -- why
+    cap("REASON (they'll see this)", 214)
+    local whyBox = box(232, "Why are they being banned?", 64)
+    do local function clamp() if #whyBox.Text > 140 then whyBox.Text = whyBox.Text:sub(1, 140) end end whyBox:GetPropertyChangedSignal("Text"):Connect(clamp) end
+
+    -- ban button
+    local banB = new("TextButton", { Text = "BAN FROM HEADLESS HUB", AutoButtonColor = false, Position = UDim2.fromOffset(12, 308), Size = UDim2.new(1, -24, 0, 44), BackgroundColor3 = RED,
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 14, Parent = win }, { corner(12) })
+    local bsc = new("UIScale", { Parent = banB })
+    banB.MouseEnter:Connect(function() play("hover") tw(bsc, 0.2, { Scale = 1.03 }) end)
+    banB.MouseLeave:Connect(function() tw(bsc, 0.3, { Scale = 1 }) end)
+    local confirmAt = 0
+    banB.MouseButton1Click:Connect(function()
+        play("click")
+        if not target then notify("Pick someone first", "Paste a valid user ID.") return end
+        if tick() - confirmAt > 3 then
+            confirmAt = tick()
+            banB.Text = "CLICK AGAIN TO BAN @" .. targetName:upper()
+            task.delay(3, function() if tick() - confirmAt >= 3 then banB.Text = "BAN FROM HEADLESS HUB" end end)
+            return
+        end
+        confirmAt = 0
+        banB.Text = "BAN FROM HEADLESS HUB"
+        local l = LENGTHS[choice]
+        State.sendBan(target, l[2], whyBox.Text, targetName)
+        notify("⛔ Banned @" .. targetName, l[1] .. (whyBox.Text ~= "" and (" · " .. whyBox.Text) or ""), 6)
+        idBox.Text, whyBox.Text = "", ""
+    end)
+
+    -- active bans
+    cap("ACTIVE BANS", 366)
+    local bl = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 384), Size = UDim2.new(1, -24, 1, -396), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Theme.Sub, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = win },
+        { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    local function left(b)
+        if (b.untilT or 0) == 0 then return "Permanent" end
+        local s = math.max(0, b.untilT - os.time())
+        return s >= 86400 and (math.floor(s / 86400) .. "d " .. math.floor(s % 86400 / 3600) .. "h left") or (math.floor(s / 3600) .. "h " .. math.floor(s % 3600 / 60) .. "m left")
+    end
+    function State.refreshBans()
+        for _, c in ipairs(bl:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+        local n = 0
+        for k, b in pairs(State.getBans and State.getBans() or {}) do
+            if not b.off and (b.untilT == 0 or b.untilT > os.time()) then
+                n = n + 1
+                local r = new("Frame", { Size = UDim2.new(1, -4, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = -(b.t or 0), Parent = bl }, { corner(10) })
+                local av = new("ImageLabel", { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = r }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                pcall(headshot, av, b.to)
+                label(r, "@" .. tostring(b.nm ~= "" and b.nm or b.to) .. "  ·  " .. left(b), 12, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(50, 8), Size = UDim2.new(1, -130, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+                label(r, b.why ~= "" and b.why or "No reason", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(50, 27), Size = UDim2.new(1, -130, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+                local ub = pill(r, "Unban", -10, 64, Theme.Card2, function()
+                    State.sendBan(b.to, nil)
+                    notify("Unbanned @" .. tostring(b.nm ~= "" and b.nm or b.to), "They can use the hub again.")
+                end)
+                ub.TextColor3 = Theme.Text
+            end
+        end
+        if n == 0 then label(bl, "Nobody is banned.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 30), TextXAlignment = Enum.TextXAlignment.Center }) end
+    end
+
+    function State.openBan()
+        if isOpen then return end
+        isOpen = true
+        win.Visible = true
+        sc.Scale = 0.85
+        tw(sc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+        State.refreshBans()
+    end
+    local function close()
+        isOpen = false
+        setList(false)
+        tw(sc, 0.18, { Scale = 0.85 })
+        task.delay(0.19, function() if not isOpen then win.Visible = false end end)
+    end
+    x.MouseButton1Click:Connect(function() play("click") close() end)
+end)()
+
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
     local tb = inputBox(page, "Search settings & commands...")
@@ -5734,7 +5994,7 @@ end
 ------------------------------------------------------------------ HUB NAMETAGS (auto-synced) + HUB USERS + OWNER NAMETAG STUDIO
 ;(function()
     local OWNER_ID = 9755612419
-    local IS_OWNER = LP.UserId == OWNER_ID
+    local IS_OWNER = State.ADMINS[LP.UserId] ~= nil -- owner or co-owner: can give tags and ban
     local LIVE = "https://ntfy.sh/hh5live" .. OWNER_ID     -- presence + instant tag updates (everyone, every server)
     local GRANTS = "https://ntfy.sh/hh5tags" .. OWNER_ID   -- custom tag history (so new people get tags too)
     local FAR = 90
@@ -5815,6 +6075,7 @@ end
             return th, n, r
         end
         if uid == OWNER_ID then return "owner", display, "Owner" end
+        if State.ADMINS[uid] then return "owner", display, State.ADMINS[uid] end
         return "user", display, "Hub User"
     end
 
@@ -6069,13 +6330,43 @@ end
         end
         return true
     end
+    Saved.bans = type(Saved.bans) == "table" and Saved.bans or {}
+    local function banned(to) -- applies a ban to you right away
+        if tonumber(to) ~= LP.UserId or State.ADMINS[LP.UserId] then return end
+        local b = Saved.bans[tostring(to)]
+        Saved.myBan = { untilT = b.untilT, why = b.why, t = b.t }
+        save()
+        State.showBan(Saved.myBan)
+        task.delay(0.5, function() if ENV.HeadlessHubCleanup then pcall(ENV.HeadlessHubCleanup) end end)
+    end
+    local function applyBan(r)
+        local to = tonumber(r.to)
+        if not to or State.ADMINS[to] then return false end
+        local key = tostring(to)
+        local cur = Saved.bans[key]
+        if cur and (cur.t or 0) >= (tonumber(r.t) or 0) then return false end
+        if r.k == "unban" then
+            Saved.bans[key] = { off = true, t = tonumber(r.t) or 0 }
+            if to == LP.UserId then Saved.myBan = nil end
+        else
+            local untilT = tonumber(r.untilT) or 0
+            if untilT ~= 0 and untilT < os.time() then return false end
+            Saved.bans[key] = { to = to, untilT = untilT, why = tostring(r.why or ""):sub(1, 140), by = tonumber(r.by), t = tonumber(r.t) or 0, nm = tostring(r.nm or ""):sub(1, 40) }
+            banned(to)
+        end
+        save()
+        if State.refreshBans then pcall(State.refreshBans) end
+        return true
+    end
     local function handleGrant(d)
         local changed = false
         if d.k == "g" then changed = applyGrant(d.u, d)
         elseif d.k == "r" then changed = applyGrant(d.u, { t = d.t, off = true })
+        elseif d.k == "ban" or d.k == "unban" then applyBan(d)
         elseif d.k == "all" and type(d.g) == "table" then
             for uid, e in pairs(d.g) do if applyGrant(uid, e) then changed = true end end
         end
+        if d.k == "all" and type(d.bans) == "table" then for _, r in pairs(d.bans) do pcall(applyBan, r) end end
         return changed
     end
     local function rebuildHubSet()
@@ -6169,9 +6460,25 @@ end
     local function rebroadcast()
         local all, n = {}, 0
         for k, e in pairs(Saved.tags) do if n < 40 then all[k] = e n = n + 1 end end
-        if n > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all })) end
+        local bans, nb = {}, 0
+        for k, b in pairs(Saved.bans) do
+            if b.off then if nb < 40 then bans[k] = { k = "unban", to = tonumber(k), t = b.t } nb = nb + 1 end
+            elseif b.untilT == 0 or b.untilT > os.time() then if nb < 40 then bans[k] = { k = "ban", to = b.to, untilT = b.untilT, why = b.why, by = b.by, t = b.t, nm = b.nm } nb = nb + 1 end
+            else Saved.bans[k] = nil end
+        end
+        if n > 0 or nb > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all, bans = bans })) end
     end
     State.getOnline = function() return Online end
+    function State.sendBan(to, days, why, nm) -- days: number, or 0 for permanent; nil = unban
+        local r
+        if days == nil then r = { k = "unban", to = to, t = os.time(), by = LP.UserId }
+        else r = { k = "ban", to = to, untilT = days == 0 and 0 or (os.time() + math.floor(days * 86400)), why = why, by = LP.UserId, t = os.time(), nm = nm } end
+        applyBan(r)
+        local msg = HttpService:JSONEncode(r)
+        task.spawn(publish, LIVE, msg)   -- reaches them in ~10 seconds if they're online
+        task.spawn(publish, GRANTS, msg) -- and when they load the hub later
+    end
+    State.getBans = function() return Saved.bans end
     local lastFx, lastPing, annTok = 0, {}, 0
     function State.sendFx(kind)
         if tick() - lastFx < 6 then return end
@@ -7112,7 +7419,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v11.1 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v11.2 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
