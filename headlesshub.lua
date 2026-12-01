@@ -424,7 +424,7 @@ local function makeIcon(name, parent, size, color)
         local im = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
             Image = pic, ImageColor3 = color or Theme.Icon, Parent = holder })
         im:SetAttribute("tint", true)
-        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 198, 210)), Parent = im })
+        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(236, 237, 245)), Parent = im })
     else
         ICONS[name](holder)
     end
@@ -1470,7 +1470,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v12.1 · icon pack", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v12.2 · icon pack", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1751,7 +1751,7 @@ for _, t in ipairs(TABS) do
         local bst = stroke(Theme.Stroke, 1, 0.5)
         bst.Parent = btn
         new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 172, 186)), Parent = btn }) -- glass sheen: lighter at the top
-        local ic = makeIcon(t.icon, btn, 22) -- drawn at its real size (no stretching) so it stays sharp
+        local ic = makeIcon(t.icon, btn, 27, Color3.new(1, 1, 1)) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
         ic.Position = UDim2.fromScale(0.5, 0.5)
         -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
         for _, d in ipairs(ic:GetDescendants()) do
@@ -1776,7 +1776,7 @@ for _, t in ipairs(TABS) do
             tw(glowOuter, 0.3, { BackgroundTransparency = hov and 0.88 or 1 })
             tw(btn, 0.22, { BackgroundColor3 = hov and Theme.Card2 or Theme.Card, BackgroundTransparency = active and 1 or (hov and 0 or 0.35) })
             tw(bst, 0.22, { Color = hov and Theme.Accent or Theme.Stroke, Transparency = active and 1 or (hov and 0.2 or 0.5) })
-            paint(ic, active and Theme.Accent or (hov and Color3.new(1, 1, 1) or Theme.Icon), 0.22)
+            paint(ic, active and Theme.Accent or Color3.new(1, 1, 1), 0.22) -- bright white, your colour when the tab is open
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
         btn.MouseLeave:Connect(function() b.hovered = false b.refresh(false) hideTip() end)
@@ -7692,7 +7692,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("🎄 Headless Hub v12.1 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v12.2 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
