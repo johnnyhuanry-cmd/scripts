@@ -357,10 +357,54 @@ ICONS.target = function(h)
 end
 end
 
+-- picture icons: a few icons are real images packed into the script. The hub saves each one as a file once
+-- and loads it from there (needs an executor that can load files as pictures; otherwise the drawn icon is used).
+local imgIcon
+do
+local IMG_ICONS = {
+    gear = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAPzUlEQVR42u1de6wcZRX/ndm995aHkKB9QEmhoYUiFYoFA1SJoESjUMAIQkBAi0JBQEtBhRJCK4kGEpFiQChRhLZIC9S+QIgBiTzbYhvaQlsiBITSWwhIpb137939+ceejx6+O7Mzuzszuy2dZHPnzs5+j3O+8/jO6wN2XS29pF0HRrKQ4vgoIuVd6E4GeNkR294pKICkiAj1/lsAxgPoAkAdKxuYXwnAChFZ4vex6/KAr5+9Sc5n+tcikvu4fnZRwEAEBCJSITkLwCRduQRQabLpQOfZCWC2iJzr+tqFgIHAHw1gpbIdACik1EVZkUkAR4rImnZBQjFrwCqSHf+uRPBftxAOBbC7rv5OAGsAzFJENML/ywDOB3AEgD5tc4y2Kwk0MKoGVdnhEBC1wmKEYOBe078vicgtTY5jHIBxhpUFcVqSr7JmSS3FjFS9QETKJEcCOA7AHgDWi8iTIsIaE/IR00myqBRQrx7vftNZ74Ih+RWllB4Az4rIq+0kN+I0mYLeX0HyPU8TWUJyX0PmluRB8lR9r0f/zvffrXMjB5Kzta1t+veMkP4D/TuY5AJvzB+QvMq91457CQv8ot5PMxPo0cn36f8vktzfA1LLEGD+DiX5rL7Tp+/3mHnMcO+niYQgRbZTEJF+ktMAzFCh16cazSBlLyUARwJYRHJ/ZVOFnLUysUjSMQwFsADAMUb9HaRjL+k8ppGcrvIhNUoIMgJ+v37dAeANAI/rvehkxgFYSHK4TqhDEZGHvcYhvajAHwLgrwb4gY717wBeNzKkH8B1JGfomFu/oYtgO30kS3q/meRx+v39+qxXP44dDTftneWxiwctj26QBc3x2vy+eWeYYTslM+6HlNWMJ7nRsEXHRqdnwY7SAn6vAf6X9fsiyQ6Scw0S3GSXk/w6yZtJ/odkv35fIXl7CjLgt9pWD8myAvS3JE8g+XTIeB4k2WUE89Ek3wpB0oyWIcED/rUhK7+b5AR/gIqE2WbSfSE2G9vOySkg4MQ6+ptHslPnF5g5Hk3y7ZB2ZuSuHXmqZtjKf9eufKvqud+SvNdMpkcBsM20QZJ36W+CZjaD2uetpt1e7aukfbs+HyDZGaKixiFhuqFyaQXw+z3gT/CBH2Lx7CD5pwir5XqSUxVRTa8ss5p/SvLliD7vV7YjYQj3kLAxBAm/ypwdJRC43bWA72969P4HJB8luYzkwyqEP5OVI4bk7iTPVCG7jORjJC80/L6WmcLN/agYSkgfCd7KvzZO4CZdlWFIaZTnJ5UJUd6xJEBLwI5uyGT8EQLXAn9CUuD7QDGrM8haozAyKPD+lwaEu4+EkseOgjRNyiB5WaNspx19tc30mUAmTE2FEgzwDyD5vurTiQQudn4XasHIhI1mn9BPcgvJg5teXKaT7xksl0m+bvX8FvuQW2YS8JCwQWHjFugFSeBTTGi42sP4ZwO1kTyjjTMvt6UZzwAvlfNDGL8Cc4h+oBr0lpN8FcAohREVZs0ZGA0LOjaE/y8gOShVgRO+kSrUoIAu3bkGNYR8lmMT3YDNDYHPCUlgI0mRAOAhAKeqxVDUYvgggHMB9Korj2muduca1P8PB/AlAJ8HMBrAULPKPgLQDWADgLUAXgCwyni4Cmn6dnU8VA7yRwDnqLW0rCbsvwE4GUC5aZgYPrsvyedDjFLzDCVIWiqv3h+kqu8yzzkSd/WopfV6JwzTUha83fxsA48BFt7UZJPR1YeQfC7ErDyPZFcznVphSnIkyZmqebmrrDacrQrgfn1W0fse/W6bPnfXhyTvIDkqbBPYoFmjSPLPuQA/RB4M8WzorvO/1OLHCdkcSF6q+wsaO37Y6i+purfFM+L5rlB3vUdyit34Nbjyi8aOZRfhCpL7ZaoZev7T54zgcQD6cb0DMG1+Tm3xFvAWsO/q978gOZHk4UopI0l+geQpJH+u1NjtWT8tAhebwIBiA+M8zyyAvpCVn61abgYyjOQ/zeasTPKJesjPtDWK5MoQqiLJf5G82DnyE7Y7XI1syzxEOLm1huSh9QDMcIAlOtcenfsLmQDf2GbCPo7fT9DBuImtNECVhBMapSZon6Q3krzE9WXUyqIxVduP+86ys05FxJsGuY4aXjNICOqQg8+YsZLkifp8UA14BXULmoTv/tqwiwrJxUkmZPjpZ83Ktyv0UQ3qQiPODt/IRnIEyYUhFLZWtTtJsGDcwprn+Zhn1rNvqLkP8OLzxwA4BOEBshUAuwG4CcB+qgN3ADhXRGa7cI+YyRDAfACne3uLuwFcIiIl5dEN69JexEYBwC0AfoJqZEZFdfZHAJzi5hXVlwlh+Y7uf/p0H7AZwBTdiwQR0X7rRWRNzdBMLz7/bpIfJdC3KyqIyiT/TXKvOPZjVtLFISvybt//kJbcMtTw+5B+r0zgkHHw2Z3kKx7rjbu2qdq6TyR8jIo13+jdzn8a9bFs46o4QWS27weopmKNV485NTYL84EnKxYbttev+41RcezXLJ5LPZkSB6OK0cA6BrA8IxBPiokgiLpmuVCOmNXv+vmd0dXLJDeRPDBrNc70P1wFc9kI5bsSLCAxSJxZB3ys33yi7adoIuQqamtxiQwFVOPoVylvZoj86AawVESWxoWemySMAwCcZyyrAYAbROT1ONnR7KX9F0XkLZLXq7wJ1IZzFsmbRGR9VCS0zs3N7zKSCwFMVLsUI/LTDsP2/AQqjBd+Qv4aD8/1iiXH/6ek5V0y5PtLLwB3VRLqycAt2ak6vNVopielwjr2Ohdq21v1728szON4bZfT+yP026Ku2iRaSkUndrr3/A4R6VXrZ+a+Be1DRKQE4HZPGzxVKaQcB2DNc7D7kgF7JZ1vZz3BuRKR4FwWkbBPfxKWoSRNVFOQxir76QTwAYDFRrXN63JjXgxgk6qjZVSTMsYlNdVbGPgfB7M4h1WAfJMBj9L9g9P7/yEibxoE5TOY7Vk6mwE8qY9dXtqxeSYwBsj3GuulIi1r0TgsgJ/3no/JcxB5TdwB/BBv8msjcsPyvNZ5sBidJ0sMkE/5ATeZwdgeDFBGNXmjVQhwfb5hzAoAMEwFMfPQyoIcQziKqOYAu35LALag9deHALYZWOyWNLNyR5QBaNOSPS1LNQpy1Dz6AWw1/LUTwJ5tgIA9VQ11bHKrUufOgQCn8um/7xo9vABgRAtrVrg+R+hicImF3Wq+zmVjGOSM6HWehnFYGxQNGeONaV2esMlbDV3tAfzoFuyC/TEd443plZ1xI+Ymu1w1jk599lXNFa7kGWBrLLODARyP7TnNJQDPttM+wHmmQh3N7j6hGVh047XaqKF7oxrumLdG5pD9bQDDUA2tLCj7WZV0b1LDCf8xzOIoKW7SJTUu9YYYnCruPqEpOVDj1MPe84tI7qaRxpIfEbADwGTv+QLnP44TwEpF5RqfXp1vqZ7w9D7jjCGA80keaViGZSmBOmQecQXxErKhOQCuBrCXDu5wAJNE5LY8yhUY5/oFqDpH+pT9/A/AvUlXv1L1N1ANwh2qLEs8KutD1QLs4EV9FumqO8nL9Eh63ZnQJVmIcEm+48JQsgonT9klWSR5WxouyTBPUT1OeZvoPLUOp/wIDTWMcspLhk75wMQIOaf8f0mOjovGiHDKJwlcKNd0yoeEpdyVMCyFflhKXJBTTFjKrGYjmGsBX+9vC+l3Sp1hKS/XGZayNSospVZg1iGomo87jKPe/aaCaj2dm/HJwKxzRGROwsCsCqoBTqerFhKYwKzJItKngrI/pcCsAMBMAJfoeJ05ZInTxOLGXCMw60qVIYEnP1ywwzoRWZuocGyToYlLmghN7KkRmlhoIDSxmCA08WWSwxKO2VHQA2mGJqYRnFsxgFvVQHDuQRpp5seHvk1yssu+CRlTrsG5ps2nTVs2Fyyd4Nw6cwQGhKfXkzZq2jrIC9L1w9MvsoWdErS7H8lJXni6VRhWNxGevjQkPH3/vHMDhngF7npTSNAY7CVo9HhCbrNqaC5B4whNzjiQ5NgaCRolL0FjUVjlxgYSNGz04IrMEzTMCrDVBe1qnduoGhmSorQpoxSlnxm5UGi0YgzJe2qVX8uiWEcc8OfVqrfTYJLerQmS9Cr63E/Ss5vILSFJetJkkl6HV3SqFEIJknZJAD9D0nU63wBf0iwr00Saam9EmmohJXgEIeXXwighaLp6ekiitrMcFlUfPscFWqWcCC1WLyd5hNruDwVwMIAhqDr5BVU3ok3Ufh7ASrOnKWryRRaJ2vcAONvY0TqRVqJ2RKmCPlPasSvtZIo6ShUUVPXrinknyLhYSEczpQqS1sX5ofJbJ9SeyHqCNYxghYi6buLtESTnAoaPeJvSyUlSYYOEJuSPlNTd1nokyWNdGd88HPvqf3CBsBW/XI2+Y30VeQR7OfPEeFQj6iomzGVb00FnRitxBZvKaZQqw85RsCmsfpwzTG7R00Ca14aMHLg8xJbS/WlEggf8d0I0w6mp7gcMn7smolDrhAZS//0CenkV7Ss2WbQvCvh9mZY0NoMOq5xYFyWElIwsRKWVZli2spBS2cpSCPCLWdcOvSakbpCtlJ7EKyZe4dYFJM92hVvTnIBXuPUMVaGXqxfuR2ZMtRwyHTGVEmfkXT33mnopwSvzFVW6eIMpXSxNlpcUo8JeEVe6OEpvr7Hy86+kXqOKbqmWduQV777HE+hhxbvvzKF4d29E8W6po1pu/mXsI8rXR2lHBW/l3xeTDG7bSbN8fSnCh9vnGRWjyte3pmh3nTIhqqRxoUaNteUkv2YOcLDOjj+kgIBbvBCYjRoWc2LEAQ4fGxdDDnBo7cpPWM6+VMcRJisijjDp8Y4waQYBc2scYTI0ogbeQ0oBX2yZwE1RML+p2ob/3NZYc/7UiR4C5qWAgPs8BHzXGfJCvHuWEh5Xv3GUqllomzPFEghmv7bcJ7xH5ren5XCO2Jkh/Q6N8HVkrucHKab/VzR25kYA09RW3qH+gx41SnUBeBHAKVoww48fysOARpvprmPYpL6O59SeLzruXp1DEcCNInKdi19ty0OhPUq4POQow6VtfpThkJCjDN8neXVWbKeYQSGMsoZu30pyEaqHee6JatmuJ2xod5Im3WGeDUzc/UYSRjoHItIN4DSSx6MaFegf5lneIY6z1QkVROQ1AK/VSNyOY4klza7sb2AY/dpfKYkb1mbpiMhTAJ4KCaXEDnOesCn5Uk9J+bJBBAGMJXm5+qArURVdvOc0TpEyqsWSaMZRiaFgx5ICM+byp+lI81UmUz2LI83Hi8hLn4ojzetkWYGIbCA5B8AkjbToT4H03crvQjU7Z/UOcThzK6hAtYy9TZJImtdCkvu08siTtmVBEfkJ30Q1h2tQE/q+0+dXiMjiRPH5uyghW5ck2rBSSDsfEyUp7n4ru1b+rmvA9X/PVKMMO8AWsAAAAABJRU5ErkJggg==",
+}
+local imgCache = {}
+local function b64decode(data)
+    local A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local map = {}
+    for i = 1, #A do map[A:sub(i, i)] = i - 1 end
+    local out, bits, n = {}, 0, 0
+    for c in data:gmatch("[%w%+/]") do
+        bits = bits * 64 + map[c]
+        n = n + 6
+        if n >= 8 then
+            n = n - 8
+            out[#out + 1] = string.char(math.floor(bits / 2 ^ n) % 256)
+            bits = bits % 2 ^ n
+        end
+    end
+    return table.concat(out)
+end
+imgIcon = function(name)
+    if imgCache[name] ~= nil then return imgCache[name] or nil end
+    imgCache[name] = false
+    local loadAsset = getcustomasset or getsynasset
+    if not (IMG_ICONS[name] and loadAsset and writefile) then return nil end
+    pcall(function()
+        local file = "HeadlessHub_icon_" .. name .. ".png"
+        writefile(file, b64decode(IMG_ICONS[name]))
+        imgCache[name] = loadAsset(file)
+    end)
+    return imgCache[name] or nil
+end
+end
 local function makeIcon(name, parent, size, color)
     local holder = new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Parent = parent })
     new("UIScale", { Scale = (size or 22) / 22, Parent = holder })
-    ICONS[name](holder)
+    local pic = imgIcon(name)
+    if pic then
+        local im = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Image = pic, ImageColor3 = color or Theme.Icon, Parent = holder })
+        im:SetAttribute("tint", true)
+    else
+        ICONS[name](holder)
+    end
     if color then
         for _, d in ipairs(holder:GetDescendants()) do
             if d:IsA("UIStroke") then d.Color = color elseif d:GetAttribute("fill") then d.BackgroundColor3 = color end
@@ -371,7 +415,8 @@ end
 local function paint(holder, color, t)
     for _, d in ipairs(holder:GetDescendants()) do
         if d:IsA("UIStroke") then tw(d, t or 0.2, { Color = color })
-        elseif d:GetAttribute("fill") then tw(d, t or 0.2, { BackgroundColor3 = color }) end
+        elseif d:GetAttribute("fill") then tw(d, t or 0.2, { BackgroundColor3 = color })
+        elseif d:GetAttribute("tint") then tw(d, t or 0.2, { ImageColor3 = color }) end
     end
 end
 
@@ -1402,7 +1447,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.5 · top bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.6 · gear icon", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -3681,7 +3726,7 @@ end)()
     end)
 end)()
 
-;local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or the Fly toggle on the Main tab
+do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or the Fly toggle on the Main tab
     local MINS, MAXS = 10, 500
     local W, H = 272, 348
     local function isFlying() return State.Fly == true end
@@ -3863,9 +3908,9 @@ end)()
 end)
 if not flyMenuOk then
     task.defer(function() notify("Fly menu failed to load", (tostring(flyMenuErr):gsub("^.-:%d+: ", "")), 8) end)
-end
+end end
 
-;local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: opened by !noclip or the Noclip toggle
+do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: opened by !noclip or the Noclip toggle
     Saved.noclipKey = Saved.noclipKey or "V"
     State.NoclipGhost = Saved.noclipGhost ~= false
     State.NoclipHold = Saved.noclipHold == true
@@ -4050,7 +4095,7 @@ end
 end)
 if not ncMenuOk then
     task.defer(function() notify("Noclip menu failed to load", (tostring(ncMenuErr):gsub("^.-:%d+: ", "")), 8) end)
-end
+end end
 
 
 ;(function() -- mobile fly buttons (up / down) while flying on a touch screen
@@ -4747,7 +4792,7 @@ end)()
     x.MouseButton1Click:Connect(function() play("click") State.closeCountryGui() end)
 end)()
 
-;local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, effects (trails / fireworks / confetti / entrances synced to hub users)
+do local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, effects (trails / fireworks / confetti / entrances synced to hub users)
     local F = {}
     State.Fun = F
     local WHITE = Color3.new(1, 1, 1)
@@ -5149,9 +5194,9 @@ end)()
         end
     end)
 end)
-if not funOk then task.defer(function() notify("Fun pack failed to load", (tostring(funErr):gsub("^.-:%d+: ", "")), 8) end) end
+if not funOk then task.defer(function() notify("Fun pack failed to load", (tostring(funErr):gsub("^.-:%d+: ", "")), 8) end) end end
 
-;local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!speed !jumppower !gravity !fov), ESP (!esp), Avatar (!char), Spectate bar
+do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!speed !jumppower !gravity !fov), ESP (!esp), Avatar (!char), Spectate bar
     local AtEnd = Enum.TextTruncate.AtEnd
     Theme.Glow = Theme.Glow or Color3.new(1, 1, 1)
     -- slowly turning colour-fade border (your colour -> white -> dark grey)
@@ -5584,7 +5629,7 @@ if not funOk then task.defer(function() notify("Fun pack failed to load", (tostr
 end)
 if not winsOk then
     task.defer(function() notify("Command menus failed to load", (tostring(winsErr):gsub("^.-:%d+: ", "")), 8) end)
-end
+end end
 
 ;(function() -- BAN MANAGER (!ban) · owner and co-owner only
     if not State.ADMINS[LP.UserId] then return end
@@ -7461,7 +7506,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v11.5 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v11.6 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
