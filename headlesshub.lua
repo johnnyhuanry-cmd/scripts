@@ -1402,7 +1402,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.4 · top bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.5 · top bar", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -1684,7 +1684,14 @@ for _, t in ipairs(TABS) do
         bst.Parent = btn
         local ic = makeIcon(t.icon, btn, 22) -- drawn at its real size (no stretching) so it stays sharp
         ic.Position = UDim2.fromScale(0.5, 0.5)
-        for _, d in ipairs(ic:GetDescendants()) do if d:IsA("UIStroke") then d.Thickness = 2 end end
+        -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
+        for _, d in ipairs(ic:GetDescendants()) do
+            if d:IsA("UIStroke") then d.Thickness = 2
+            elseif d:IsA("Frame") and d.BackgroundTransparency < 1 then
+                local sz = d.Size
+                d.Size = UDim2.fromOffset(math.max(2, math.floor(sz.X.Offset + 0.5)), math.max(2, math.floor(sz.Y.Offset + 0.5)))
+            end
+        end
         local icScale = ic:FindFirstChildOfClass("UIScale")
         local base = icScale.Scale
         local lbl = label(btn, t.title, 14, Theme.Icon, Enum.Font.GothamMedium, { Visible = false })
@@ -7454,7 +7461,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v11.4 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v11.5 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
