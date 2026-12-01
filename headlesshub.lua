@@ -65,6 +65,17 @@ end)
 local function save()
     pcall(function() if writefile then writefile(SAVE_FILE, HttpService:JSONEncode(Saved)) end end)
 end
+do -- daily streak: how many days in a row you've opened the hub
+    local today = os.date("%Y-%m-%d")
+    if Saved.lastDay ~= today then
+        Saved.streak = (Saved.lastDay == os.date("%Y-%m-%d", os.time() - 86400)) and ((Saved.streak or 0) + 1) or 1
+        Saved.lastDay = today
+        Saved.streakNew = Saved.streak > 1
+        save()
+    else
+        Saved.streakNew = false
+    end
+end
 
 ------------------------------------------------------------------ theme
 local Theme = {
@@ -1447,7 +1458,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11.6 · gear icon", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v12 · immersive", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2680,6 +2691,12 @@ local Commands = {
         if State.setFpsCap then State.setFpsCap(num(a, 60)) end
     end })
 
+    ---------------------------------------------------------------- immersive pack (v12)
+    add({ name = "cinematic", desc = "Movie mode: letterbox bars, no UI, film colours (F1 exits, O orbits the camera)", alias = { "cine", "movie" }, run = function() if State.Imm then State.Imm.cinematic() end end })
+    add({ name = "snowstorm", desc = "Toggle a 3D snowstorm around you (only you see it)", alias = { "blizzard" }, run = function() if Toggles.Snowstorm then flip("Snowstorm") elseif State.Imm then State.Imm.snowstorm() end end })
+    add({ name = "puffs", desc = "Toggle little snow puffs when you walk", alias = { "footsteps" }, run = function() if State.Imm then State.Imm.setPuffs(not State.Imm.puffs) notify("Footstep puffs", State.Imm.puffs and "On" or "Off") end end })
+    add({ name = "vibe", desc = "Cinematic + snowstorm + footstep puffs at once (run again to turn off)", alias = { "cozy" }, run = function() if State.Imm then State.Imm.vibe() end end })
+    add({ name = "streak", desc = "How many days in a row you've used the hub", run = function() notify("🔥 " .. (Saved.streak or 1) .. "-day streak", "Open the hub every day to keep it going!") end })
     ---------------------------------------------------------------- fun pack (v10.7)
     local function Fn() return State.Fun or {} end
     local function others() local t = {} for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then t[#t + 1] = p end end return t end
@@ -3103,7 +3120,7 @@ end)()
 
     do -- live numbers that count up each time you open Main
         local strip = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
-            { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }) })
+            { new("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }) })
         local stats = {}
         local function stat(i, title, get)
             local c = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = strip }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
@@ -3116,6 +3133,7 @@ end)()
         stat(1, "IN SERVER", function() return #Players:GetPlayers() end)
         stat(2, "HUB USERS", function() local n = 0 for _ in pairs(State.getOnline and State.getOnline() or {}) do n = n + 1 end return math.max(n, 1) end)
         stat(3, "COMMANDS", function() return #Commands end)
+        stat(4, "DAY STREAK", function() return Saved.streak or 1 end)
         local function countUp()
             for i, st in ipairs(stats) do
                 local target = st.get()
@@ -4359,6 +4377,11 @@ end)()
 
     ------------------------------------------------------------ add the controls to the tabs
     local vis = Pages.Visuals
+    section(vis, "IMMERSIVE")
+    button(vis, "Cinematic Mode", "Movie bars, no UI, film colours · F1 exits · O orbits", function() if State.Imm then State.Imm.cinematic(true) end end, "eye")
+    toggle({ parent = vis, id = "Snowstorm", text = "Snowstorm", desc = "3D snow all around you with winter haze (only you see it)", cb = function(v) if State.Imm then State.Imm.snowstorm(v) end end })
+    toggle({ parent = vis, text = "Footstep Puffs", desc = "Little bursts of " .. ((SEASON == "Fall" or SEASON == "Thanksgiving") and "leaves" or "snow") .. " as you walk", default = Saved.puffs == true, silentDefault = true,
+        cb = function(v) if State.Imm then State.Imm.setPuffs(v) end end })
     section(vis, "SHOW-OFF")
     toggle({ parent = vis, id = "ScreenSnow", text = "Screen Snow", desc = "Gentle snowfall over your screen", cb = setSnow })
     toggle({ parent = vis, id = "CursorTrail", text = "Cursor Sparkles", desc = "Sparkle trail behind your mouse", cb = function(v) State.CursorTrail = v end })
@@ -5816,6 +5839,155 @@ end end
     end
     x.MouseButton1Click:Connect(function() play("click") close() end)
 end)()
+
+do local immOk, immErr = pcall(function() -- IMMERSIVE PACK: cinematic mode, snowstorm, footstep puffs, !vibe
+    local I = {}
+    State.Imm = I
+    local StarterGui = game:GetService("StarterGui")
+    local WHITE = Color3.new(1, 1, 1)
+    local SNOWTEX = "rbxasset://textures/particles/sparkles_main.dds"
+
+    ------------------------------------------------------------ CINEMATIC MODE (letterbox, no UI, movie colour grade, optional orbit camera)
+    local cineGui = new("ScreenGui", { Name = "HH_Cine", IgnoreGuiInset = true, DisplayOrder = 998, ResetOnSpawn = false, Enabled = false })
+    pcall(function() cineGui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+    if not cineGui.Parent then cineGui.Parent = Gui.Parent end
+    onCleanup(function() pcall(function() cineGui:Destroy() end) end)
+    local topBar = new("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = cineGui })
+    local botBar = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = cineGui })
+    local hint = label(botBar, "CINEMATIC  ·  F1 to exit  ·  O to orbit the camera", 13, Color3.fromRGB(200, 200, 210), Enum.Font.GothamMedium,
+        { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1 })
+    local fx = {}
+    local orbiting, orbitA, prevCamType = false, 0, nil
+    local function setOrbit(on)
+        local cam = workspace.CurrentCamera
+        if on and not orbiting then
+            prevCamType = cam.CameraType
+            local r = getRoot()
+            if r then local lv = (cam.CFrame.Position - r.Position) orbitA = math.atan2(lv.Z, lv.X) end
+            cam.CameraType = Enum.CameraType.Scriptable
+        elseif not on and orbiting then
+            cam.CameraType = prevCamType or Enum.CameraType.Custom
+        end
+        orbiting = on
+    end
+    bind(RunService.RenderStepped, function(dt)
+        if not orbiting then return end
+        local r = getRoot()
+        if not r then return end
+        orbitA = orbitA + dt * 0.18
+        local p = r.Position + Vector3.new(math.cos(orbitA) * 16, 4 + math.sin(orbitA * 0.7) * 1.5, math.sin(orbitA) * 16)
+        local cam = workspace.CurrentCamera
+        cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(p, r.Position + Vector3.new(0, 1.5, 0)), math.clamp(dt * 3, 0, 1))
+    end)
+    function I.cinematic(on)
+        if on == nil then on = not I.cine end
+        if on == I.cine then return end
+        I.cine = on
+        local vp = workspace.CurrentCamera.ViewportSize
+        local h = math.floor(vp.Y * 0.11)
+        if on then
+            cineGui.Enabled = true
+            Gui.Enabled = false
+            pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
+            pcall(function() StarterGui:SetCore("TopbarEnabled", false) end)
+            tw(topBar, 0.9, { Size = UDim2.new(1, 0, 0, h) }, Enum.EasingStyle.Quint)
+            tw(botBar, 0.9, { Size = UDim2.new(1, 0, 0, h) }, Enum.EasingStyle.Quint)
+            fx.cc = new("ColorCorrectionEffect", { Name = "HH_CineGrade", Contrast = 0, Saturation = 0, TintColor = WHITE, Parent = Lighting })
+            fx.bl = new("BloomEffect", { Name = "HH_CineBloom", Intensity = 0, Size = 30, Threshold = 0.9, Parent = Lighting })
+            fx.dof = new("DepthOfFieldEffect", { Name = "HH_CineDOF", FarIntensity = 0, FocusDistance = 22, InFocusRadius = 28, NearIntensity = 0, Parent = Lighting })
+            tw(fx.cc, 1.2, { Contrast = 0.12, Saturation = 0.12, TintColor = Color3.fromRGB(255, 246, 236) })
+            tw(fx.bl, 1.2, { Intensity = 0.35 })
+            tw(fx.dof, 1.2, { FarIntensity = 0.28 })
+            task.delay(0.6, function() if I.cine then tw(hint, 0.6, { TextTransparency = 0 }) task.delay(4, function() if I.cine then tw(hint, 1, { TextTransparency = 1 }) end end) end end)
+        else
+            setOrbit(false)
+            tw(hint, 0.2, { TextTransparency = 1 })
+            tw(topBar, 0.6, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quint)
+            tw(botBar, 0.6, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quint)
+            for _, e in pairs(fx) do
+                tw(e, 0.6, e:IsA("ColorCorrectionEffect") and { Contrast = 0, Saturation = 0, TintColor = WHITE } or (e:IsA("BloomEffect") and { Intensity = 0 } or { FarIntensity = 0 }))
+                game:GetService("Debris"):AddItem(e, 0.7)
+            end
+            fx = {}
+            task.delay(0.6, function()
+                if I.cine then return end
+                cineGui.Enabled = false
+                Gui.Enabled = true
+                pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, true) end)
+                pcall(function() StarterGui:SetCore("TopbarEnabled", true) end)
+            end)
+        end
+    end
+    bind(UIS.InputBegan, function(i, gp)
+        if not I.cine or UIS:GetFocusedTextBox() then return end
+        if i.KeyCode == Enum.KeyCode.F1 then I.cinematic(false)
+        elseif i.KeyCode == Enum.KeyCode.O then setOrbit(not orbiting) end
+    end)
+    onCleanup(function() if I.cine then I.cinematic(false) end end)
+
+    ------------------------------------------------------------ SNOWSTORM (3D snow all around you + winter haze; only you see it)
+    function I.snowstorm(on)
+        if on == nil then on = not I.storm end
+        if on == I.storm then return end
+        I.storm = on
+        if on then
+            local p = new("Part", { Name = "HH_Storm", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(120, 1, 120), Parent = workspace })
+            local flake = SZN.flake or WHITE
+            local e1 = new("ParticleEmitter", { Texture = SNOWTEX, Color = ColorSequence.new(flake), Rate = 0, Lifetime = NumberRange.new(5, 7), Speed = NumberRange.new(6, 12),
+                EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(25, 25), Acceleration = Vector3.new(5, -3, 2), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0.15) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.1), NumberSequenceKeypoint.new(0.85, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+                Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60), LightEmission = 0.4, Parent = p })
+            local e2 = new("ParticleEmitter", { Texture = SNOWTEX, Color = ColorSequence.new(flake), Rate = 0, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(10, 16),
+                EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(35, 35), Acceleration = Vector3.new(8, -4, 3), Size = NumberSequence.new(0.5, 0.3),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.35), NumberSequenceKeypoint.new(1, 1) }), LightEmission = 0.3, Parent = p })
+            tw(e1, 2, { Rate = 700 }) tw(e2, 2, { Rate = 120 })
+            local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+            local made = false
+            if not atm then atm = new("Atmosphere", { Name = "HH_StormAtmo", Density = 0, Haze = 0, Parent = Lighting }) made = true end
+            local old = { Density = atm.Density, Haze = atm.Haze, Color = atm.Color, Decay = atm.Decay, Glare = atm.Glare }
+            tw(atm, 3, { Density = math.max(old.Density, 0.42), Haze = math.max(old.Haze, 2.2), Color = Color3.fromRGB(215, 225, 240), Decay = Color3.fromRGB(150, 165, 185), Glare = 0 })
+            local c = RunService.RenderStepped:Connect(function() p.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 35, 0)) end)
+            I.stormStop = function()
+                c:Disconnect()
+                tw(e1, 1.5, { Rate = 0 }) tw(e2, 1.5, { Rate = 0 })
+                if made then tw(atm, 2, { Density = 0, Haze = 0 }) game:GetService("Debris"):AddItem(atm, 2.2) else tw(atm, 2, old) end
+                game:GetService("Debris"):AddItem(p, 8)
+            end
+            Active.add("storm", "Snowstorm", function() I.snowstorm(false) end)
+        else
+            if I.stormStop then pcall(I.stormStop) I.stormStop = nil end
+            Active.remove("storm")
+        end
+    end
+    onCleanup(function() if I.storm then I.snowstorm(false) end end)
+
+    ------------------------------------------------------------ FOOTSTEP PUFFS (little bursts of snow / leaves as you walk; only you see them)
+    I.puffs = Saved.puffs == true
+    local last = 0
+    bind(RunService.Heartbeat, function()
+        if not I.puffs or tick() - last < 0.13 then return end
+        local h, r = getHum(), getRoot()
+        if not h or not r or h.FloorMaterial == Enum.Material.Air or h.MoveDirection.Magnitude < 0.1 then return end
+        last = tick()
+        local p = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.2, 0.2, 0.2),
+            CFrame = CFrame.new(r.Position - Vector3.new(0, h.HipHeight + r.Size.Y / 2 - 0.2, 0)), Parent = workspace })
+        local e = new("ParticleEmitter", { Texture = SNOWTEX, Color = ColorSequence.new(SZN.flake or WHITE), Rate = 0, Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(2, 4),
+            SpreadAngle = Vector2.new(70, 70), EmissionDirection = Enum.NormalId.Top, Acceleration = Vector3.new(0, -10, 0), Size = NumberSequence.new(0.3, 0),
+            Transparency = NumberSequence.new(0.2, 1), Parent = p })
+        e:Emit(5)
+        game:GetService("Debris"):AddItem(p, 0.8)
+    end)
+    function I.setPuffs(v) I.puffs = v Saved.puffs = v save() end
+
+    ------------------------------------------------------------ !vibe: cinematic + snowstorm + footstep puffs, all at once
+    function I.vibe()
+        local on = not (I.cine and I.storm)
+        I.snowstorm(on)
+        I.setPuffs(on)
+        if on then task.delay(0.3, function() I.cinematic(true) end) else I.cinematic(false) end
+    end
+end)
+if not immOk then task.defer(function() notify("Immersive pack failed to load", (tostring(immErr):gsub("^.-:%d+: ", "")), 8) end) end end
 
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
@@ -7506,7 +7678,8 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v11.6 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
+notify("🎄 Headless Hub v12 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
