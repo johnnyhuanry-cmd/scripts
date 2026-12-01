@@ -1329,7 +1329,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v11 · menus", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v11.1 · emotes", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2214,11 +2214,6 @@ local Commands = {
             TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, LP)
         end)
     end
-    local EMOTES = {
-        dance = { 507771019, 182435998, true }, dance2 = { 507776043, 182491037, true }, dance3 = { 507777268, 182491065, true },
-        wave = { 507770239, 128777973, false }, point = { 507770453, 128853357, false }, cheer = { 507770677, 129423030, false },
-        laugh = { 507770818, 129423131, false },
-    }
 
     ---------------------------------------------------------------- movement
     add({ name = "speed", usage = "speed", arg = "value", optional = true, desc = "Set your walk speed (no number opens the Movement menu)", alias = { "ws", "walkspeed" }, run = function(a) if a == "" and State.openMovement then State.openMovement() return end State.setMove("WS", num(a, 16)) end })
@@ -2519,12 +2514,7 @@ local Commands = {
         end
     end })
 
-    ---------------------------------------------------------------- emotes
-    for _, e in ipairs({ "dance", "dance2", "dance3", "wave", "point", "cheer", "laugh" }) do
-        local d = EMOTES[e]
-        add({ name = e, desc = (d[3] and "Looping " or "Play the ") .. e .. " emote" .. (d[3] and " · !stopanims to stop" or ""), run = function() playAnim(d[1], d[2], d[3]) end })
-    end
-    add({ name = "stopanims", desc = "Stop emotes & animations", alias = { "undance" }, run = stopAnims })
+    add({ name = "stopanims", desc = "Stop all animations on your character", run = stopAnims })
     add({ name = "equipall", desc = "Hold every tool at once", run = function()
         local ch = LP.Character
         if not ch then return end
@@ -2675,7 +2665,14 @@ local Commands = {
         notify("Nametag sync", sy and sy.msg or "Starting...", 5)
     end })
     add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
-    add({ name = "emotes", desc = "Open the emote wheel (or hold B)", alias = { "wheel" }, run = function() if State.openWheel then State.openWheel() end end })
+    add({ name = "emotes", desc = "Open the 7yd7 emotes menu", run = function()
+        if State.emotesLoaded then notify("Emotes", "Already open · rejoin to reload it") return end
+        notify("Emotes", "Loading the emotes menu...")
+        task.spawn(function()
+            local ok, err = pcall(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua"))() end)
+            if ok then State.emotesLoaded = true else notify("Emotes failed to load", tostring(err):sub(1, 120), 6) end
+        end)
+    end })
     add({ name = "card", desc = "Open a player's profile card", arg = "player", ask = "Whose profile card?", alias = { "profilecard" }, run = function(p) if Registry.openProfile then Registry.openProfile(p) end end })
     add({ name = "clock", desc = "Show your real-world time", run = function() notify("Time", os.date("%I:%M %p · %A")) end })
     add({ name = "calc", usage = "math", arg = "value", desc = "Calculator, e.g. !calc 25*4+2", run = function(a)
@@ -4050,112 +4047,9 @@ end)()
     end)
 end)()
 
-;(function() -- SHOW-OFF PACK: emote wheel, auras, cursor sparkles, rainbow mode, screen snow, profile cards, live graph
+;(function() -- SHOW-OFF PACK: auras, cursor sparkles, rainbow mode, screen snow, profile cards, live graph
     local WHITE = Color3.new(1, 1, 1)
     Stat.start = Stat.start or tick()
-
-    ------------------------------------------------------------ EMOTE WHEEL (hold B, aim, release)
-    local EMOTES = {
-        { "dance", "💃", "Dance" }, { "wave", "👋", "Wave" }, { "dance2", "🕺", "Dance 2" }, { "cheer", "🙌", "Cheer" },
-        { "dance3", "🪩", "Dance 3" }, { "point", "👉", "Point" }, { "laugh", "😂", "Laugh" }, { "stopanims", "✋", "Stop" },
-    }
-    local wheel = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(340, 340), BackgroundTransparency = 1,
-        GroupTransparency = 1, Visible = false, ZIndex = 45, Parent = Gui })
-    local wsc = new("UIScale", { Parent = wheel })
-    local ringBg = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(330, 330), BackgroundColor3 = Theme.Bg,
-        BackgroundTransparency = 0.12, Parent = wheel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local ringSt = new("UIStroke", { Color = WHITE, Thickness = 2, Parent = ringBg })
-    local ringG = new("UIGradient", { Parent = ringSt })
-    onAccent(function(a) ringG.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, WHITE), ColorSequenceKeypoint.new(1, Theme.Green or a) }) end)
-    local center = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(110, 110), BackgroundColor3 = Theme.Card, Parent = wheel },
-        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(Theme.Stroke, 1, 0.2) })
-    local cEmoji = label(center, "🎭", 30, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Center })
-    local cText = label(center, "EMOTES", 12, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
-    local pHolder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(170, 170), BackgroundTransparency = 1, ZIndex = 2, Parent = wheel })
-    local pointer = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(5, 26), BackgroundColor3 = Theme.Accent,
-        BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Parent = pHolder }, { corner(3) })
-    onAccent(function(a) pointer.BackgroundColor3 = a end)
-    local slots = {}
-    for i, e in ipairs(EMOTES) do
-        local ang = math.rad((i - 1) * 45 - 90)
-        local b = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.cos(ang) * 118, 0.5, math.sin(ang) * 118),
-            Size = UDim2.fromOffset(70, 70), BackgroundColor3 = Theme.Card, ZIndex = 3, Parent = wheel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local st = stroke(Theme.Stroke, 1.5, 0.3)
-        st.Parent = b
-        label(b, e[2], 24, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 30), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
-        label(b, e[3], 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
-        local sc = new("UIScale", { Parent = b })
-        slots[i] = { b = b, st = st, sc = sc, e = e }
-    end
-    local wheelOpen, hot = false, nil
-    local function setHot(i)
-        if hot == i then return end
-        hot = i
-        for k, s in ipairs(slots) do
-            local on = k == i
-            tw(s.b, 0.15, { BackgroundColor3 = on and Theme.Accent or Theme.Card })
-            tw(s.st, 0.15, { Color = on and WHITE or Theme.Stroke, Transparency = on and 0 or 0.3 })
-            tw(s.sc, 0.25, { Scale = on and 1.15 or 1 }, Enum.EasingStyle.Back)
-        end
-        if i then
-            play("hover")
-            cEmoji.Text, cText.Text = slots[i].e[2], slots[i].e[3]:upper()
-            pointer.BackgroundTransparency = 0.3
-            tw(pHolder, 0.15, { Rotation = (i - 1) * 45 })
-        else
-            cEmoji.Text, cText.Text = "🎭", "EMOTES"
-            pointer.BackgroundTransparency = 1
-        end
-    end
-    local function doEmote(i)
-        local cmd = findCommand(EMOTES[i][1])
-        if cmd then startCommand(cmd, "") end
-    end
-    local function openWheel()
-        if wheelOpen then return end
-        wheelOpen = true
-        hot = nil
-        setHot(nil)
-        play("open")
-        wheel.Visible = true
-        wheel.Rotation = -25
-        wsc.Scale = 0.55
-        tw(wheel, 0.3, { GroupTransparency = 0, Rotation = 0 })
-        tw(wsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
-        for k, s in ipairs(slots) do s.sc.Scale = 0 task.delay(k * 0.025, function() tw(s.sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back) end) end
-    end
-    local function closeWheel(fire)
-        if not wheelOpen then return end
-        wheelOpen = false
-        if fire and hot then play("click") doEmote(hot) end
-        tw(wheel, 0.2, { GroupTransparency = 1, Rotation = 15 })
-        tw(wsc, 0.2, { Scale = 0.8 })
-        task.delay(0.21, function() if not wheelOpen then wheel.Visible = false end end)
-    end
-    State.openWheel = openWheel
-    for k, s in ipairs(slots) do
-        s.b.MouseEnter:Connect(function() if wheelOpen then setHot(k) end end)
-        s.b.MouseButton1Click:Connect(function() if wheelOpen then setHot(k) closeWheel(true) end end)
-    end
-    bind(RunService.RenderStepped, function()
-        if not wheelOpen then return end
-        ringG.Rotation = (tick() * 90) % 360
-        if UIS.TouchEnabled and not UIS.KeyboardEnabled then return end
-        local m = UIS:GetMouseLocation()
-        local cpos = wheel.AbsolutePosition - Gui.AbsolutePosition + wheel.AbsoluteSize / 2
-        local d = Vector2.new(m.X, m.Y) - cpos
-        if d.Magnitude < 45 then setHot(nil) return end
-        local a = (math.deg(math.atan2(d.Y, d.X)) + 90 + 22.5) % 360
-        setHot(math.floor(a / 45) + 1)
-    end)
-    bind(UIS.InputBegan, function(i, gp)
-        if gp or UIS:GetFocusedTextBox() or i.UserInputType ~= Enum.UserInputType.Keyboard then return end
-        if i.KeyCode.Name == (Saved.wheelKey or "B") then openWheel() end
-        if i.KeyCode == Enum.KeyCode.Escape then closeWheel(false) end
-    end)
-    bind(UIS.InputEnded, function(i)
-        if i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode.Name == (Saved.wheelKey or "B") then closeWheel(true) end
-    end)
 
     ------------------------------------------------------------ AURAS (other hub users see yours too)
     local AURAS = {
@@ -4334,7 +4228,6 @@ end)()
     section(vis, "SHOW-OFF")
     toggle({ parent = vis, id = "ScreenSnow", text = "Screen Snow", desc = "Gentle snowfall over your screen", cb = setSnow })
     toggle({ parent = vis, id = "CursorTrail", text = "Cursor Sparkles", desc = "Sparkle trail behind your mouse", cb = function(v) State.CursorTrail = v end })
-    button(vis, "Emote Wheel", "Hold B, aim at an emote, let go · everyone sees it", openWheel, "users")
     section(vis, "AURA · OTHER HUB USERS SEE IT TOO")
     local agrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = vis },
         { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 66), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -7219,7 +7112,7 @@ task.delay(0.25, function()
         end
     end
 end)
-notify("🎄 Headless Hub v10.4 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · hold B for emotes", 5)
+notify("🎄 Headless Hub v11.1 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
