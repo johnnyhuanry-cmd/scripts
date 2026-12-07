@@ -7,7 +7,7 @@
 ------------------------------------------------------------------ SEASON (owner setting)
 -- Change this one word to switch the hub's season for EVERYONE. Players can't change the season,
 -- but they can pick other colours in Visuals and always switch back to the season theme.
--- Options: "Christmas", "Fall", "Thanksgiving", "Summer", "None"
+-- Options: "Christmas", "NewYear", "Fall", "Thanksgiving", "Summer", "None"
 local SEASON = "Christmas"
 local SEASONS = {
     Christmas = { lights = { Color3.fromRGB(235, 45, 60), Color3.fromRGB(45, 190, 95), Color3.fromRGB(255, 200, 70), Color3.fromRGB(70, 150, 255) },
@@ -26,6 +26,10 @@ local SEASONS = {
         accent = Color3.fromRGB(40, 185, 225), flow2 = Color3.fromRGB(255, 110, 160),
         flake = Color3.fromRGB(255, 235, 160), wire = Color3.fromRGB(40, 60, 70), greet = "Happy Summer", event = "the 4th of July", month = 7, day = 4,
         steps = { "Putting on sunscreen...", "Filling the pool...", "Lighting the grill..." } },
+    NewYear = { lights = { Color3.fromRGB(255, 205, 80), Color3.fromRGB(220, 230, 245), Color3.fromRGB(120, 190, 255), Color3.fromRGB(255, 120, 200) },
+        accent = Color3.fromRGB(240, 185, 60), flow2 = Color3.fromRGB(60, 110, 230),
+        flake = Color3.fromRGB(255, 215, 110), wire = Color3.fromRGB(40, 40, 60), greet = "Happy New Year", event = "New Year", month = 1, day = 1,
+        steps = { "Chilling the sparkling cider...", "Filling Times Square...", "Raising the ball..." } },
     None = { off = true, lights = {}, flake = Color3.fromRGB(255, 255, 255), greet = "Welcome", steps = { "Getting things ready..." } },
 }
 local SZN = SEASONS[SEASON] or SEASONS.None
@@ -1469,7 +1473,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v12.3 · bright icons", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v13.1 · no country", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2377,7 +2381,6 @@ local Commands = {
     add({ name = "effects", desc = "Open the Effects menu (trails, entrances, fireworks)", alias = { "fx" }, run = function() State.openEffects() end })
     add({ name = "char", usage = "username", arg = "value", optional = true, desc = "Wear any Roblox user's avatar (no name opens the Avatar Copier)", alias = { "copyavatar", "morph" }, run = function(a) if a == "" and State.openAvatar then State.openAvatar() return end State.Char.wear(a) end })
     add({ name = "unchar", desc = "Go back to your own avatar", alias = { "uncopyavatar", "unmorph" }, run = function() State.Char.unwear() end })
-    add({ name = "countryspoof", desc = "Pick any country flag to show as yours (Use real button resets it)", run = function() State.openCountryGui() end })
     add({ name = "gravity", usage = "amount", arg = "value", optional = true, desc = "Set gravity (no number opens the Movement menu)", alias = { "grav" }, run = function(a) if a == "" and State.openMovement then State.openMovement() return end State.setMove("Grav", num(a, DefaultGravity)) end })
     add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a)
         local _, h = needChar()
@@ -2703,6 +2706,9 @@ local Commands = {
         if State.setFpsCap then State.setFpsCap(num(a, 60)) end
     end })
 
+    ---------------------------------------------------------------- new year's eve (v13)
+    add({ name = "newyear", desc = "Times Square countdown with the ball drop", alias = { "nye", "countdown", "balldrop" }, run = function() if State.NYE then State.NYE.open() end end })
+    add({ name = "previewdrop", desc = "Watch a 20-second preview of the ball drop and midnight", alias = { "testdrop" }, run = function() if State.NYE then State.NYE.open() State.NYE.preview() end end })
     ---------------------------------------------------------------- immersive pack (v12)
     add({ name = "cinematic", desc = "Movie mode: letterbox bars, no UI, film colours (F1 exits, O orbits the camera)", alias = { "cine", "movie" }, run = function() if State.Imm then State.Imm.cinematic() end end })
     add({ name = "snowstorm", desc = "Toggle a 3D snowstorm around you (only you see it)", alias = { "blizzard" }, run = function() if Toggles.Snowstorm then flip("Snowstorm") elseif State.Imm then State.Imm.snowstorm() end end })
@@ -4390,6 +4396,7 @@ end)()
     ------------------------------------------------------------ add the controls to the tabs
     local vis = Pages.Visuals
     section(vis, "IMMERSIVE")
+    button(vis, "New Year's Eve", "Times Square countdown and the ball drop", function() if State.NYE then State.NYE.open() end end, "globe")
     button(vis, "Cinematic Mode", "Movie bars, no UI, film colours · F1 exits · O orbits", function() if State.Imm then State.Imm.cinematic(true) end end, "eye")
     toggle({ parent = vis, id = "Snowstorm", text = "Snowstorm", desc = "3D snow all around you with winter haze (only you see it)", cb = function(v) if State.Imm then State.Imm.snowstorm(v) end end })
     toggle({ parent = vis, text = "Footstep Puffs", desc = "Little bursts of " .. ((SEASON == "Fall" or SEASON == "Thanksgiving") and "leaves" or "snow") .. " as you walk", default = Saved.puffs == true, silentDefault = true,
@@ -4647,184 +4654,21 @@ end)()
     onCleanup(function() for plr in pairs(worn) do pcall(restore, plr) end end)
 end)()
 
-;(function() -- COUNTRY SPOOFER: !countryspoof
+;(function() -- COUNTRY BLOCKER: games can't read your country from your device
     local LS = game:GetService("LocalizationService")
-    local LIST = {}
-    for cc, name in ("AF:Afghanistan|AL:Albania|DZ:Algeria|AD:Andorra|AO:Angola|AI:Anguilla|AQ:Antarctica|AG:Antigua and Barbuda|AR:Argentina|AM:Armenia|AW:Aruba|AU:Australia|AT:Austria|AZ:Azerbaijan|BS:Bahamas|BH:Bahrain|BD:Bangladesh|BB:Barbados|BY:Belarus|BE:Belgium|BZ:Belize|BJ:Benin|BM:Bermuda|BT:Bhutan|BO:Bolivia|BA:Bosnia and Herzegovina|BW:Botswana|BV:Bouvet Island|BR:Brazil|IO:British Indian Ocean Territory|BN:Brunei|BG:Bulgaria|BF:Burkina Faso|BI:Burundi|KH:Cambodia|CM:Cameroon|CA:Canada|CV:Cape Verde|BQ:Caribbean NL|KY:Cayman Islands|CF:Central African Rep.|TD:Chad|CL:Chile|CN:China|CX:Christmas Island|CC:Cocos (Keeling) Islands|CO:Colombia|KM:Comoros|CG:Congo|CD:Congo (DRC)|CK:Cook Islands|CR:Costa Rica|HR:Croatia|CU:Cuba|CW:Curaçao|CY:Cyprus|CZ:Czechia|CI:Côte d’Ivoire|DK:Denmark|DJ:Djibouti|DM:Dominica|DO:Dominican Republic|TL:East Timor|EC:Ecuador|EG:Egypt|SV:El Salvador|GQ:Equatorial Guinea|ER:Eritrea|EE:Estonia|SZ:Eswatini (Swaziland)|ET:Ethiopia|FK:Falkland Islands|FO:Faroe Islands|FJ:Fiji|FI:Finland|FR:France|GF:French Guiana|PF:French Polynesia|TF:French S. Terr.|GA:Gabon|GM:Gambia|GE:Georgia|DE:Germany|GH:Ghana|GI:Gibraltar|GR:Greece|GL:Greenland|GD:Grenada|GP:Guadeloupe|GU:Guam|GT:Guatemala|GG:Guernsey|GN:Guinea|GW:Guinea-Bissau|GY:Guyana|HT:Haiti|HM:Heard Island and McDonald Islands|HN:Honduras|HK:Hong Kong|HU:Hungary|IS:Iceland|IN:India|ID:Indonesia|IR:Iran|IQ:Iraq|IE:Ireland|IM:Isle of Man|IL:Israel|IT:Italy|JM:Jamaica|JP:Japan|JE:Jersey|JO:Jordan|KZ:Kazakhstan|KE:Kenya|KI:Kiribati|KW:Kuwait|KG:Kyrgyzstan|LA:Laos|LV:Latvia|LB:Lebanon|LS:Lesotho|LR:Liberia|LY:Libya|LI:Liechtenstein|LT:Lithuania|LU:Luxembourg|MO:Macau|MG:Madagascar|MW:Malawi|MY:Malaysia|MV:Maldives|ML:Mali|MT:Malta|MH:Marshall Islands|MQ:Martinique|MR:Mauritania|MU:Mauritius|YT:Mayotte|MX:Mexico|FM:Micronesia|MD:Moldova|MC:Monaco|MN:Mongolia|ME:Montenegro|MS:Montserrat|MA:Morocco|MZ:Mozambique|MM:Myanmar (Burma)|NA:Namibia|NR:Nauru|NP:Nepal|NL:Netherlands|NC:New Caledonia|NZ:New Zealand|NI:Nicaragua|NE:Niger|NG:Nigeria|NU:Niue|NF:Norfolk Island|KP:North Korea|MK:North Macedonia|MP:Northern Mariana Islands|NO:Norway|OM:Oman|PK:Pakistan|PW:Palau|PS:Palestine|PA:Panama|PG:Papua New Guinea|PY:Paraguay|PE:Peru|PH:Philippines|PN:Pitcairn|PL:Poland|PT:Portugal|PR:Puerto Rico|QA:Qatar|RO:Romania|RU:Russia|RW:Rwanda|RE:Réunion|AS:Samoa (American)|WS:Samoa (western)|SM:San Marino|ST:Sao Tome and Principe|SA:Saudi Arabia|SN:Senegal|RS:Serbia|SC:Seychelles|SL:Sierra Leone|SG:Singapore|SK:Slovakia|SI:Slovenia|SB:Solomon Islands|SO:Somalia|ZA:South Africa|GS:South Georgia and the South Sandwich Islands|KR:South Korea|SS:South Sudan|ES:Spain|LK:Sri Lanka|BL:St Barthelemy|SH:St Helena|KN:St Kitts and Nevis|LC:St Lucia|SX:St Maarten (Dutch)|MF:St Martin (French)|PM:St Pierre and Miquelon|VC:St Vincent|SD:Sudan|SR:Suriname|SJ:Svalbard and Jan Mayen|SE:Sweden|CH:Switzerland|SY:Syria|TW:Taiwan|TJ:Tajikistan|TZ:Tanzania|TH:Thailand|TG:Togo|TK:Tokelau|TO:Tonga|TT:Trinidad and Tobago|TN:Tunisia|TR:Turkey|TM:Turkmenistan|TC:Turks and Caicos Is|TV:Tuvalu|UM:US minor outlying islands|UG:Uganda|UA:Ukraine|AE:United Arab Emirates|GB:United Kingdom|US:United States|UY:Uruguay|UZ:Uzbekistan|VU:Vanuatu|VA:Vatican City|VE:Venezuela|VN:Vietnam|VG:Virgin Islands (UK)|VI:Virgin Islands (US)|WF:Wallis and Futuna|EH:Western Sahara|YE:Yemen|ZM:Zambia|ZW:Zimbabwe|AX:Åland Islands"):gmatch("(%u%u):([^|]+)") do LIST[#LIST + 1] = { cc = cc, name = name } end
-    local NAMES = {}
-    for _, c in ipairs(LIST) do NAMES[c.cc] = c.name end
-    local function flag(cc)
-        if type(cc) ~= "string" or #cc ~= 2 then return "" end
-        cc = cc:upper()
-        local ok, s = pcall(utf8.char, 0x1F1E6 + cc:byte(1) - 65, 0x1F1E6 + cc:byte(2) - 65)
-        return ok and s or ""
-    end
-    State.countryFlag = flag
-
-    -- your real country (asked before any spoof is active)
-    local real, realLocale
-    pcall(function() realLocale = LS.RobloxLocaleId end)
-    pcall(function() real = LS:GetCountryRegionForPlayerAsync(LP) end)
-    if type(real) ~= "string" or #real ~= 2 then real = realLocale and realLocale:match("%-(%a%a)$") end
-    real = real and real:upper() or nil
-
-    -- hooks: games that look up your country on YOUR device get the spoofed one (installed once, even if the hub is re-run)
-    ENV.HH_Spoof = Saved.country
-    local hooked = ENV.HH_SpoofHooked == true
-    if not hooked and hookmetamethod and getnamecallmethod and checkcaller then
-        local ok = pcall(function()
-            local oldNC
-            oldNC = hookmetamethod(game, "__namecall", function(self, ...)
-                if ENV.HH_Spoof and self == LS and not checkcaller() and getnamecallmethod() == "GetCountryRegionForPlayerAsync" then
-                    return ENV.HH_Spoof
-                end
-                return oldNC(self, ...)
-            end)
-            local oldIdx
-            oldIdx = hookmetamethod(game, "__index", function(self, key)
-                if ENV.HH_Spoof and self == LS and (key == "RobloxLocaleId" or key == "SystemLocaleId") and not checkcaller() then
-                    local v = oldIdx(self, key)
-                    return (tostring(v):match("^(%a+)") or "en") .. "-" .. ENV.HH_Spoof:lower()
-                end
-                return oldIdx(self, key)
-            end)
-        end)
-        if ok then ENV.HH_SpoofHooked = true hooked = true end
-    end
-    onCleanup(function() ENV.HH_Spoof = nil end)
-
-    function State.myCountry() return Saved.country or real end
-    function State.flagFor(plr)
-        if plr == LP then return flag(State.myCountry()) end
-        local e = State.getOnline and State.getOnline()[plr.UserId]
-        return e and e.f and flag(e.f) or nil
-    end
-
-    ------------------------------------------------------------ window
-    local W, H = 320, 452
-    local win = new("Frame", { Name = "CountrySpoofer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(W, H),
-        BackgroundColor3 = Theme.Bg, Visible = false, ZIndex = 41, Active = true, Parent = Gui }, { corner(16) })
-    local scale = new("UIScale", { Scale = 0.85, Parent = win })
-    local wst = new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.35, Parent = win })
-    onAccent(function(a) wst.Color = a end)
-    local isOpen = false
-    local head = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
-    new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
-    local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Accent, Parent = head }, { corner(9) })
-    onAccent(function(a) badge.BackgroundColor3 = a end)
-    local bi = makeIcon("globe", badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Country Spoofer", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
-    label(head, "Real: " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "unknown"), 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(210, 14), TextTruncate = Enum.TextTruncate.AtEnd })
-    local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
-        BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
-    local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
-    x.MouseEnter:Connect(function() play("hover") tw(x, 0.15, { BackgroundTransparency = 0 }) end)
-    x.MouseLeave:Connect(function() tw(x, 0.15, { BackgroundTransparency = 1 }) end)
-    draggable(head, win)
-
-    -- current
-    local cur = new("Frame", { Position = UDim2.fromOffset(12, 64), Size = UDim2.fromOffset(W - 24, 64), BackgroundColor3 = Theme.Card, Parent = win }, { corner(12) })
-    local bigFlag = label(cur, "", 34, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(52, 64), TextXAlignment = Enum.TextXAlignment.Center })
-    local flagScale = new("UIScale", { Parent = bigFlag })
-    local curT = label(cur, "", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(70, 13), Size = UDim2.new(1, -170, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-    local curS = label(cur, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(70, 33), Size = UDim2.new(1, -170, 0, 14) })
-    local reset = new("TextButton", { Text = "Use real", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(84, 32),
-        BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, Parent = cur }, { corner(9) })
-
-    -- search
-    local sb = new("Frame", { Position = UDim2.fromOffset(12, 138), Size = UDim2.fromOffset(W - 24, 36), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
-    local sst = stroke(Theme.Stroke, 1, 0.3) sst.Parent = sb
-    local sic = makeIcon("search", sb, 14, Theme.Sub) sic.Position = UDim2.new(0, 18, 0.5, 0)
-    local search = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -44, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
-        PlaceholderText = "Search " .. #LIST .. " countries...", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = sb })
-    search.Focused:Connect(function() tw(sst, 0.2, { Color = Theme.Accent, Transparency = 0 }) end)
-    search.FocusLost:Connect(function() tw(sst, 0.2, { Color = Theme.Stroke, Transparency = 0.3 }) end)
-
-    -- list
-    local scroll = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 182), Size = UDim2.fromOffset(W - 24, H - 182 - 44), BackgroundTransparency = 1, BorderSizePixel = 0,
-        ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Sub, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = win },
-        { new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }), new("UIPadding", { PaddingRight = UDim.new(0, 6) }) })
-    label(win, "Shows on your hub nametag for every hub user, and in games that check your country on your own device.", 10, Theme.Sub, Enum.Font.GothamMedium,
-        { Position = UDim2.fromOffset(14, H - 40), Size = UDim2.new(1, -28, 0, 32), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
-
-    local rows = {}
-    local function paintRows()
-        local sel = Saved.country
-        for _, r in ipairs(rows) do
-            local on = r.cc == sel
-            r.b.BackgroundColor3 = on and Theme.Accent or Theme.Card
-            r.code.TextColor3 = on and Color3.new(1, 1, 1) or Theme.Sub
-        end
-    end
-    local function drawCurrent(pop)
-        local cc = State.myCountry()
-        bigFlag.Text = flag(cc)
-        curT.Text = cc and (NAMES[cc] or cc) or "Unknown"
-        curS.Text = Saved.country and "Spoofed" or "Your real country"
-        curS.TextColor3 = Saved.country and Theme.Accent or Theme.Sub
-        reset.Visible = Saved.country ~= nil
-        if pop then flagScale.Scale = 0.5 tw(flagScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end
-    end
-    local function choose(cc)
-        Saved.country = (cc and cc ~= real) and cc or nil
-        ENV.HH_Spoof = Saved.country
-        save()
-        drawCurrent(true)
-        paintRows()
-        if State.announceNow then State.announceNow() end
-        if Saved.country then
-            Active.add("country", flag(cc) .. " " .. (NAMES[cc] or cc), function() choose(nil) end)
-            notify("Country spoofed", flag(cc) .. " " .. (NAMES[cc] or cc) .. (hooked and "" or " · your executor can't hook games, so only hub users will see it"), 5)
-        else
-            Active.remove("country")
-            notify("Country reset", "Back to " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "your real country"))
-        end
-    end
-    State.setCountry = choose
-    reset.MouseButton1Click:Connect(function() play("click") choose(nil) end)
-    for i, c in ipairs(LIST) do
-        local b = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = scroll }, { corner(8) })
-        label(b, flag(c.cc), 18, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(28, 34), TextXAlignment = Enum.TextXAlignment.Center })
-        label(b, c.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -90, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-        local code = label(b, c.cc, 11, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(30, 34), TextXAlignment = Enum.TextXAlignment.Right })
-        b.MouseEnter:Connect(function() play("hover") if c.cc ~= Saved.country then tw(b, 0.15, { BackgroundColor3 = Theme.Card2 }) end end)
-        b.MouseLeave:Connect(function() if c.cc ~= Saved.country then tw(b, 0.2, { BackgroundColor3 = Theme.Card }) end end)
-        b.MouseButton1Click:Connect(function() play("click") choose(c.cc) end)
-        rows[#rows + 1] = { b = b, code = code, cc = c.cc, key = (c.name .. " " .. c.cc):lower() }
-    end
-    search:GetPropertyChangedSignal("Text"):Connect(function()
-        if search:IsFocused() then play("type") end
-        local q = search.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
-        for _, r in ipairs(rows) do r.b.Visible = q == "" or r.key:find(q, 1, true) ~= nil end
-        scroll.CanvasPosition = Vector2.new()
-    end)
-    drawCurrent(false)
-    paintRows()
-    if Saved.country then Active.add("country", flag(Saved.country) .. " " .. (NAMES[Saved.country] or Saved.country), function() choose(nil) end) end
-
-    function State.closeCountryGui()
-        if not isOpen then return end
-        isOpen = false
-        tw(scale, 0.16, { Scale = 0.85 })
-        task.delay(0.17, function() if not isOpen then win.Visible = false end end)
-    end
-    function State.openCountryGui()
-        if isOpen then return end
-        isOpen = true
-        win.Visible = true
-        scale.Scale = 0.85
-        tw(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-        -- jump the list to the selected country
-        task.defer(function()
-            for _, r in ipairs(rows) do
-                if r.cc == State.myCountry() and r.b.Visible then
-                    scroll.CanvasPosition = Vector2.new(0, math.max(0, r.b.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 80))
-                    break
-                end
+    ENV.HH_Spoof = nil -- an older hub version may still be hooked in this session: switch its spoof off
+    ENV.HH_HideCountry = true
+    if ENV.HH_HideHooked or not (hookmetamethod and getnamecallmethod and checkcaller) then return end
+    local ok = pcall(function()
+        local oldNC
+        oldNC = hookmetamethod(game, "__namecall", function(self, ...)
+            if ENV.HH_HideCountry and self == LS and not checkcaller() and getnamecallmethod() == "GetCountryRegionForPlayerAsync" then
+                error("HTTP 403 (Forbidden)", 2) -- looks like the lookup simply failed
             end
+            return oldNC(self, ...)
         end)
-    end
-    x.MouseButton1Click:Connect(function() play("click") State.closeCountryGui() end)
+    end)
+    if ok then ENV.HH_HideHooked = true end
 end)()
 
 do local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, effects (trails / fireworks / confetti / entrances synced to hub users)
@@ -6001,6 +5845,276 @@ do local immOk, immErr = pcall(function() -- IMMERSIVE PACK: cinematic mode, sno
 end)
 if not immOk then task.defer(function() notify("Immersive pack failed to load", (tostring(immErr):gsub("^.-:%d+: ", "")), 8) end) end end
 
+do local nyeOk, nyeErr = pcall(function() -- NEW YEAR'S EVE: Times Square countdown, the ball drop, midnight celebration
+    local N = {}
+    State.NYE = N
+    local GOLD, GOLD2, NAVY, WHITE = Color3.fromRGB(255, 205, 80), Color3.fromRGB(255, 160, 40), Color3.fromRGB(10, 16, 40), Color3.new(1, 1, 1)
+    local SILVER, ICE = Color3.fromRGB(220, 230, 245), Color3.fromRGB(120, 190, 255)
+    Saved.nyeET = Saved.nyeET == true
+
+    ------------------------------------------------------------ time
+    local function nowYear()
+        local ok, t = pcall(function() return DateTime.now():ToLocalTime() end)
+        return ok and t.Year or tonumber(os.date("%Y"))
+    end
+    local function midnight(year) -- start of Jan 1 of `year`, in your time zone or Times Square time (ET)
+        if Saved.nyeET then
+            local ok, ts = pcall(function() return DateTime.fromUniversalTime(year, 1, 1, 5, 0, 0).UnixTimestamp end)
+            if ok then return ts end
+        end
+        local ok, ts = pcall(function() return DateTime.fromLocalTime(year, 1, 1, 0, 0, 0).UnixTimestamp end)
+        return ok and ts or os.time({ year = year, month = 1, day = 1, hour = 0 })
+    end
+    local function nextYear() local y = nowYear() + 1 if os.time() >= midnight(y) then y = y + 1 end return y end
+    local preview -- { endAt = tick() + n, year = ... } while you're previewing the drop
+    local DROP = 60 -- the real ball drops during the last 60 seconds
+    local function left()
+        if preview then return preview.endAt - tick(), preview.year, 20 end
+        local y = nextYear()
+        return midnight(y) - os.time() + (1 - (tick() % 1)) * 0, y, DROP
+    end
+
+    ------------------------------------------------------------ window
+    local W, H = 430, 590
+    local win = new("Frame", { Name = "TimesSquare", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(W, H),
+        BackgroundColor3 = Color3.fromRGB(8, 10, 22), Visible = false, ZIndex = 45, Active = true, ClipsDescendants = true, Parent = Gui }, { corner(18) })
+    local sc = new("UIScale", { Scale = 0.85, Parent = win })
+    local ws = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = win })
+    local wg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, GOLD), ColorSequenceKeypoint.new(0.35, WHITE), ColorSequenceKeypoint.new(0.7, ICE), ColorSequenceKeypoint.new(1, GOLD) }), Parent = ws })
+    local isOpen = false
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Color3.fromRGB(14, 16, 32), Parent = win }, { corner(18) })
+    new("Frame", { Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 16, 32), BorderSizePixel = 0, Parent = head })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = GOLD, Parent = head }, { corner(9),
+        new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.fromRGB(255, 235, 160), GOLD2) }) })
+    label(badge, "✦", 16, NAVY, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+    local title = label(head, "Times Square · New Year's Eve", 15, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.new(1, -110, 0, 18) })
+    local sub = label(head, "", 11, Color3.fromRGB(170, 180, 210), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 30), Size = UDim2.new(1, -110, 0, 14) })
+    local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Color3.fromRGB(30, 34, 60), BackgroundTransparency = 1, Parent = head }, { corner(8) })
+    local xi = makeIcon("close", x, 14, Color3.fromRGB(170, 180, 210)) xi.Position = UDim2.fromScale(0.5, 0.5)
+    x.MouseEnter:Connect(function() play("hover") tw(x, 0.2, { BackgroundTransparency = 0 }) end)
+    x.MouseLeave:Connect(function() tw(x, 0.3, { BackgroundTransparency = 1 }) end)
+    draggable(head, win)
+
+    -- the scene: night sky, stars, skyline, billboards, the tower and the ball
+    local scene = new("Frame", { Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 300), BackgroundColor3 = WHITE, ClipsDescendants = true, Parent = win })
+    new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(6, 8, 26)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(22, 24, 70)), ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 40, 90)) }), Parent = scene })
+    local stars = {}
+    for i = 1, 40 do
+        local s = math.random(1, 2)
+        stars[i] = { f = new("Frame", { Position = UDim2.fromOffset(math.random(0, W), math.random(0, 150)), Size = UDim2.fromOffset(s, s), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = scene }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), p = math.random() * 6 }
+    end
+    -- searchlights sweeping the sky
+    local beams = {}
+    for i, xo in ipairs({ 70, 360 }) do
+        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(xo, 300), Size = UDim2.fromOffset(26, 330), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 1, Parent = scene },
+            { new("UIGradient", { Rotation = -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) }) }) })
+        beams[i] = { f = b, p = i * 1.7 }
+    end
+    -- skyline with flickering windows
+    local wins = {}
+    local function building(xo, w, h, col)
+        local b = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(xo, 300), Size = UDim2.fromOffset(w, h), BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 2, Parent = scene })
+        for wy = 10, h - 12, 12 do
+            for wx = 6, w - 10, 10 do
+                if math.random() < 0.55 then
+                    local wf = new("Frame", { Position = UDim2.fromOffset(wx, wy), Size = UDim2.fromOffset(4, 5), BackgroundColor3 = math.random() < 0.8 and Color3.fromRGB(255, 220, 140) or ICE,
+                        BackgroundTransparency = math.random() * 0.5, BorderSizePixel = 0, ZIndex = 3, Parent = b })
+                    wins[#wins + 1] = wf
+                end
+            end
+        end
+        return b
+    end
+    local bx = 0
+    while bx < W do
+        local w = math.random(34, 60)
+        if not (bx + w > W / 2 - 50 and bx < W / 2 + 50) then building(bx, w, math.random(70, 150), Color3.fromRGB(math.random(14, 22), math.random(16, 24), math.random(36, 50))) end
+        bx = bx + w + 2
+    end
+    -- billboards with shifting colours
+    local boards = {}
+    for i, b in ipairs({ { 18, 190, 70, 40 }, { W - 92, 176, 74, 46 }, { 108, 220, 46, 30 }, { W - 160, 214, 50, 32 } }) do
+        local f = new("Frame", { Position = UDim2.fromOffset(b[1], b[2]), Size = UDim2.fromOffset(b[3], b[4]), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = scene }, { corner(3) })
+        local g = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 120)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 160, 255)), ColorSequenceKeypoint.new(1, GOLD) }), Parent = f })
+        label(f, ({ "2027", "HNY", "NYC", "✦" })[i], math.floor(b[4] * 0.5), WHITE, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+        boards[i] = g
+    end
+    -- One Times Square: tower, pole, ball, and the year in lights on top
+    local tower = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(W / 2, 300), Size = UDim2.fromOffset(84, 170), BackgroundColor3 = Color3.fromRGB(26, 28, 52), BorderSizePixel = 0, ZIndex = 3, Parent = scene },
+        { new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(40, 44, 80), Color3.fromRGB(20, 22, 44)) }) })
+    for i = 1, 5 do new("Frame", { Position = UDim2.fromOffset(6, 24 + i * 24), Size = UDim2.new(1, -12, 0, 14), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = tower },
+        { new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 80, 120), Color3.fromRGB(80, 170, 255)) }) }) end
+    local yearSign = label(tower, "2027", 22, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+    new("UIStroke", { Color = GOLD2, Thickness = 1, Transparency = 0.3, Parent = yearSign })
+    local POLE_TOP, POLE_BOT = 46, 128
+    new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, POLE_TOP - 6), Size = UDim2.fromOffset(4, POLE_BOT - POLE_TOP + 8), BackgroundColor3 = SILVER, BorderSizePixel = 0, ZIndex = 3, Parent = scene })
+    local ballGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, POLE_TOP), Size = UDim2.fromOffset(70, 70), BackgroundColor3 = GOLD, BackgroundTransparency = 0.8, ZIndex = 4, Parent = scene },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local ball = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(W / 2, POLE_TOP), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = WHITE, ZIndex = 6, Parent = scene },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.2 }) })
+    local ballG = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, SILVER), ColorSequenceKeypoint.new(0.25, GOLD), ColorSequenceKeypoint.new(0.5, ICE), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(255, 120, 200)), ColorSequenceKeypoint.new(1, SILVER) }), Parent = ball })
+    for i = 1, 3 do new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, i / 4), Size = UDim2.new(1, -math.abs(2 - i) * 12, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 7, Parent = ball }) end
+    new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 1, 1, -6), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 7, Parent = ball })
+    local crowd = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(0, 300), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Color3.fromRGB(8, 8, 18), BorderSizePixel = 0, ZIndex = 8, Parent = scene })
+    local heads = {}
+    for hx = 4, W, 9 do heads[#heads + 1] = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(hx, 2), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Color3.fromRGB(8, 8, 18), ZIndex = 8, Parent = crowd }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }) end
+
+    -- countdown
+    local cd = label(win, "", 46, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 366), Size = UDim2.new(1, 0, 0, 52), TextXAlignment = Enum.TextXAlignment.Center })
+    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 240, 190), GOLD2), Parent = cd })
+    local cdSub = label(win, "", 12, Color3.fromRGB(170, 180, 210), Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 418), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    local function btn(text, xo, y, w, cb)
+        local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, 38), BackgroundColor3 = Color3.fromRGB(24, 28, 54),
+            TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 12, Parent = win }, { corner(10) })
+        local st = new("UIStroke", { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+        local s = new("UIScale", { Parent = b })
+        b.MouseEnter:Connect(function() play("hover") tw(s, 0.2, { Scale = 1.04 }) tw(st, 0.25, { Color = GOLD, Transparency = 0 }) end)
+        b.MouseLeave:Connect(function() tw(s, 0.3, { Scale = 1 }) tw(st, 0.3, { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.2 }) end)
+        b.MouseButton1Click:Connect(function() play("click") tw(s, 0.07, { Scale = 0.95 }) task.delay(0.07, function() tw(s, 0.35, { Scale = 1 }, Enum.EasingStyle.Back) end) cb(b) end)
+        return b
+    end
+    local bw = (W - 24 - 16) / 3
+    local prevB = btn("▶  Preview the drop", 12, 446, bw, function() N.preview() end)
+    btn("Fireworks", 12 + bw + 8, 446, bw, function()
+        if State.Fun then State.Fun.fireworks(LP) State.Fun.confetti(LP) end
+        if State.sendFx then State.sendFx("fireworks") end
+    end)
+    local etB
+    etB = btn("", 12 + 2 * (bw + 8), 446, bw, function() Saved.nyeET = not Saved.nyeET save() etB.Text = Saved.nyeET and "Time: New York" or "Time: Mine" end)
+    etB.Text = Saved.nyeET and "Time: New York" or "Time: Mine"
+    -- resolution
+    local rc = new("Frame", { Position = UDim2.fromOffset(12, 494), Size = UDim2.new(1, -24, 0, 80), BackgroundColor3 = Color3.fromRGB(16, 20, 42), Parent = win }, { corner(12) })
+    local rst = new("UIStroke", { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = rc })
+    local resTitle = label(rc, "MY 2027 RESOLUTION", 10, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(300, 12) })
+    local res = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 1, -34), Font = Enum.Font.GothamMedium, TextSize = 13, Text = Saved.resolution or "",
+        PlaceholderText = "This year I'm going to...", PlaceholderColor3 = Color3.fromRGB(110, 118, 150), TextColor3 = WHITE, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ClearTextOnFocus = false, Parent = rc })
+    res.Focused:Connect(function() tw(rst, 0.2, { Color = GOLD, Transparency = 0 }) end)
+    res.FocusLost:Connect(function() tw(rst, 0.3, { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.3 }) Saved.resolution = res.Text:sub(1, 160) save() end)
+    do local lastLen = #res.Text res:GetPropertyChangedSignal("Text"):Connect(function() if res:IsFocused() and #res.Text ~= lastLen then play("type") end lastLen = #res.Text end) end
+
+    ------------------------------------------------------------ full-screen final 10 seconds + midnight
+    local big = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Visible = false, ZIndex = 300, Parent = Gui })
+    local bigN = label(big, "", 220, WHITE, Enum.Font.GothamBlack, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(600, 260), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301 })
+    local bigG = new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 245, 200), GOLD2), Parent = bigN })
+    local bigS = new("UIScale", { Parent = bigN })
+    local bigSub = label(big, "", 26, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.48, 120), Size = UDim2.fromOffset(700, 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301, TextTransparency = 1 })
+    local lastShown, celebrated = nil, {}
+    local function showNumber(n)
+        if lastShown == n then return end
+        lastShown = n
+        if not big.Visible then big.Visible = true tw(big, 0.6, { BackgroundTransparency = 0.55 }) end
+        bigN.Text = tostring(n)
+        bigN.TextTransparency = 0
+        bigS.Scale = 1.6
+        tw(bigS, 0.85, { Scale = 0.9 }, Enum.EasingStyle.Quint)
+        task.delay(0.55, function() if lastShown == n then tw(bigN, 0.4, { TextTransparency = 0.6 }) end end)
+        play(n <= 3 and "on" or "click")
+    end
+    function N.celebrate(year)
+        if celebrated[year] then return end
+        celebrated[year] = true
+        lastShown = nil
+        big.Visible = true
+        big.BackgroundTransparency = 0.55
+        bigN.Text = "HAPPY NEW YEAR"
+        bigN.TextSize = 92
+        bigN.TextTransparency = 0
+        bigS.Scale = 0.6
+        tw(bigS, 0.9, { Scale = 1 }, Enum.EasingStyle.Back)
+        bigSub.Text = "✦  WELCOME TO " .. year .. "  ✦"
+        tw(bigSub, 0.8, { TextTransparency = 0 })
+        for i = 1, 4 do task.delay(i * 0.2, function() play("on") end) end
+        local F = State.Fun
+        if F then
+            for i = 0, 3 do task.delay(i * 1.2, function() pcall(F.fireworks, LP) end) end
+            task.delay(0.2, function() pcall(F.confetti, LP) end)
+            task.delay(2.6, function() pcall(F.confetti, LP) end)
+        end
+        if State.sendFx and not preview then State.sendFx("combo") end
+        notify("🎆 Happy New Year!", "Welcome to " .. year .. (Saved.resolution and Saved.resolution ~= "" and (" · your resolution: " .. Saved.resolution) or ""), 10)
+        task.delay(7, function()
+            tw(big, 1.2, { BackgroundTransparency = 1 }) tw(bigN, 1.2, { TextTransparency = 1 }) tw(bigSub, 1.2, { TextTransparency = 1 })
+            task.delay(1.25, function() big.Visible = false bigN.TextSize = 220 end)
+        end)
+    end
+    function N.preview()
+        if preview then return end
+        preview = { endAt = tick() + 21, year = nextYear() }
+        celebrated[preview.year] = nil
+        prevB.Text = "Previewing..."
+        notify("Ball drop preview", "A 20-second version of the real thing", 4)
+    end
+
+    ------------------------------------------------------------ the clock (always running, so midnight finds you even with the window closed)
+    local openedForDrop = {}
+    local function fmt(s)
+        s = math.max(0, math.floor(s))
+        local d, h, m, ss = s // 86400, s % 86400 // 3600, s % 3600 // 60, s % 60
+        if d > 0 then return ("%dd %02d:%02d:%02d"):format(d, h, m, ss) end
+        return ("%02d:%02d:%02d"):format(h, m, ss)
+    end
+    task.spawn(function()
+        while Gui.Parent do
+            local l, year, window = left()
+            if preview and l <= -1 then preview = nil prevB.Text = "▶  Preview the drop" end
+            if not preview and l <= DROP and l > DROP - 1.2 and not openedForDrop[year] then
+                openedForDrop[year] = true
+                notify("🎆 The ball is dropping!", "One minute to " .. year, 6)
+                N.open()
+            end
+            if l <= 10.5 and l > 0.5 then showNumber(math.ceil(l - 0.5))
+            elseif l <= 0.5 and l > -2 then N.celebrate(year) end
+            if win.Visible then
+                cd.Text = l > 0 and fmt(l) or "00:00:00"
+                cdSub.Text = l > 0 and ("UNTIL " .. year .. (preview and "  ·  PREVIEW" or "")) or ("HAPPY " .. year .. "!")
+                yearSign.Text = tostring(year)
+                resTitle.Text = "MY " .. year .. " RESOLUTION"
+                sub.Text = l > 0 and ("Midnight " .. (Saved.nyeET and "in New York (ET)" or "in your time zone") .. "  ·  " .. os.date("%I:%M %p")) or "Happy New Year!"
+            end
+            task.wait(0.1)
+        end
+    end)
+    -- animation
+    bind(RunService.RenderStepped, function(dt)
+        if not win.Visible then return end
+        local t = tick()
+        wg.Rotation = (wg.Rotation + dt * 40) % 360
+        ballG.Rotation = (ballG.Rotation + dt * 90) % 360
+        for _, s in ipairs(stars) do s.f.BackgroundTransparency = 0.25 + (math.sin(t * 2 + s.p) + 1) * 0.3 end
+        for i, b in ipairs(beams) do b.f.Rotation = math.sin(t * 0.5 + b.p) * 28 end
+        for i, g in ipairs(boards) do g.Offset = Vector2.new(math.sin(t * 0.8 + i) * 0.5, 0) end
+        if math.random() < 0.2 then local w = wins[math.random(#wins)] if w then w.BackgroundTransparency = math.random() < 0.5 and 0.1 or 0.7 end end
+        local l, _, window = left()
+        local p = (l <= window) and math.clamp(1 - l / window, 0, 1) or 0
+        local y = POLE_TOP + (POLE_BOT - POLE_TOP) * p
+        ball.Position = UDim2.fromOffset(W / 2, y)
+        ballGlow.Position = ball.Position
+        local pulse = (math.sin(t * 3) + 1) / 2
+        ballGlow.Size = UDim2.fromOffset(58 + pulse * 18 + p * 30, 58 + pulse * 18 + p * 30)
+        ballGlow.BackgroundTransparency = 0.82 - p * 0.3
+        local hype = l <= window and 1 or 0.15
+        for i, h in ipairs(heads) do h.Position = UDim2.fromOffset(h.Position.X.Offset, 2 - math.max(0, math.sin(t * (6 + i % 5) + i)) * 4 * hype) end
+    end)
+
+    function N.open()
+        if isOpen then return end
+        isOpen = true
+        win.Visible = true
+        sc.Scale = 0.85
+        tw(sc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+    end
+    function N.close()
+        if not isOpen then return end
+        isOpen = false
+        tw(sc, 0.2, { Scale = 0.85 })
+        task.delay(0.21, function() if not isOpen then win.Visible = false end end)
+    end
+    x.MouseButton1Click:Connect(function() play("click") N.close() end)
+end)
+if not nyeOk then task.defer(function() notify("New Year's Eve failed to load", (tostring(nyeErr):gsub("^.-:%d+: ", "")), 8) end) end end
+
 ;(function() -- SEARCH: find any setting or command
     local page = makePage("Search")
     local tb = inputBox(page, "Search settings & commands...")
@@ -6471,8 +6585,6 @@ end
             local theme, name, role = tagFor(plr.UserId, plr.DisplayName)
             local oe = plr == LP and { afk = State.afk } or Online[plr.UserId]
             if oe and oe.afk and (plr == LP or oe.j == game.JobId) then role = "💤 AFK" end
-            local fl = State.flagFor and State.flagFor(plr)
-            if fl and fl ~= "" then name = fl .. " " .. name end
             local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
             local t = Tags[plr]
             if want then
@@ -6696,7 +6808,7 @@ end
     local function announce()
         local hi = firstAnnounce
         firstAnnounce = false
-        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0, f = State.myCountry and State.myCountry() or nil,
+        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0,
             tr = State.myTrail, s = (Saved.status ~= "" and Saved.status) or nil, afk = State.afk and (State.afkWhy ~= "" and State.afkWhy or true) or nil, act = activity(), hi = hi or nil, en = Saved.entrance }))
         Sync.pub = ok and "ok" or tostring(code)
         return ok
@@ -7691,7 +7803,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("🎄 Headless Hub v12.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v13.1 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
