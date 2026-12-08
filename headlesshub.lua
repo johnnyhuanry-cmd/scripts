@@ -274,7 +274,31 @@ pcall(function()
     Gui.Parent = GuiParent
 end)
 if not Gui.Parent then GuiParent = LP:WaitForChild("PlayerGui") Gui.Parent = GuiParent end
-local WorldFolder = new("Folder", { Name = Gui.Name .. "_W", Parent = GuiParent })
+-- 3D nametags (BillboardGuis) only show if they are NOT inside a ScreenGui. Many executors' gethui()
+-- is a ScreenGui (or lives inside one), which silently hides every nametag. So nametags get their own spot.
+local function canShow3D(p)
+    local ok, good = pcall(function()
+        if p:IsA("LayerCollector") or p:FindFirstAncestorWhichIsA("LayerCollector") then return false end
+        return p == game:GetService("CoreGui") or p:IsDescendantOf(game:GetService("CoreGui"))
+            or p:IsA("PlayerGui") or p:IsDescendantOf(LP:FindFirstChildOfClass("PlayerGui") or game)
+    end)
+    return ok and good
+end
+local WorldParent
+for _, try in ipairs({
+    function() return GuiParent end,
+    function() return game:GetService("CoreGui") end,
+    function() return LP:WaitForChild("PlayerGui") end,
+}) do
+    local ok, p = pcall(try)
+    if ok and p and canShow3D(p) then
+        local ok2 = pcall(function() local f = Instance.new("Folder") f.Parent = p f:Destroy() end)
+        if ok2 then WorldParent = p break end
+    end
+end
+WorldParent = WorldParent or LP:WaitForChild("PlayerGui")
+local WorldFolder = new("Folder", { Name = Gui.Name .. "_W", Parent = WorldParent })
+State.WorldParentName = tostring(WorldParent and WorldParent:GetFullName())
 
 ------------------------------------------------------------------ sounds
 local SFX = {}
@@ -1483,7 +1507,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v13.2 · new year", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v13.3 · new year", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2843,6 +2867,14 @@ local Commands = {
         if State.syncNow then State.syncNow() end
         local sy = State.Sync
         notify("Nametag sync", sy and sy.msg or "Starting...", 5)
+    end })
+    add({ name = "tagcheck", desc = "Find out why nametags aren't showing", run = function()
+        local sy = State.Sync or {}
+        local d = State.tagDebug and State.tagDebug() or {}
+        notify("🔎 Nametag check",
+            "Sync: " .. tostring(sy.msg) .. " (send " .. tostring(sy.pub) .. ")" ..
+            "\nHub users here: " .. tostring(d.hub or "?") .. " · tags drawn: " .. tostring(d.drawn or "?") ..
+            "\nNametags on: " .. tostring(State.TagsOn) .. " · placed in: " .. tostring(State.WorldParentName), 12)
     end })
     add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
     add({ name = "emotes", desc = "Open the 7yd7 emotes menu", run = function()
@@ -7035,6 +7067,12 @@ end
         if n > 0 or nb > 0 then publish(GRANTS, HttpService:JSONEncode({ k = "all", g = all, bans = bans })) end
     end
     State.getOnline = function() return Online end
+    State.tagDebug = function()
+        local hub, drawn = 0, 0
+        for _ in pairs(HubUsers) do hub = hub + 1 end
+        for _ in pairs(Tags) do drawn = drawn + 1 end
+        return { hub = hub, drawn = drawn }
+    end
     -- permanent backup: a nametags.json file next to the script on GitHub. Everyone reads it when they load,
     -- so custom tags never get lost (even after updates, or if nobody has been online for days).
     local TAG_BACKUP = "https://raw.githubusercontent.com/johnnyhuanry-cmd/scripts/refs/heads/main/nametags.json"
@@ -8017,7 +8055,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("🎄 Headless Hub v13.2 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v13.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
