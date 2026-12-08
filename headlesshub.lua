@@ -4,6 +4,16 @@
     Commands work from the Commands tab or chat: !shaders !hide !unhide !to ...
 ]]
 
+-- Wait until the game has fully loaded. Auto-execute and key systems (like Panda) can start the hub
+-- while you're still on the loading screen, before your character, camera and players exist.
+pcall(function()
+    if not game:IsLoaded() then game.Loaded:Wait() end
+    local P = game:GetService("Players")
+    while not P.LocalPlayer do task.wait() end
+    local t0 = tick()
+    while not workspace.CurrentCamera and tick() - t0 < 10 do task.wait() end
+end)
+
 ------------------------------------------------------------------ SEASON (owner setting)
 -- Change this one word to switch the hub's season for EVERYONE. Players can't change the season,
 -- but they can pick other colours in Visuals and always switch back to the season theme.
@@ -1473,7 +1483,7 @@ bind(RunService.RenderStepped, function()
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v13.1 · no country", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v13.2 · new year", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
 end
 
@@ -2381,6 +2391,7 @@ local Commands = {
     add({ name = "effects", desc = "Open the Effects menu (trails, entrances, fireworks)", alias = { "fx" }, run = function() State.openEffects() end })
     add({ name = "char", usage = "username", arg = "value", optional = true, desc = "Wear any Roblox user's avatar (no name opens the Avatar Copier)", alias = { "copyavatar", "morph" }, run = function(a) if a == "" and State.openAvatar then State.openAvatar() return end State.Char.wear(a) end })
     add({ name = "unchar", desc = "Go back to your own avatar", alias = { "uncopyavatar", "unmorph" }, run = function() State.Char.unwear() end })
+    add({ name = "countryspoof", desc = "Pick any country flag to show as yours (Use real button resets it)", run = function() State.openCountryGui() end })
     add({ name = "gravity", usage = "amount", arg = "value", optional = true, desc = "Set gravity (no number opens the Movement menu)", alias = { "grav" }, run = function(a) if a == "" and State.openMovement then State.openMovement() return end State.setMove("Grav", num(a, DefaultGravity)) end })
     add({ name = "hipheight", usage = "height", arg = "value", desc = "Float higher off the ground", alias = { "hh" }, run = function(a)
         local _, h = needChar()
@@ -4654,21 +4665,184 @@ end)()
     onCleanup(function() for plr in pairs(worn) do pcall(restore, plr) end end)
 end)()
 
-;(function() -- COUNTRY BLOCKER: games can't read your country from your device
+;(function() -- COUNTRY SPOOFER: !countryspoof
     local LS = game:GetService("LocalizationService")
-    ENV.HH_Spoof = nil -- an older hub version may still be hooked in this session: switch its spoof off
-    ENV.HH_HideCountry = true
-    if ENV.HH_HideHooked or not (hookmetamethod and getnamecallmethod and checkcaller) then return end
-    local ok = pcall(function()
-        local oldNC
-        oldNC = hookmetamethod(game, "__namecall", function(self, ...)
-            if ENV.HH_HideCountry and self == LS and not checkcaller() and getnamecallmethod() == "GetCountryRegionForPlayerAsync" then
-                error("HTTP 403 (Forbidden)", 2) -- looks like the lookup simply failed
-            end
-            return oldNC(self, ...)
+    local LIST = {}
+    for cc, name in ("AF:Afghanistan|AL:Albania|DZ:Algeria|AD:Andorra|AO:Angola|AI:Anguilla|AQ:Antarctica|AG:Antigua and Barbuda|AR:Argentina|AM:Armenia|AW:Aruba|AU:Australia|AT:Austria|AZ:Azerbaijan|BS:Bahamas|BH:Bahrain|BD:Bangladesh|BB:Barbados|BY:Belarus|BE:Belgium|BZ:Belize|BJ:Benin|BM:Bermuda|BT:Bhutan|BO:Bolivia|BA:Bosnia and Herzegovina|BW:Botswana|BV:Bouvet Island|BR:Brazil|IO:British Indian Ocean Territory|BN:Brunei|BG:Bulgaria|BF:Burkina Faso|BI:Burundi|KH:Cambodia|CM:Cameroon|CA:Canada|CV:Cape Verde|BQ:Caribbean NL|KY:Cayman Islands|CF:Central African Rep.|TD:Chad|CL:Chile|CN:China|CX:Christmas Island|CC:Cocos (Keeling) Islands|CO:Colombia|KM:Comoros|CG:Congo|CD:Congo (DRC)|CK:Cook Islands|CR:Costa Rica|HR:Croatia|CU:Cuba|CW:Curaçao|CY:Cyprus|CZ:Czechia|CI:Côte d’Ivoire|DK:Denmark|DJ:Djibouti|DM:Dominica|DO:Dominican Republic|TL:East Timor|EC:Ecuador|EG:Egypt|SV:El Salvador|GQ:Equatorial Guinea|ER:Eritrea|EE:Estonia|SZ:Eswatini (Swaziland)|ET:Ethiopia|FK:Falkland Islands|FO:Faroe Islands|FJ:Fiji|FI:Finland|FR:France|GF:French Guiana|PF:French Polynesia|TF:French S. Terr.|GA:Gabon|GM:Gambia|GE:Georgia|DE:Germany|GH:Ghana|GI:Gibraltar|GR:Greece|GL:Greenland|GD:Grenada|GP:Guadeloupe|GU:Guam|GT:Guatemala|GG:Guernsey|GN:Guinea|GW:Guinea-Bissau|GY:Guyana|HT:Haiti|HM:Heard Island and McDonald Islands|HN:Honduras|HK:Hong Kong|HU:Hungary|IS:Iceland|IN:India|ID:Indonesia|IR:Iran|IQ:Iraq|IE:Ireland|IM:Isle of Man|IL:Israel|IT:Italy|JM:Jamaica|JP:Japan|JE:Jersey|JO:Jordan|KZ:Kazakhstan|KE:Kenya|KI:Kiribati|KW:Kuwait|KG:Kyrgyzstan|LA:Laos|LV:Latvia|LB:Lebanon|LS:Lesotho|LR:Liberia|LY:Libya|LI:Liechtenstein|LT:Lithuania|LU:Luxembourg|MO:Macau|MG:Madagascar|MW:Malawi|MY:Malaysia|MV:Maldives|ML:Mali|MT:Malta|MH:Marshall Islands|MQ:Martinique|MR:Mauritania|MU:Mauritius|YT:Mayotte|MX:Mexico|FM:Micronesia|MD:Moldova|MC:Monaco|MN:Mongolia|ME:Montenegro|MS:Montserrat|MA:Morocco|MZ:Mozambique|MM:Myanmar (Burma)|NA:Namibia|NR:Nauru|NP:Nepal|NL:Netherlands|NC:New Caledonia|NZ:New Zealand|NI:Nicaragua|NE:Niger|NG:Nigeria|NU:Niue|NF:Norfolk Island|KP:North Korea|MK:North Macedonia|MP:Northern Mariana Islands|NO:Norway|OM:Oman|PK:Pakistan|PW:Palau|PS:Palestine|PA:Panama|PG:Papua New Guinea|PY:Paraguay|PE:Peru|PH:Philippines|PN:Pitcairn|PL:Poland|PT:Portugal|PR:Puerto Rico|QA:Qatar|RO:Romania|RU:Russia|RW:Rwanda|RE:Réunion|AS:Samoa (American)|WS:Samoa (western)|SM:San Marino|ST:Sao Tome and Principe|SA:Saudi Arabia|SN:Senegal|RS:Serbia|SC:Seychelles|SL:Sierra Leone|SG:Singapore|SK:Slovakia|SI:Slovenia|SB:Solomon Islands|SO:Somalia|ZA:South Africa|GS:South Georgia and the South Sandwich Islands|KR:South Korea|SS:South Sudan|ES:Spain|LK:Sri Lanka|BL:St Barthelemy|SH:St Helena|KN:St Kitts and Nevis|LC:St Lucia|SX:St Maarten (Dutch)|MF:St Martin (French)|PM:St Pierre and Miquelon|VC:St Vincent|SD:Sudan|SR:Suriname|SJ:Svalbard and Jan Mayen|SE:Sweden|CH:Switzerland|SY:Syria|TW:Taiwan|TJ:Tajikistan|TZ:Tanzania|TH:Thailand|TG:Togo|TK:Tokelau|TO:Tonga|TT:Trinidad and Tobago|TN:Tunisia|TR:Turkey|TM:Turkmenistan|TC:Turks and Caicos Is|TV:Tuvalu|UM:US minor outlying islands|UG:Uganda|UA:Ukraine|AE:United Arab Emirates|GB:United Kingdom|US:United States|UY:Uruguay|UZ:Uzbekistan|VU:Vanuatu|VA:Vatican City|VE:Venezuela|VN:Vietnam|VG:Virgin Islands (UK)|VI:Virgin Islands (US)|WF:Wallis and Futuna|EH:Western Sahara|YE:Yemen|ZM:Zambia|ZW:Zimbabwe|AX:Åland Islands"):gmatch("(%u%u):([^|]+)") do LIST[#LIST + 1] = { cc = cc, name = name } end
+    local NAMES = {}
+    for _, c in ipairs(LIST) do NAMES[c.cc] = c.name end
+    local function flag(cc)
+        if type(cc) ~= "string" or #cc ~= 2 then return "" end
+        cc = cc:upper()
+        local ok, s = pcall(utf8.char, 0x1F1E6 + cc:byte(1) - 65, 0x1F1E6 + cc:byte(2) - 65)
+        return ok and s or ""
+    end
+    State.countryFlag = flag
+
+    -- your real country (asked before any spoof is active)
+    local real, realLocale
+    pcall(function() realLocale = LS.RobloxLocaleId end)
+    pcall(function() real = LS:GetCountryRegionForPlayerAsync(LP) end)
+    if type(real) ~= "string" or #real ~= 2 then real = realLocale and realLocale:match("%-(%a%a)$") end
+    real = real and real:upper() or nil
+
+    -- hooks: games that look up your country on YOUR device get the spoofed one (installed once, even if the hub is re-run)
+    ENV.HH_Spoof = Saved.country
+    local hooked = ENV.HH_SpoofHooked == true
+    if not hooked and hookmetamethod and getnamecallmethod and checkcaller then
+        local ok = pcall(function()
+            local oldNC
+            oldNC = hookmetamethod(game, "__namecall", function(self, ...)
+                if ENV.HH_Spoof and self == LS and not checkcaller() and getnamecallmethod() == "GetCountryRegionForPlayerAsync" then
+                    return ENV.HH_Spoof
+                end
+                return oldNC(self, ...)
+            end)
+            local oldIdx
+            oldIdx = hookmetamethod(game, "__index", function(self, key)
+                if ENV.HH_Spoof and self == LS and (key == "RobloxLocaleId" or key == "SystemLocaleId") and not checkcaller() then
+                    local v = oldIdx(self, key)
+                    return (tostring(v):match("^(%a+)") or "en") .. "-" .. ENV.HH_Spoof:lower()
+                end
+                return oldIdx(self, key)
+            end)
         end)
+        if ok then ENV.HH_SpoofHooked = true hooked = true end
+    end
+    onCleanup(function() ENV.HH_Spoof = nil end)
+
+    function State.myCountry() return Saved.country or real end
+    function State.flagFor(plr)
+        if plr == LP then return flag(State.myCountry()) end
+        local e = State.getOnline and State.getOnline()[plr.UserId]
+        return e and e.f and flag(e.f) or nil
+    end
+
+    ------------------------------------------------------------ window
+    local W, H = 320, 452
+    local win = new("Frame", { Name = "CountrySpoofer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(W, H),
+        BackgroundColor3 = Theme.Bg, Visible = false, ZIndex = 41, Active = true, Parent = Gui }, { corner(16) })
+    local scale = new("UIScale", { Scale = 0.85, Parent = win })
+    local wst = new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.35, Parent = win })
+    onAccent(function(a) wst.Color = a end)
+    local isOpen = false
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
+    new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Accent, Parent = head }, { corner(9) })
+    onAccent(function(a) badge.BackgroundColor3 = a end)
+    local bi = makeIcon("globe", badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
+    label(head, "Country Spoofer", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
+    label(head, "Real: " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "unknown"), 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(210, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+        BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
+    local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
+    x.MouseEnter:Connect(function() play("hover") tw(x, 0.15, { BackgroundTransparency = 0 }) end)
+    x.MouseLeave:Connect(function() tw(x, 0.15, { BackgroundTransparency = 1 }) end)
+    draggable(head, win)
+
+    -- current
+    local cur = new("Frame", { Position = UDim2.fromOffset(12, 64), Size = UDim2.fromOffset(W - 24, 64), BackgroundColor3 = Theme.Card, Parent = win }, { corner(12) })
+    local bigFlag = label(cur, "", 34, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(52, 64), TextXAlignment = Enum.TextXAlignment.Center })
+    local flagScale = new("UIScale", { Parent = bigFlag })
+    local curT = label(cur, "", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(70, 13), Size = UDim2.new(1, -170, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+    local curS = label(cur, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(70, 33), Size = UDim2.new(1, -170, 0, 14) })
+    local reset = new("TextButton", { Text = "Use real", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(84, 32),
+        BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, Parent = cur }, { corner(9) })
+
+    -- search
+    local sb = new("Frame", { Position = UDim2.fromOffset(12, 138), Size = UDim2.fromOffset(W - 24, 36), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
+    local sst = stroke(Theme.Stroke, 1, 0.3) sst.Parent = sb
+    local sic = makeIcon("search", sb, 14, Theme.Sub) sic.Position = UDim2.new(0, 18, 0.5, 0)
+    local search = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -44, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
+        PlaceholderText = "Search " .. #LIST .. " countries...", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = sb })
+    search.Focused:Connect(function() tw(sst, 0.2, { Color = Theme.Accent, Transparency = 0 }) end)
+    search.FocusLost:Connect(function() tw(sst, 0.2, { Color = Theme.Stroke, Transparency = 0.3 }) end)
+
+    -- list
+    local scroll = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 182), Size = UDim2.fromOffset(W - 24, H - 182 - 44), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Sub, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = win },
+        { new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }), new("UIPadding", { PaddingRight = UDim.new(0, 6) }) })
+    label(win, "Shows on your hub nametag for every hub user, and in games that check your country on your own device.", 10, Theme.Sub, Enum.Font.GothamMedium,
+        { Position = UDim2.fromOffset(14, H - 40), Size = UDim2.new(1, -28, 0, 32), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+
+    local rows = {}
+    local function paintRows()
+        local sel = Saved.country
+        for _, r in ipairs(rows) do
+            local on = r.cc == sel
+            r.b.BackgroundColor3 = on and Theme.Accent or Theme.Card
+            r.code.TextColor3 = on and Color3.new(1, 1, 1) or Theme.Sub
+        end
+    end
+    local function drawCurrent(pop)
+        local cc = State.myCountry()
+        bigFlag.Text = flag(cc)
+        curT.Text = cc and (NAMES[cc] or cc) or "Unknown"
+        curS.Text = Saved.country and "Spoofed" or "Your real country"
+        curS.TextColor3 = Saved.country and Theme.Accent or Theme.Sub
+        reset.Visible = Saved.country ~= nil
+        if pop then flagScale.Scale = 0.5 tw(flagScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end
+    end
+    local function choose(cc)
+        Saved.country = (cc and cc ~= real) and cc or nil
+        ENV.HH_Spoof = Saved.country
+        save()
+        drawCurrent(true)
+        paintRows()
+        if State.announceNow then State.announceNow() end
+        if Saved.country then
+            Active.add("country", flag(cc) .. " " .. (NAMES[cc] or cc), function() choose(nil) end)
+            notify("Country spoofed", flag(cc) .. " " .. (NAMES[cc] or cc) .. (hooked and "" or " · your executor can't hook games, so only hub users will see it"), 5)
+        else
+            Active.remove("country")
+            notify("Country reset", "Back to " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "your real country"))
+        end
+    end
+    State.setCountry = choose
+    reset.MouseButton1Click:Connect(function() play("click") choose(nil) end)
+    for i, c in ipairs(LIST) do
+        local b = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = scroll }, { corner(8) })
+        label(b, flag(c.cc), 18, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(28, 34), TextXAlignment = Enum.TextXAlignment.Center })
+        label(b, c.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -90, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+        local code = label(b, c.cc, 11, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(30, 34), TextXAlignment = Enum.TextXAlignment.Right })
+        b.MouseEnter:Connect(function() play("hover") if c.cc ~= Saved.country then tw(b, 0.15, { BackgroundColor3 = Theme.Card2 }) end end)
+        b.MouseLeave:Connect(function() if c.cc ~= Saved.country then tw(b, 0.2, { BackgroundColor3 = Theme.Card }) end end)
+        b.MouseButton1Click:Connect(function() play("click") choose(c.cc) end)
+        rows[#rows + 1] = { b = b, code = code, cc = c.cc, key = (c.name .. " " .. c.cc):lower() }
+    end
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        if search:IsFocused() then play("type") end
+        local q = search.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        for _, r in ipairs(rows) do r.b.Visible = q == "" or r.key:find(q, 1, true) ~= nil end
+        scroll.CanvasPosition = Vector2.new()
     end)
-    if ok then ENV.HH_HideHooked = true end
+    drawCurrent(false)
+    paintRows()
+    if Saved.country then Active.add("country", flag(Saved.country) .. " " .. (NAMES[Saved.country] or Saved.country), function() choose(nil) end) end
+
+    function State.closeCountryGui()
+        if not isOpen then return end
+        isOpen = false
+        tw(scale, 0.16, { Scale = 0.85 })
+        task.delay(0.17, function() if not isOpen then win.Visible = false end end)
+    end
+    function State.openCountryGui()
+        if isOpen then return end
+        isOpen = true
+        win.Visible = true
+        scale.Scale = 0.85
+        tw(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+        -- jump the list to the selected country
+        task.defer(function()
+            for _, r in ipairs(rows) do
+                if r.cc == State.myCountry() and r.b.Visible then
+                    scroll.CanvasPosition = Vector2.new(0, math.max(0, r.b.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 80))
+                    break
+                end
+            end
+        end)
+    end
+    x.MouseButton1Click:Connect(function() play("click") State.closeCountryGui() end)
 end)()
 
 do local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, effects (trails / fireworks / confetti / entrances synced to hub users)
@@ -6356,7 +6530,7 @@ end
     local LIVE = "https://ntfy.sh/hh5live" .. OWNER_ID     -- presence + instant tag updates (everyone, every server)
     local GRANTS = "https://ntfy.sh/hh5tags" .. OWNER_ID   -- custom tag history (so new people get tags too)
     local FAR = 90
-    local ANNOUNCE_EVERY, WINDOW = 120, "300s"             -- stays under ntfy's free daily message limit
+    local ANNOUNCE_EVERY, WINDOW = 240, "600s"             -- stays under ntfy's free daily message limit
     local Tags, Cards = {}, {}
     local HubUsers = { [LP.UserId] = true }
     local Online = {}
@@ -6585,6 +6759,8 @@ end
             local theme, name, role = tagFor(plr.UserId, plr.DisplayName)
             local oe = plr == LP and { afk = State.afk } or Online[plr.UserId]
             if oe and oe.afk and (plr == LP or oe.j == game.JobId) then role = "💤 AFK" end
+            local fl = State.flagFor and State.flagFor(plr)
+            if fl and fl ~= "" then name = fl .. " " .. name end
             local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
             local t = Tags[plr]
             if want then
@@ -6738,6 +6914,32 @@ end
         Sync.count, Sync.online = here, all
     end
     local Seen, LOADED_AT = {}, os.time()
+    local firstPoll = true
+    -- top-right card: "<Display> (@username) executed Headless Hub"
+    local joinStack = {}
+    local function restack()
+        for i, c in ipairs(joinStack) do tw(c, 0.3, { Position = UDim2.new(1, -16, 0, 16 + (i - 1) * 76) }) end
+    end
+    local function joinToast(uid, display, username)
+        play("on")
+        local card = new("Frame", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(270, 66), Position = UDim2.new(1, 300, 0, 16 + #joinStack * 76),
+            BackgroundColor3 = Theme.Panel or Theme.Card, ZIndex = 50, Parent = Gui }, { corner(14), stroke(Theme.Accent, 1.5, 0.2) })
+        new("ImageLabel", { Size = UDim2.fromOffset(46, 46), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Card2 or Theme.Card, ZIndex = 51,
+            Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uid) .. "&w=150&h=150", Parent = card }, { corner(23) })
+        label(card, tostring(display), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 9), Size = UDim2.new(1, -76, 0, 18), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
+        label(card, "@" .. tostring(username), 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 27), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
+        label(card, "executed Headless Hub", 12, Theme.Accent, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 43), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51 })
+        table.insert(joinStack, card)
+        restack()
+        task.delay(6, function()
+            tw(card, 0.35, { Position = card.Position + UDim2.fromOffset(320, 0) })
+            task.wait(0.4)
+            for i, c in ipairs(joinStack) do if c == card then table.remove(joinStack, i) break end end
+            card:Destroy()
+            restack()
+        end)
+    end
+    State.joinToast = joinToast
     local activity
     local function pollLive()
         local ok, body, code = get(LIVE .. "/json?poll=1&since=" .. WINDOW)
@@ -6774,14 +6976,22 @@ end
             else changed = handleGrant(d) or changed end
         end
         for u, b in pairs(byes) do if fresh[u] and fresh[u].time <= b then fresh[u] = nil end end
-        -- someone with the hub just loaded into this server: play their entrance
+        -- someone with the hub just loaded into this server: top-right card + their entrance.
+        -- Their nametag shows right away because they join the hub-user list below (no rejoin needed).
         for u2, e in pairs(fresh) do
-            if u2 ~= LP.UserId and e.j == game.JobId and e.hi and not Online[u2] and os.time() - (e.time or 0) < 45 and not Seen["hi" .. u2] then
-                Seen["hi" .. u2] = true
+            local justLoaded = e.hi and os.time() - (e.time or 0) < 60
+            if u2 ~= LP.UserId and e.j == game.JobId and not Online[u2] and not Seen["j" .. u2] and (justLoaded or not firstPoll) then
+                Seen["j" .. u2] = true
                 local plr = Players:GetPlayerByUserId(u2)
-                if plr and State.Fun and e.en ~= "off" then task.spawn(State.Fun.entrance, plr, e.en) notify("✨ " .. tostring(e.d) .. " loaded Headless Hub") end
+                pcall(joinToast, u2, e.d or (plr and plr.DisplayName) or "?", e.nm or (plr and plr.Name) or "?")
+                if justLoaded and plr and State.Fun and e.en ~= "off" then task.spawn(State.Fun.entrance, plr, e.en) end
             end
         end
+        for k in pairs(Seen) do
+            local ju = type(k) == "string" and tonumber(k:match("^j(%d+)$"))
+            if ju and not (fresh[ju] and fresh[ju].j == game.JobId) then Seen[k] = nil end -- left: show them again next time
+        end
+        firstPoll = false
         Online = fresh
         Online[LP.UserId] = { u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, time = os.time(), s = (Saved.status ~= "" and Saved.status) or nil, afk = State.afk and (State.afkWhy ~= "" and State.afkWhy or true) or nil, act = activity(), tr = State.myTrail }
         if changed then save() end
@@ -6808,7 +7018,7 @@ end
     local function announce()
         local hi = firstAnnounce
         firstAnnounce = false
-        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0,
+        local ok, code = publish(LIVE, HttpService:JSONEncode({ k = "p", u = LP.UserId, d = LP.DisplayName, nm = LP.Name, pl = game.PlaceId, j = game.JobId, a = State.myAura or "none", c = State.myChar or 0, f = State.myCountry and State.myCountry() or nil,
             tr = State.myTrail, s = (Saved.status ~= "" and Saved.status) or nil, afk = State.afk and (State.afkWhy ~= "" and State.afkWhy or true) or nil, act = activity(), hi = hi or nil, en = Saved.entrance }))
         Sync.pub = ok and "ok" or tostring(code)
         return ok
@@ -6902,7 +7112,11 @@ end
     end
 
     task.spawn(function()
-        pcall(announce)                -- show up for everyone the moment you load
+        if not pcall(announce) or Sync.pub ~= "ok" then -- show up for everyone the moment you load
+            task.delay(4, function()
+                notify("⚠️ Nametag sync problem", "Couldn't reach the sync server (" .. tostring(Sync.pub) .. "). Other hub users won't see your nametag until it connects.", 8)
+            end)
+        end
         pcall(pollGrants, "12h")
         pcall(State.loadTagBackup)
         local lastAnnounce, lastShare = tick(), tick() + math.random(0, 600)
@@ -6910,7 +7124,7 @@ end
             pcall(pollLive)
             if tick() - lastAnnounce > ANNOUNCE_EVERY then lastAnnounce = tick() pcall(announce) end
             if tick() - lastShare > (IS_OWNER and 600 or 1800) then lastShare = tick() pcall(rebroadcast) end
-            task.wait(10)
+            task.wait(7)
         end
     end)
     onCleanup(function()
@@ -7803,7 +8017,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("🎄 Headless Hub v13.1 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("🎄 Headless Hub v13.2 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
