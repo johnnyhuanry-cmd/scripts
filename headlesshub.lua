@@ -1794,7 +1794,7 @@ function SB.moveSel()
     end
 end
 
-local ICON_C = Color3.fromRGB(26, 30, 44) -- dark slate icons read clearly on the light glass
+local ICON_C = Color3.fromRGB(88, 96, 114) -- dark slate icons read clearly on the light glass
 local Order = {}
 local x = 64
 local Dividers = {}
@@ -1914,14 +1914,11 @@ bind(RunService.RenderStepped, function()
             b.s, b.mag.Scale = 1, 1
             -- liquid hover: the tab under the mouse swells, its neighbours swell a little, all eased every frame
             local target = 0
-            if inside then
-                local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
-                local d = math.abs(m.X - (ap.X - gp.X + as.X / 2)) / math.max(scale, 0.01)
-                target = math.exp(-(d / 38) ^ 2)
-            end
-            b.k = (b.k or 0) + (target - (b.k or 0)) * (1 - math.exp(-dtH * 13))
+            if b.hovered then target = 1 end -- only the tab under the mouse grows
+            b.k = (b.k or 0) + (target - (b.k or 0)) * (1 - math.exp(-dtH * 14))
+            if b.k < 0.003 then b.k = 0 elseif b.k > 0.997 then b.k = 1 end
             local zoom = 1 + 0.28 * b.k
-            local w = 44 * zoom
+            local w = b.k == 0 and 44 or math.floor(44 * zoom + 0.5) -- whole pixels keep the icons sharp
             b.btn.ZIndex = 1 + math.floor(b.k * 10)
             local hop = 0
             if b.hopT then
