@@ -1468,7 +1468,7 @@ Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.
     BackgroundColor3 = Color3.new(1, 1, 1), Parent = Side }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 local LogoGrad = new("UIGradient", { Parent = Logo })
 onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(0.7, Theme.Green), ColorSequenceKeypoint.new(1, a) }) end)
-local LogoInner = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39),
+local LogoInner = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), -- even size: centres on whole pixels
     BackgroundColor3 = Color3.fromRGB(30, 30, 36), Parent = Logo }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(140, 140, 150)) }) })
 LogoIcon = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39),
@@ -1507,7 +1507,7 @@ for _, c in ipairs(LogoInner:GetChildren()) do if c:IsA("UIGradient") then c.Ena
 LogoIcon.Visible = false
 local LOGO_IMAGE = "" -- optional: paste an uploaded Roblox image id here (e.g. "rbxassetid://123456789") to show the exact PNG instead of the drawn logo
 do
-    local art = new("Frame", { Name = "HHLogo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, Active = false, Parent = LogoInner })
+    local art = new("Frame", { Name = "HHLogo", Position = UDim2.fromOffset(1, 1), Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, Active = false, Parent = LogoInner })
     if LOGO_IMAGE ~= "" then
         new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = LOGO_IMAGE, ScaleType = Enum.ScaleType.Fit, Parent = art })
     else
@@ -1813,14 +1813,14 @@ for _, t in ipairs(TABS) do
         bst.Parent = btn
         new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 225)),
             Transparency = NumberSequence.new(0, 0.3), Parent = btn }) -- glass sheen: lighter at the top
-        local ic = makeIcon(t.icon, btn, 27, ICON_C) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
+        local ic = makeIcon(t.icon, btn, 32, ICON_C) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
         ic.Position = UDim2.fromScale(0.5, 0.5)
         -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
         for _, d in ipairs(ic:GetDescendants()) do
-            if d:IsA("UIStroke") then d.Thickness = 2
+            if d:IsA("UIStroke") then d.Thickness = 1.38 -- x1.45 icon scale = 2px on screen
             elseif d:IsA("Frame") and d.BackgroundTransparency < 1 then
                 local sz = d.Size
-                d.Size = UDim2.fromOffset(math.max(2, math.floor(sz.X.Offset + 0.5)), math.max(2, math.floor(sz.Y.Offset + 0.5)))
+                d.Size = UDim2.fromOffset(math.max(1.38, math.floor(sz.X.Offset + 0.5)), math.max(1.38, math.floor(sz.Y.Offset + 0.5)))
             end
         end
         local icScale = ic:FindFirstChildOfClass("UIScale")
@@ -1918,15 +1918,15 @@ bind(RunService.RenderStepped, function()
             b.k = (b.k or 0) + (target - (b.k or 0)) * (1 - math.exp(-dtH * 14))
             if b.k < 0.003 then b.k = 0 elseif b.k > 0.997 then b.k = 1 end
             local zoom = 1 + 0.28 * b.k
-            local w = b.k == 0 and 44 or math.floor(44 * zoom + 0.5) -- whole pixels keep the icons sharp
-            b.btn.ZIndex = 1 + math.floor(b.k * 10)
+            local w = 44 * zoom
+            b.btn.ZIndex = b.k > 0.02 and 6 or 1
             local hop = 0
             if b.hopT then
                 local k = (now - b.hopT) / 0.45
                 if k < 1 then hop = math.sin(k * math.pi) * 5 else b.hopT = nil end
             end
             b.btn.Size = UDim2.fromOffset(w, w)
-            b.btn.Position = UDim2.fromOffset(math.floor(xx + 22 + 0.5), math.floor(MID - hop - b.k * 3 + 0.5))
+            b.btn.Position = UDim2.fromOffset(math.floor(xx + 22 + 0.5), b.k == 0 and math.floor(MID - hop + 0.5) or (MID - hop - b.k * 3))
             b.icScale.Scale = b.base * zoom
             if b.hovered and Tip.Visible then -- keep the name label floating under the hovered icon, below the lights
                 local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
