@@ -117,7 +117,9 @@ if SZN.accent then table.insert(ACCENTS, 1, { SEASON, SZN.accent, SZN.flow2, sea
 table.insert(ACCENTS, 1, { "Default", Color3.fromRGB(150, 160, 185) }) -- #1 = Default: neutral, no season decoration. The season theme (if any) is #2.
 if Saved.themeV ~= 2 then Saved.accent = 1 Saved.themeV = 2 end -- everyone starts on Default once; after that they keep what they pick
 if not ACCENTS[Saved.accent] then Saved.accent = 1 end
-if not ACCENTS[Saved.accent].season then SZN = SEASONS.None end -- season lights, snow, song and countdown only exist while the Season theme is selected (applies on next load)
+local SZN_REAL = SZN -- the real season data, kept so the decorations can switch on and off live
+local function seasonOn() local a = ACCENTS[Saved.accent] return a ~= nil and a.season == true end
+if not seasonOn() then SZN = SEASONS.None end -- season lights, snow, song and countdown only exist while the Season theme is selected (applies on next load)
 Theme.Accent = ACCENTS[Saved.accent][2]
 Theme.Green = Color3.fromRGB(40, 170, 90)
 Theme.Gold = Color3.fromRGB(255, 200, 70)
@@ -411,6 +413,7 @@ end
 -- picture icons: a few icons are real images packed into the script. The hub saves each one as a file once
 -- and loads it from there (needs an executor that can load files as pictures; otherwise the drawn icon is used).
 local imgIcon
+local B64DECODE
 do
 local IMG_ICONS = { -- the Headless Hub icon pack (bold white outline PNGs, 64x64, made to stay bright at tile size)
     gear = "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",
@@ -443,6 +446,7 @@ local function b64decode(data)
     end
     return table.concat(out)
 end
+B64DECODE = b64decode
 imgIcon = function(name)
     if imgCache[name] ~= nil then return imgCache[name] or nil end
     imgCache[name] = false
@@ -1504,31 +1508,47 @@ end
 -- HH logo (replaces the old robot icon): red disc, white H H with a gold outline and a Santa hat
 LogoGrad.Enabled = false
 onAccent(function(a) Logo.BackgroundColor3 = a end) -- the ring follows your theme colour
-LogoInner.BackgroundColor3 = Color3.fromRGB(22, 23, 28)
+LogoInner.BackgroundColor3 = Color3.fromRGB(40, 42, 50) -- dark glass tile
 for _, c in ipairs(LogoInner:GetChildren()) do if c:IsA("UIGradient") then c.Enabled = false end end
 LogoIcon.Visible = false
-local LOGO_IMAGE = "" -- optional: paste an uploaded Roblox image id here (e.g. "rbxassetid://123456789") to show the exact PNG instead of the drawn logo
+local LOGO_IMAGE = "" -- optional: paste an uploaded Roblox image id here (e.g. "rbxassetid://123456789") to use that instead of the built-in logo
+local LOGO_PNG = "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Qwh56cUXLlw4F8ei2WpihCkhECEueBCE9Vq9UChsbW/v7e05jquk1EBL8yqk63nVapULbjHLEExd+8EYAAARGh8bP3fu/Nkz5/r6+yxGa/WaEGKw0z8yOiKlXl15srr62HUT58+fX15e3tnbIRBC23GSXn8+n8cEAwD68n0npk987/2/jKLQslIm5B6upHumCJlVCiEty7aYjQmhlBqLtm3btm2gwUD/QCaTcRzn1KnZ1994s1AohkG49PChH/qM0nw+PzExOTNzYnJq6vz5c/VG4969ew8fLkmlhJAAAIE4ZbRaKTPKsPEIhEypiBAaGx+bPTmXzWbb7daPf/LDg4NS4PuGJ7Usa2Rk9PKzz549cz7m8f3799qtVjaXy6QyJJPKjI2OZrJZA3Ed1z0xPc15fOPmB47jaFN8myyEUC8iIuM6uWzuT//0T6emp6WQGuh2q9NsNSvl6t7ebhxzz/P8wG82mhPjE+1254ev/ujRoyVMULl80Om045gLIbRWju2MjI5euvjsZz/72U984iWLWdevX+dxrIF2HKfTbodh6DgOABAhqLVGCI+NjY+NTiitlpYWd3Z22u2WSfqG/dIASCkePXr0+puvjwwP//bnX3Fdb3t7u1AsZLM58qUvfwkjVDo4sGxLa93f35dKpf7u1R8Ui4VUMimOjhcghCE+DBiUUvIv/uW/vHr1GiHkzkd3y5WD0dGx+XSqL58XgtfrjWTKgwB2fL+/r397Z7fRqGugyuVqq9mMRayElEoqqRpRVK1VHz5c/O53/903v/kn3/zWH6czaS640ppgUtjfsx3HsphSWmuVz/eNjY0LIZYeLRYK+1JKjLFJaUoqpbvFIoLQti0b2uXywb//99958cVPMsaqtUrH75DhoaG9vT3XcRzHyWVzWuulpaW33nrDsR2lNDxOriCEIMIYWYwFQfBHf/gnoyMT/9v/+r/bDpsYn3j77bc2nz7NZjK5XH5+fv53fue3R0dHOZdyv/j2L35169atSrXcbrXCMOitVEmlTAGMIGSMcSFc16WEJhPJOIoxxmEQKKUymbSUimDSPzBg2+7e7u5B+YALbts251xKKYSQWgPDaajeGwCMOSigbt54/8LFy0DpMArIyupjmzHHcdPpdDqdev+DD95599elg5LrOFJKcIiTD4MwIlqDkZHhL335Kz/7+c82N9eq9frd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" -- the Headless Hub logo art (80x80 PNG, exactly 2x the 40px slot so it stays crisp)
+local function embeddedLogo() -- written to a file and loaded with getcustomasset, like the tab icons; nil if the executor can't
+    local loadAsset = getcustomasset or getsynasset
+    if not (loadAsset and writefile and B64DECODE) then return nil end
+    local id
+    pcall(function() writefile("HeadlessHub_logo2.png", B64DECODE(LOGO_PNG)) id = loadAsset("HeadlessHub_logo2.png") end)
+    return id
+end
 do
     local art = new("Frame", { Name = "HHLogo", Position = UDim2.fromOffset(1, 1), Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, Active = false, Parent = LogoInner })
-    if LOGO_IMAGE ~= "" then
-        new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = LOGO_IMAGE, ScaleType = Enum.ScaleType.Fit, Parent = art })
+    local logoId = (LOGO_IMAGE ~= "" and LOGO_IMAGE) or embeddedLogo()
+    if logoId then
+        art.Position, art.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(40, 40)
+        art.ClipsDescendants = true
+        new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = art })
+        new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = logoId, ScaleType = Enum.ScaleType.Stretch, Active = false, Parent = art })
     else
-        -- "headless" mark: a bold glass H with its head floating free above it (a ring in your theme colour).
+        -- headless figure: dark body with a glowing glass edge, and its square head floating free above it.
         -- Only whole-pixel, unrotated frames, so it stays crisp and never shimmers on hover.
-        local function bar(x, y, w, h)
-            return new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromRGB(244, 246, 252), BorderSizePixel = 0, Parent = art },
-                { new("UICorner", { CornerRadius = UDim.new(0, 2) }), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 184, 204)) }) })
+        local function part(x, y, w, h, r)
+            return new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromRGB(10, 10, 12), BorderSizePixel = 0, Parent = art },
+                { new("UICorner", { CornerRadius = UDim.new(0, r) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
         end
-        bar(9, 18, 7, 17)   -- left stem
-        bar(22, 18, 7, 17)  -- right stem
-        bar(16, 25, 6, 4)   -- crossbar
-        local head = new("Frame", { Position = UDim2.fromOffset(15, 6), Size = UDim2.fromOffset(8, 8), BackgroundTransparency = 0.75, BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = art },
-            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Accent, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
-        onAccent(function(a) head.BackgroundColor3 = a head.UIStroke.Color = a:Lerp(Color3.new(1, 1, 1), 0.2) end)
-        if not SZN.off then -- Santa hat sits on the floating head, only with the Season theme
-            new("Frame", { Position = UDim2.fromOffset(15, 2), Size = UDim2.fromOffset(8, 5), BackgroundColor3 = Color3.fromRGB(214, 36, 50), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 3) }) })
-            new("Frame", { Position = UDim2.fromOffset(14, 6), Size = UDim2.fromOffset(10, 2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 1) }) })
-            new("Frame", { Position = UDim2.fromOffset(23, 1), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        part(11, 23, 16, 13, 3)  -- torso
+        part(6, 24, 5, 11, 2)    -- left arm
+        part(27, 24, 5, 11, 2)   -- right arm
+        part(16, 20, 6, 3, 1)    -- neck stump
+        local head = new("Frame", { Position = UDim2.fromOffset(11, 3), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromRGB(214, 218, 228), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = art },
+            { new("UICorner", { CornerRadius = UDim.new(0, 3) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+              new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.35) }) })
+        new("Frame", { Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = Color3.fromRGB(14, 14, 17), BorderSizePixel = 0, Parent = head }, { new("UICorner", { CornerRadius = UDim.new(0, 1) }) })
+        if not SZN_REAL.off then -- Santa hat sits on the floating head, only with the Season theme (switches live)
+            local hatParts = {}
+            hatParts[1] = new("Frame", { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(12, 5), BackgroundColor3 = Color3.fromRGB(214, 36, 50), BorderSizePixel = 0, ZIndex = 3, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 3) }) })
+            hatParts[2] = new("Frame", { Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(18, 3), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 1) }) })
+            hatParts[3] = new("Frame", { Position = UDim2.fromOffset(23, 0), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 4, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            onAccent(function() local on = seasonOn() for _, f in ipairs(hatParts) do f.Visible = on end end)
         end
     end
 end
@@ -1635,10 +1655,10 @@ local PanelScale = new("UIScale", { Parent = Panel })
     end)
 end)()
 ;(function() -- twinkling christmas lights across the top of the panel
-    if SZN.off then return end -- season lights only while the Season theme is on
-    local cols = SZN.lights
+    if SZN_REAL.off then return end -- season lights only while the Season theme is on (switches live)
+    local cols = SZN_REAL.lights
     local bulbs = {}
-    new("Frame", { Position = UDim2.new(0, 10, 0, 3), Size = UDim2.new(1, -20, 0, 1), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, ZIndex = 40, Parent = Panel })
+    local pwire = new("Frame", { Position = UDim2.new(0, 10, 0, 3), Size = UDim2.new(1, -20, 0, 1), BackgroundColor3 = SZN_REAL.wire, BorderSizePixel = 0, ZIndex = 40, Parent = Panel })
     for i = 1, 14 do
         local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new((i - 0.5) / 14, 0, 0, 3 + (i % 2) * 2), Size = UDim2.fromOffset(5, 7),
             BackgroundColor3 = cols[(i - 1) % 4 + 1], BorderSizePixel = 0, ZIndex = 41, Parent = Panel }, { corner(3) })
@@ -1647,7 +1667,12 @@ end)()
     bind(RunService.RenderStepped, function()
         if not Panel.Visible then return end
         local t = tick()
-        for i, b in ipairs(bulbs) do b.BackgroundTransparency = (math.sin(t * 3 + i * 1.7) + 1) * 0.3 end
+        local on = seasonOn()
+        if pwire then pwire.Visible = on end
+        for i, b in ipairs(bulbs) do
+            b.Visible = on
+            b.BackgroundTransparency = (math.sin(t * 3 + i * 1.7) + 1) * 0.3
+        end
     end)
 end)()
 local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
@@ -1718,15 +1743,19 @@ local function fitPanel()
 end
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
+local PanelCloseId = 0
 local function closePanel()
     if not PanelOpen then return end
     PanelOpen = false
     CurrentTab = nil
     refreshTabs()
     play("close")
-    tw(Panel, 0.22, { Position = panelPos(24) })
-    tw(PanelScale, 0.22, { Scale = 0.9 })
-    task.delay(0.26, function() if not PanelOpen then Panel.Visible = false end end)
+    PanelCloseId = (PanelCloseId or 0) + 1
+    local myClose = PanelCloseId
+    -- quick, snappy close: short ease-in (no long Quint tail), hidden for real right after
+    tw(Panel, 0.12, { Position = panelPos(14) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+    tw(PanelScale, 0.12, { Scale = 0.94 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+    task.delay(0.13, function() if not PanelOpen and PanelCloseId == myClose then Panel.Visible = false end end)
 end
 local function openTab(id)
     if CurrentTab == id and PanelOpen then closePanel() return end
@@ -1806,7 +1835,8 @@ function SB.moveSel()
     end
 end
 
-local ICON_C = Color3.fromRGB(232, 235, 244) -- light icons on the dark bar -- dark slate icons read clearly on the light glass
+local ICON_C = Color3.fromRGB(232, 235, 244) -- light icons on the dark bar (re-tinted by the theme below)
+local GlassTint = Color3.new(1, 1, 1)         -- tab glass / outline / glow tint (follows the theme) -- dark slate icons read clearly on the light glass
 local Order = {}
 local x = 64
 local Dividers = {}
@@ -1848,8 +1878,9 @@ for _, t in ipairs(TABS) do
             tw(glow, 0.3, { BackgroundTransparency = hov and 0.85 or 1 })
             tw(glow.UIStroke, 0.25, { Transparency = hov and 0.55 or 1 })
             tw(glowOuter, 0.4, { BackgroundTransparency = hov and 0.92 or 1 })
-            tw(btn, 0.22, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = active and 1 or (hov and 0.72 or 0.86) })
-            tw(bst, 0.22, { Color = Color3.new(1, 1, 1), Transparency = active and 1 or (hov and 0.35 or 0.7) })
+            glow.BackgroundColor3, glow.UIStroke.Color, glowOuter.BackgroundColor3 = GlassTint, GlassTint, GlassTint
+            tw(btn, 0.22, { BackgroundColor3 = GlassTint, BackgroundTransparency = active and 1 or (hov and 0.72 or 0.86) })
+            tw(bst, 0.22, { Color = GlassTint, Transparency = active and 1 or (hov and 0.35 or 0.7) })
             paint(ic, active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or ICON_C, 0.22) -- bright white, your colour when the tab is open
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
@@ -1874,11 +1905,30 @@ for _, t in ipairs(TABS) do
         x = x + 40 + GAP
     end
 end
+local DockClock
+local function applyBarTheme(a) -- THEME → the whole bar: charcoal glass tinted with the theme colour, light tinted icons so they stay readable on every theme
+    local on = Saved.accent ~= 1 -- Default stays neutral charcoal
+    Side.BackgroundColor3 = on and Color3.fromRGB(30, 31, 36):Lerp(a, 0.24) or Color3.fromRGB(30, 31, 36)
+    GlassTint = on and a:Lerp(Color3.new(1, 1, 1), 0.35) or Color3.new(1, 1, 1)
+    ICON_C = a:Lerp(Color3.new(1, 1, 1), on and 0.8 or 0.92)
+    local ds = Side:FindFirstChildOfClass("UIStroke")
+    if ds then ds.Color = GlassTint end
+    local sh = Side:FindFirstChild("GlassShine")
+    if sh then sh.BackgroundColor3 = GlassTint end
+    for _, d in ipairs(Dividers) do d.BackgroundColor3 = ICON_C end
+    if DockClock then
+        DockClock.BackgroundColor3 = GlassTint
+        local cs = DockClock:FindFirstChildOfClass("UIStroke") if cs then cs.Color = GlassTint end
+        if DockClock:FindFirstChild("T") then DockClock.T.TextColor3 = ICON_C DockClock.S.TextColor3 = ICON_C:Lerp(Color3.fromRGB(30, 31, 36), 0.35) end
+    end
+end
+onAccent(applyBarTheme)
 onAccent(function() refreshTabs() end)
-local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.7),
+DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.7),
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.3) }) })
 label(DockClock, "", 15, ICON_C, Enum.Font.GothamBlack, { Name = "T", Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
 label(DockClock, "", 10, Color3.fromRGB(170, 176, 195), Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+applyBarTheme(Theme.Accent)
 task.spawn(function()
     while Gui.Parent do
         DockClock.T.Text = (os.date("%I:%M"):gsub("^0", ""))
@@ -1912,7 +1962,7 @@ bind(RunService.RenderStepped, function()
         SB.dockLit = inside
         tw(Side, 0.35, { BackgroundTransparency = inside and 0.05 or 0.12 })
         local ds = Side:FindFirstChildOfClass("UIStroke")
-        if ds then tw(ds, 0.3, { Color = Color3.new(1, 1, 1), Transparency = inside and 0.5 or 0.7 }) end
+        if ds then tw(ds, 0.3, { Color = GlassTint, Transparency = inside and 0.5 or 0.7 }) end
     end
     local xx = 64
     local now = tick()
@@ -1957,8 +2007,8 @@ bind(RunService.RenderStepped, function()
     end
 end)
 
-if not SZN.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
-    local SNOW = SZN.cap or Color3.fromRGB(245, 248, 255)
+if not SZN_REAL.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
+    local SNOW = SZN_REAL.cap or Color3.fromRGB(245, 248, 255)
     local cap = new("Frame", { Position = UDim2.fromOffset(14, -5), Size = UDim2.new(1, -28, 0, 9), BackgroundColor3 = SNOW, BorderSizePixel = 0, ZIndex = 1, Parent = SideWrap }, { corner(5) })
     for _, p in ipairs({ { 0.06, 8 }, { 0.22, 12 }, { 0.41, 9 }, { 0.6, 13 }, { 0.78, 9 }, { 0.94, 7 } }) do
         new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(p[1], 0, 0, 1), Size = UDim2.fromOffset(p[2] + 10, p[2]), BackgroundColor3 = SNOW,
@@ -1967,8 +2017,8 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
     for _, p in ipairs({ 0.15, 0.5, 0.85 }) do -- little drips
         new("Frame", { Position = UDim2.new(p, 0, 1, -2), Size = UDim2.fromOffset(4, 7), BackgroundColor3 = SNOW, BorderSizePixel = 0, ZIndex = 1, Parent = cap }, { corner(2) })
     end
-    cap.Visible = SZN.cap ~= nil
-    local cols = SZN.lights
+    cap.Visible = SZN_REAL.cap ~= nil and seasonOn()
+    local cols = SZN_REAL.lights
     local bulbs = {}
     local n = 14
     for i = 1, n do
@@ -1976,17 +2026,17 @@ if not SZN.off then -- snow piled on the dock (Christmas) + a string of season l
         local sag = math.sin(fx * math.pi * 3) * 3
         local bb = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(fx, 0, 1, 7 + sag), Size = UDim2.fromOffset(6, 9),
             BackgroundColor3 = cols[(i - 1) % #cols + 1], BorderSizePixel = 0, ZIndex = 2, Parent = SideWrap }, { corner(3) })
-        new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(4, 3), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, Parent = bb })
+        new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.fromOffset(4, 3), BackgroundColor3 = SZN_REAL.wire, BorderSizePixel = 0, Parent = bb })
         bulbs[i] = bb
     end
     bind(RunService.RenderStepped, function()
         local t = tick()
-        local show = not SB.Collapsed
+        local show = not SB.Collapsed and seasonOn()
         for i, bb in ipairs(bulbs) do
             bb.Visible = show
             bb.BackgroundTransparency = (math.sin(t * 2.6 + i * 2.1) + 1) * 0.3
         end
-        cap.Visible = show and SZN.cap ~= nil
+        cap.Visible = show and SZN_REAL.cap ~= nil
     end)
 end
 do -- shrink the dock on narrow screens
@@ -6628,7 +6678,7 @@ end
     end
     local THEMES = {
         owner        = { label = "Owner", grad = seq(C3(235, 40, 60), WHITE, C3(235, 40, 60)), bg = C3(40, 10, 16), fx = "snow", emoji = "👑" },
-        classic      = { label = "Classic", grad = seq(C3(30, 30, 34), C3(205, 205, 212), C3(30, 30, 34)), bg = C3(9, 9, 11), fx = "snow", emoji = "❄️",
+        classic      = { label = "Classic", grad = seq(C3(30, 30, 34), C3(205, 205, 212), C3(30, 30, 34)), bg = C3(9, 9, 11), emoji = "✨",
                          tag = seq(C3(150, 150, 158), WHITE, C3(150, 150, 158)) },
         christmas    = { label = "Christmas", grad = seq(C3(215, 35, 50), WHITE, C3(40, 170, 90), C3(215, 35, 50)), bg = C3(26, 8, 10), fx = "snow", emoji = "🎄" },
         fall         = { label = "Fall", grad = seq(C3(225, 105, 30), C3(255, 205, 95), C3(150, 65, 25)), bg = C3(34, 16, 6), fx = "leaves", emoji = "🍂",
@@ -6639,6 +6689,11 @@ end
         user         = { label = "Hub User", grad = seq(C3(120, 120, 130), WHITE, C3(120, 120, 130)), bg = C3(22, 22, 27) },
     }
     local THEME_ORDER = { "classic", "christmas", "fall", "thanksgiving", "summer" }
+    -- the default hub-user nametag follows YOUR hub theme (live): tinted card, border and ring in the theme colour
+    onAccent(function(a)
+        THEMES.user.grad = seq(a:Lerp(C3(0, 0, 0), 0.25), a:Lerp(WHITE, 0.7), a:Lerp(C3(0, 0, 0), 0.25))
+        THEMES.user.bg = C3(20, 21, 26):Lerp(a, 0.22)
+    end)
 
     -- custom profile pictures from any image link (PNG or JPG). Roblox can't load web images directly,
     -- so each hub user's executor downloads it once, saves it as a file and loads that file as the picture.
@@ -6770,7 +6825,7 @@ end
     end
     local function build(plr, head, hum, theme, name, role)
         local S = THEMES[theme]
-        local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") }
+        local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") .. (theme == "user" and ("|" .. tostring(Saved.accent) .. tostring(seasonOn())) or "") }
         local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(240, 72), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
             AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
         t.bb = bb
@@ -6847,7 +6902,7 @@ end
             local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
             local t = Tags[plr]
             if want then
-                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") then
+                if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") .. (theme == "user" and ("|" .. tostring(Saved.accent) .. tostring(seasonOn())) or "") then
                     removeTag(plr)
                     build(plr, head, hum, theme, name, role)
                     t = Tags[plr]
