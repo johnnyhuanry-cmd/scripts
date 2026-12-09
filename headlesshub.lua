@@ -1454,10 +1454,10 @@ SB.tabIndex = {}
 for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabIndex[t.id] = i end end
 
 local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -160), BackgroundTransparency = 1, Parent = Gui })
-local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(246, 249, 255), BackgroundTransparency = 0.5, ClipsDescendants = false, Parent = SideWrap }, {
-    corner(24), stroke(Color3.new(1, 1, 1), 1, 0.35),
-    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(215, 224, 242)),
-        Transparency = NumberSequence.new(0, 0.2) }), -- liquid glass: frosted tint, a little clearer toward the bottom
+local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(30, 31, 36), BackgroundTransparency = 0.12, ClipsDescendants = false, Parent = SideWrap }, {
+    corner(24), stroke(Color3.new(1, 1, 1), 1, 0.7),
+    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215)),
+        Transparency = NumberSequence.new(0, 0.1) }), -- liquid glass: frosted tint, a little clearer toward the bottom
 })
 new("Frame", { Name = "GlassShine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.new(1, -36, 0, 1), -- soft specular edge along the top
     BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3, Parent = Side }, {
@@ -1503,8 +1503,8 @@ if false then -- santa hat (removed: no seasonal decor on the top bar)
 end
 -- HH logo (replaces the old robot icon): red disc, white H H with a gold outline and a Santa hat
 LogoGrad.Enabled = false
-Logo.BackgroundColor3 = Color3.fromRGB(232, 168, 48)
-LogoInner.BackgroundColor3 = Color3.fromRGB(128, 16, 32)
+onAccent(function(a) Logo.BackgroundColor3 = a end) -- the ring follows your theme colour
+LogoInner.BackgroundColor3 = Color3.fromRGB(22, 23, 28)
 for _, c in ipairs(LogoInner:GetChildren()) do if c:IsA("UIGradient") then c.Enabled = false end end
 LogoIcon.Visible = false
 local LOGO_IMAGE = "" -- optional: paste an uploaded Roblox image id here (e.g. "rbxassetid://123456789") to show the exact PNG instead of the drawn logo
@@ -1513,13 +1513,22 @@ do
     if LOGO_IMAGE ~= "" then
         new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = LOGO_IMAGE, ScaleType = Enum.ScaleType.Fit, Parent = art })
     else
-        -- plain text + whole-pixel, unrotated frames only, so nothing shimmers when the mouse moves
-        new("TextLabel", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 3), BackgroundTransparency = 1, Text = "HH", TextSize = 20, Font = Enum.Font.GothamBlack,
-            TextColor3 = Color3.fromRGB(250, 251, 255), Parent = art }, { new("UIStroke", { Color = Color3.fromRGB(232, 168, 48), Thickness = 1.5 }) })
-        if not SZN.off then -- Santa hat only with the Season theme
-        new("Frame", { Position = UDim2.fromOffset(21, 3), Size = UDim2.fromOffset(13, 7), BackgroundColor3 = Color3.fromRGB(214, 36, 50), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 4) }) })
-        new("Frame", { Position = UDim2.fromOffset(19, 9), Size = UDim2.fromOffset(17, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
-        new("Frame", { Position = UDim2.fromOffset(32, 1), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        -- "headless" mark: a bold glass H with its head floating free above it (a ring in your theme colour).
+        -- Only whole-pixel, unrotated frames, so it stays crisp and never shimmers on hover.
+        local function bar(x, y, w, h)
+            return new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromRGB(244, 246, 252), BorderSizePixel = 0, Parent = art },
+                { new("UICorner", { CornerRadius = UDim.new(0, 2) }), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 184, 204)) }) })
+        end
+        bar(9, 18, 7, 17)   -- left stem
+        bar(22, 18, 7, 17)  -- right stem
+        bar(16, 25, 6, 4)   -- crossbar
+        local head = new("Frame", { Position = UDim2.fromOffset(15, 6), Size = UDim2.fromOffset(8, 8), BackgroundTransparency = 0.75, BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = art },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Accent, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+        onAccent(function(a) head.BackgroundColor3 = a head.UIStroke.Color = a:Lerp(Color3.new(1, 1, 1), 0.2) end)
+        if not SZN.off then -- Santa hat sits on the floating head, only with the Season theme
+            new("Frame", { Position = UDim2.fromOffset(15, 2), Size = UDim2.fromOffset(8, 5), BackgroundColor3 = Color3.fromRGB(214, 36, 50), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 3) }) })
+            new("Frame", { Position = UDim2.fromOffset(14, 6), Size = UDim2.fromOffset(10, 2), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 1) }) })
+            new("Frame", { Position = UDim2.fromOffset(23, 1), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         end
     end
 end
@@ -1797,22 +1806,22 @@ function SB.moveSel()
     end
 end
 
-local ICON_C = Color3.fromRGB(88, 96, 114) -- dark slate icons read clearly on the light glass
+local ICON_C = Color3.fromRGB(232, 235, 244) -- light icons on the dark bar -- dark slate icons read clearly on the light glass
 local Order = {}
 local x = 64
 local Dividers = {}
 for _, t in ipairs(TABS) do
     if t == "divider" then
-        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 4, MID), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(60, 68, 90), BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = Side },
+        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 4, MID), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(200, 205, 220), BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = Side },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         Dividers[#Dividers + 1] = d
         Order[#Order + 1] = { d = d }
         x = x + 8 + GAP
     else
         local b = { hovered = false, s = 1, baseX = x }
-        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 22, MID), Size = UDim2.fromOffset(44, 44),
-            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.62, Parent = Side }, { corner(14) })
-        local bst = stroke(Color3.new(1, 1, 1), 1, 0.4)
+        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 20, MID), Size = UDim2.fromOffset(40, 40),
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14) })
+        local bst = stroke(Color3.new(1, 1, 1), 1, 0.7)
         bst.Parent = btn
         new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 225)),
             Transparency = NumberSequence.new(0, 0.3), Parent = btn }) -- glass sheen: lighter at the top
@@ -1836,12 +1845,12 @@ for _, t in ipairs(TABS) do
         glow.BackgroundColor3, glow.UIStroke.Color, glowOuter.BackgroundColor3 = Color3.new(1, 1, 1), Color3.new(1, 1, 1), Color3.new(1, 1, 1)
         function b.refresh(hov)
             local active = CurrentTab == t.id and PanelOpen
-            tw(glow, 0.3, { BackgroundTransparency = hov and 0.55 or 1 })
+            tw(glow, 0.3, { BackgroundTransparency = hov and 0.85 or 1 })
             tw(glow.UIStroke, 0.25, { Transparency = hov and 0.55 or 1 })
-            tw(glowOuter, 0.4, { BackgroundTransparency = hov and 0.78 or 1 })
-            tw(btn, 0.22, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = active and 1 or (hov and 0.3 or 0.62) })
-            tw(bst, 0.22, { Color = Color3.new(1, 1, 1), Transparency = active and 1 or (hov and 0.1 or 0.4) })
-            paint(ic, active and Theme.Accent:Lerp(Color3.new(0, 0, 0), 0.3) or ICON_C, 0.22) -- bright white, your colour when the tab is open
+            tw(glowOuter, 0.4, { BackgroundTransparency = hov and 0.92 or 1 })
+            tw(btn, 0.22, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = active and 1 or (hov and 0.72 or 0.86) })
+            tw(bst, 0.22, { Color = Color3.new(1, 1, 1), Transparency = active and 1 or (hov and 0.35 or 0.7) })
+            paint(ic, active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or ICON_C, 0.22) -- bright white, your colour when the tab is open
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
         btn.MouseLeave:Connect(function() b.hovered = false b.refresh(false) hideTip() end)
@@ -1862,14 +1871,14 @@ for _, t in ipairs(TABS) do
         b.mag = { Scale = 1 }
         TabBtns[t.id] = b
         Order[#Order + 1] = { b = b }
-        x = x + 44 + GAP
+        x = x + 40 + GAP
     end
 end
 onAccent(function() refreshTabs() end)
-local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.62, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.4),
+local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.7),
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.3) }) })
 label(DockClock, "", 15, ICON_C, Enum.Font.GothamBlack, { Name = "T", Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
-label(DockClock, "", 10, Color3.fromRGB(70, 78, 100), Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+label(DockClock, "", 10, Color3.fromRGB(170, 176, 195), Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
 task.spawn(function()
     while Gui.Parent do
         DockClock.T.Text = (os.date("%I:%M"):gsub("^0", ""))
@@ -1879,7 +1888,7 @@ task.spawn(function()
 end)
 local FULL_W = x + 80 -- length of the bar (left to right)
 local FULL_H = DOCK_H
-for _, it in ipairs(Order) do if it.b then it.b.baseRel = it.b.baseX + 22 - FULL_W / 2 end end
+for _, it in ipairs(Order) do if it.b then it.b.baseRel = it.b.baseX + 20 - FULL_W / 2 end end
 local ExpBtn = new("Frame", { Visible = false, Parent = Side })
 local ExpIc = ExpBtn
 local _unused = ExpIc
@@ -1901,9 +1910,9 @@ bind(RunService.RenderStepped, function()
     local inside = m.Y > top - 10 and m.Y < top + SideWrap.AbsoluteSize.Y + 10 and m.X > left - 20 and m.X < left + SideWrap.AbsoluteSize.X + 20
     if inside ~= SB.dockLit then
         SB.dockLit = inside
-        tw(Side, 0.35, { BackgroundTransparency = inside and 0.4 or 0.5 })
+        tw(Side, 0.35, { BackgroundTransparency = inside and 0.05 or 0.12 })
         local ds = Side:FindFirstChildOfClass("UIStroke")
-        if ds then tw(ds, 0.3, { Color = Color3.new(1, 1, 1), Transparency = inside and 0.2 or 0.35 }) end
+        if ds then tw(ds, 0.3, { Color = Color3.new(1, 1, 1), Transparency = inside and 0.5 or 0.7 }) end
     end
     local xx = 64
     local now = tick()
@@ -1920,22 +1929,21 @@ bind(RunService.RenderStepped, function()
             if b.hovered then target = 1 end -- only the tab under the mouse grows
             b.k = (b.k or 0) + (target - (b.k or 0)) * (1 - math.exp(-dtH * 14))
             if b.k < 0.003 then b.k = 0 elseif b.k > 0.997 then b.k = 1 end
-            local zoom = 1 + 0.28 * b.k
-            local w = 44 * zoom
-            b.btn.ZIndex = b.k > 0.02 and 6 or 1
+            local zoom = 1 + 0.2 * b.k -- 40px tabs, 6px gaps: a 48px tab still clears a 40px neighbour (46px between centres) even mid-hand-off
+            local w = 40 * zoom
             local hop = 0
             if b.hopT then
                 local k = (now - b.hopT) / 0.45
                 if k < 1 then hop = math.sin(k * math.pi) * 5 else b.hopT = nil end
             end
             b.btn.Size = UDim2.fromOffset(w, w)
-            b.btn.Position = UDim2.fromOffset(math.floor(xx + 22 + 0.5), b.k == 0 and math.floor(MID - hop + 0.5) or (MID - hop - b.k * 3))
+            b.btn.Position = UDim2.fromOffset(math.floor(xx + 20 + 0.5), b.k == 0 and math.floor(MID - hop + 0.5) or (MID - hop - b.k * 3))
             b.icScale.Scale = b.base * zoom
             if b.hovered and Tip.Visible then -- keep the name label floating under the hovered icon, below the lights
                 local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
                 Tip.Position = UDim2.fromOffset(ap.X - gp.X + as.X / 2, top + SideWrap.AbsoluteSize.Y + 28 * scale)
             end
-            xx = xx + 44 + GAP
+            xx = xx + 40 + GAP
         end
     end
     DockClock.Position = UDim2.fromOffset(xx + 2, 13)
