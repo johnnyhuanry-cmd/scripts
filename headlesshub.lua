@@ -114,8 +114,10 @@ local ACCENTS = {
     { "Snow",    Color3.fromRGB(225, 225, 235) },
 }
 if SZN.accent then table.insert(ACCENTS, 1, { SEASON, SZN.accent, SZN.flow2, season = true }) end
-if Saved.themeSeason ~= SEASON then Saved.accent = 1 Saved.themeSeason = SEASON end -- a new season puts everyone on its theme once
+table.insert(ACCENTS, 1, { "Default", Color3.fromRGB(150, 160, 185) }) -- #1 = Default: neutral, no season decoration. The season theme (if any) is #2.
+if Saved.themeV ~= 2 then Saved.accent = 1 Saved.themeV = 2 end -- everyone starts on Default once; after that they keep what they pick
 if not ACCENTS[Saved.accent] then Saved.accent = 1 end
+if not ACCENTS[Saved.accent].season then SZN = SEASONS.None end -- season lights, snow, song and countdown only exist while the Season theme is selected (applies on next load)
 Theme.Accent = ACCENTS[Saved.accent][2]
 Theme.Green = Color3.fromRGB(40, 170, 90)
 Theme.Gold = Color3.fromRGB(255, 200, 70)
@@ -1514,9 +1516,11 @@ do
         -- plain text + whole-pixel, unrotated frames only, so nothing shimmers when the mouse moves
         new("TextLabel", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 3), BackgroundTransparency = 1, Text = "HH", TextSize = 20, Font = Enum.Font.GothamBlack,
             TextColor3 = Color3.fromRGB(250, 251, 255), Parent = art }, { new("UIStroke", { Color = Color3.fromRGB(232, 168, 48), Thickness = 1.5 }) })
+        if not SZN.off then -- Santa hat only with the Season theme
         new("Frame", { Position = UDim2.fromOffset(21, 3), Size = UDim2.fromOffset(13, 7), BackgroundColor3 = Color3.fromRGB(214, 36, 50), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 4) }) })
         new("Frame", { Position = UDim2.fromOffset(19, 9), Size = UDim2.fromOffset(17, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
         new("Frame", { Position = UDim2.fromOffset(32, 1), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        end
     end
 end
 bind(RunService.RenderStepped, function()
@@ -1622,7 +1626,7 @@ local PanelScale = new("UIScale", { Parent = Panel })
     end)
 end)()
 ;(function() -- twinkling christmas lights across the top of the panel
-    if true then return end -- disabled: no seasonal lights on the panel
+    if SZN.off then return end -- season lights only while the Season theme is on
     local cols = SZN.lights
     local bulbs = {}
     new("Frame", { Position = UDim2.new(0, 10, 0, 3), Size = UDim2.new(1, -20, 0, 1), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, ZIndex = 40, Parent = Panel })
@@ -1776,8 +1780,7 @@ local GAP = 6
 local Sel = new("Frame", { Name = "Sel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, { corner(14) })
 local SelBar = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(0, 4),
     BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Sel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-Sel.BackgroundColor3 = Color3.new(1, 1, 1)
-onAccent(function(a) SelBar.BackgroundColor3 = a end)
+onAccent(function(a) Sel.BackgroundColor3 = a SelBar.BackgroundColor3 = a end)
 function SB.moveSel()
     local b = PanelOpen and CurrentTab and TabBtns[CurrentTab]
     if b and not SB.Collapsed then
@@ -1786,7 +1789,7 @@ function SB.moveSel()
             Sel.BackgroundTransparency = 1
             SelBar.Size = UDim2.fromOffset(0, 4)
         end
-        tw(Sel, 0.3, { BackgroundTransparency = 0.45 })
+        tw(Sel, 0.3, { BackgroundTransparency = 0.7 })
         tw(SelBar, 0.45, { Size = UDim2.fromOffset(18, 4) }, Enum.EasingStyle.Back)
     else
         tw(Sel, 0.2, { BackgroundTransparency = 1 })
@@ -1838,7 +1841,7 @@ for _, t in ipairs(TABS) do
             tw(glowOuter, 0.4, { BackgroundTransparency = hov and 0.78 or 1 })
             tw(btn, 0.22, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = active and 1 or (hov and 0.3 or 0.62) })
             tw(bst, 0.22, { Color = Color3.new(1, 1, 1), Transparency = active and 1 or (hov and 0.1 or 0.4) })
-            paint(ic, active and Theme.Accent or ICON_C, 0.22) -- bright white, your colour when the tab is open
+            paint(ic, active and Theme.Accent:Lerp(Color3.new(0, 0, 0), 0.3) or ICON_C, 0.22) -- bright white, your colour when the tab is open
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
         btn.MouseLeave:Connect(function() b.hovered = false b.refresh(false) hideTip() end)
@@ -1847,7 +1850,7 @@ for _, t in ipairs(TABS) do
             hideTip()
             local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 20),
                 BackgroundTransparency = 1, Parent = btn }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-                new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2.5, Transparency = 0.1 }) })
+                new("UIStroke", { Color = Theme.Accent, Thickness = 2.5, Transparency = 0.1 }) })
             tw(ring, 0.45, { Size = UDim2.fromOffset(64, 64) })
             tw(ring.UIStroke, 0.45, { Transparency = 1, Thickness = 0.5 })
             task.delay(0.46, function() ring:Destroy() end)
@@ -1946,7 +1949,7 @@ bind(RunService.RenderStepped, function()
     end
 end)
 
-if false then -- (disabled: top bar is liquid glass only) snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
+if not SZN.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
     local SNOW = SZN.cap or Color3.fromRGB(245, 248, 255)
     local cap = new("Frame", { Position = UDim2.fromOffset(14, -5), Size = UDim2.new(1, -28, 0, 9), BackgroundColor3 = SNOW, BorderSizePixel = 0, ZIndex = 1, Parent = SideWrap }, { corner(5) })
     for _, p in ipairs({ { 0.06, 8 }, { 0.22, 12 }, { 0.41, 9 }, { 0.6, 13 }, { 0.78, 9 }, { 0.94, 7 } }) do
@@ -2886,13 +2889,16 @@ local Commands = {
     end })
     add({ name = "hidehub", desc = "Hide the hub (press your key to show)", run = function() if SB.setVisible then SB.setVisible(false) end end })
     add({ name = "unload", desc = "Turn everything off & remove the hub", alias = { "destroy" }, run = function() if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end end })
-    add({ name = "theme", usage = "color", arg = "value", desc = "season, violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
+    add({ name = "theme", usage = "color", arg = "value", desc = "default, season, violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
         a = a:lower()
         for i, c in ipairs(ACCENTS) do
             if c[1]:lower():sub(1, #a) == a then setAccent(i) notify("Theme", c[1]) return end
         end
-        if a == "season" then setAccent(1) notify("Theme", ACCENTS[1][1]) return end
-        notify("Unknown color", "Try season, violet, crimson, ocean, mint, amber or snow")
+        if a == "season" then
+            for i, c in ipairs(ACCENTS) do if c.season then setAccent(i) notify("Theme", c[1] .. " · reload the hub to see the decorations") return end end
+        end
+        if a == "default" then setAccent(1) notify("Theme", "Default") return end
+        notify("Unknown color", "Try default, season, violet, crimson, ocean, mint, amber or snow")
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
     if State.ADMINS[LP.UserId] then
@@ -8024,7 +8030,7 @@ do
     addMotes(splash, 128, 14)
     local title = label(splash, "HEADLESS HUB", 28, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Center })
     local tg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 35, 50)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Theme.Green) }), Parent = title })
-    label(splash, "🎄 Merry Christmas, " .. LP.DisplayName .. "! 🎄", 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    label(splash, (SZN.off and "Welcome, " or (SZN.greet .. ", ")) .. LP.DisplayName .. (SZN.off and "" or "!"), 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
     local track = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(1, -80, 0, 4), BackgroundColor3 = Theme.Card2, Parent = splash }, { corner(2) })
     track.Size = UDim2.new(1, -80, 0, 8)
     local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, Parent = track }, { corner(4) })
