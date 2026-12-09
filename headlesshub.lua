@@ -1453,11 +1453,15 @@ for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabI
 
 local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -160), BackgroundTransparency = 1, Parent = Gui })
 new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.new(1, 14, 1, 14),
-    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, ZIndex = 0, Parent = SideWrap }, { corner(34) })
-local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.08, ClipsDescendants = false, Parent = SideWrap }, {
-    corner(24), stroke(Theme.Stroke, 1, 0.1),
-    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 170, 185)) }),
+    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.85, ZIndex = 0, Parent = SideWrap }, { corner(34) })
+local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(235, 240, 255), BackgroundTransparency = 0.72, ClipsDescendants = false, Parent = SideWrap }, {
+    corner(24), stroke(Color3.new(1, 1, 1), 1, 0.55),
+    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 198, 220)),
+        Transparency = NumberSequence.new(0, 0.25) }), -- liquid glass: frosted tint, a little clearer toward the bottom
 })
+new("Frame", { Name = "GlassShine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.new(1, -36, 0, 1), -- soft specular edge along the top
+    BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3, Parent = Side }, {
+    new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
 
 -- logo
 local Logo, LogoScale, LogoIcon, HubTitle, HubVer
@@ -1490,7 +1494,7 @@ local haloGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = 
 local spark = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(29, 6), Size = UDim2.fromOffset(3.5, 3.5), Rotation = 45,
     BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = LogoIcon })
 onAccent(function(a) haloStroke.Color = a haloGlow.BackgroundColor3 = a end)
-do -- santa hat floating with the halo
+if false then -- santa hat (removed: no seasonal decor on the top bar)
     local hat = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(8, 2), Size = UDim2.fromOffset(20, 15), Rotation = 14, BackgroundTransparency = 1, Parent = halo })
     new("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(14, 10), BackgroundColor3 = Color3.fromRGB(210, 30, 45), BorderSizePixel = 0, Parent = hat }, { corner(6) })
     new("Frame", { Position = UDim2.fromOffset(11, 0), Size = UDim2.fromOffset(8, 6), Rotation = 35, BackgroundColor3 = Color3.fromRGB(210, 30, 45), BorderSizePixel = 0, Parent = hat }, { corner(3) })
@@ -1600,7 +1604,7 @@ local PanelScale = new("UIScale", { Parent = Panel })
     end)
 end)()
 ;(function() -- twinkling christmas lights across the top of the panel
-    if SZN.off then return end
+    if true then return end -- disabled: no seasonal lights on the panel
     local cols = SZN.lights
     local bulbs = {}
     new("Frame", { Position = UDim2.new(0, 10, 0, 3), Size = UDim2.new(1, -20, 0, 1), BackgroundColor3 = SZN.wire, BorderSizePixel = 0, ZIndex = 40, Parent = Panel })
@@ -1784,10 +1788,11 @@ for _, t in ipairs(TABS) do
     else
         local b = { hovered = false, s = 1, baseX = x }
         local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 22, MID), Size = UDim2.fromOffset(44, 44),
-            BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
-        local bst = stroke(Theme.Stroke, 1, 0.5)
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.84, Parent = Side }, { corner(14) })
+        local bst = stroke(Color3.new(1, 1, 1), 1, 0.65)
         bst.Parent = btn
-        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 172, 186)), Parent = btn }) -- glass sheen: lighter at the top
+        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 225)),
+            Transparency = NumberSequence.new(0, 0.3), Parent = btn }) -- glass sheen: lighter at the top
         local ic = makeIcon(t.icon, btn, 27, Color3.new(1, 1, 1)) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
         ic.Position = UDim2.fromScale(0.5, 0.5)
         -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
@@ -1811,8 +1816,8 @@ for _, t in ipairs(TABS) do
             tw(glow, 0.25, { BackgroundTransparency = hov and 0.72 or 1 })
             tw(glow.UIStroke, 0.25, { Transparency = hov and 0.55 or 1 })
             tw(glowOuter, 0.3, { BackgroundTransparency = hov and 0.88 or 1 })
-            tw(btn, 0.22, { BackgroundColor3 = hov and Theme.Card2 or Theme.Card, BackgroundTransparency = active and 1 or (hov and 0 or 0.35) })
-            tw(bst, 0.22, { Color = hov and Theme.Accent or Theme.Stroke, Transparency = active and 1 or (hov and 0.2 or 0.5) })
+            tw(btn, 0.22, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = active and 1 or (hov and 0.68 or 0.84) })
+            tw(bst, 0.22, { Color = Color3.new(1, 1, 1), Transparency = active and 1 or (hov and 0.35 or 0.65) })
             paint(ic, active and Theme.Accent or Color3.new(1, 1, 1), 0.22) -- bright white, your colour when the tab is open
         end
         btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
@@ -1838,7 +1843,8 @@ for _, t in ipairs(TABS) do
     end
 end
 onAccent(function() refreshTabs() end)
-local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.35, Parent = Side }, { corner(14) })
+local DockClock = new("Frame", { Position = UDim2.fromOffset(x + 2, 13), Size = UDim2.fromOffset(74, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.84, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.65),
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.3) }) })
 label(DockClock, "", 15, Theme.Text, Enum.Font.GothamBlack, { Name = "T", Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
 label(DockClock, "", 10, Theme.Sub, Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
 task.spawn(function()
@@ -1868,9 +1874,9 @@ bind(RunService.RenderStepped, function()
     local inside = m.Y > top - 10 and m.Y < top + SideWrap.AbsoluteSize.Y + 10 and m.X > left - 20 and m.X < left + SideWrap.AbsoluteSize.X + 20
     if inside ~= SB.dockLit then
         SB.dockLit = inside
-        tw(Side, 0.3, { BackgroundColor3 = inside and Theme.Card or Theme.Bar })
+        tw(Side, 0.3, { BackgroundTransparency = inside and 0.62 or 0.72 })
         local ds = Side:FindFirstChildOfClass("UIStroke")
-        if ds then tw(ds, 0.3, { Color = inside and Theme.Accent or Theme.Stroke, Transparency = inside and 0.45 or 0.1 }) end
+        if ds then tw(ds, 0.3, { Color = Color3.new(1, 1, 1), Transparency = inside and 0.35 or 0.55 }) end
     end
     local xx = 64
     local now = tick()
@@ -1909,7 +1915,7 @@ bind(RunService.RenderStepped, function()
     end
 end)
 
-if not SZN.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
+if false then -- (disabled: top bar is liquid glass only) snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
     local SNOW = SZN.cap or Color3.fromRGB(245, 248, 255)
     local cap = new("Frame", { Position = UDim2.fromOffset(14, -5), Size = UDim2.new(1, -28, 0, 9), BackgroundColor3 = SNOW, BorderSizePixel = 0, ZIndex = 1, Parent = SideWrap }, { corner(5) })
     for _, p in ipairs({ { 0.06, 8 }, { 0.22, 12 }, { 0.41, 9 }, { 0.6, 13 }, { 0.78, 9 }, { 0.94, 7 } }) do
