@@ -1452,8 +1452,6 @@ SB.tabIndex = {}
 for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabIndex[t.id] = i end end
 
 local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -160), BackgroundTransparency = 1, Parent = Gui })
-new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 4), Size = UDim2.new(1, 14, 1, 14),
-    BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.85, ZIndex = 0, Parent = SideWrap }, { corner(34) })
 local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(235, 240, 255), BackgroundTransparency = 0.72, ClipsDescendants = false, Parent = SideWrap }, {
     corner(24), stroke(Color3.new(1, 1, 1), 1, 0.55),
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 198, 220)),
@@ -1500,6 +1498,37 @@ if false then -- santa hat (removed: no seasonal decor on the top bar)
     new("Frame", { Position = UDim2.fromOffset(11, 0), Size = UDim2.fromOffset(8, 6), Rotation = 35, BackgroundColor3 = Color3.fromRGB(210, 30, 45), BorderSizePixel = 0, Parent = hat }, { corner(3) })
     new("Frame", { Position = UDim2.fromOffset(16, -3), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     new("Frame", { Position = UDim2.fromOffset(1, 11), Size = UDim2.fromOffset(18, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { corner(2) })
+end
+-- HH logo (replaces the old robot icon): red disc, white H H with a gold outline and a Santa hat
+LogoGrad.Enabled = false
+Logo.BackgroundColor3 = Color3.fromRGB(232, 168, 48)
+LogoInner.BackgroundColor3 = Color3.fromRGB(128, 16, 32)
+for _, c in ipairs(LogoInner:GetChildren()) do if c:IsA("UIGradient") then c.Enabled = false end end
+LogoIcon.Visible = false
+local LOGO_IMAGE = "" -- optional: paste an uploaded Roblox image id here (e.g. "rbxassetid://123456789") to show the exact PNG instead of the drawn logo
+do
+    local art = new("Frame", { Name = "HHLogo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(39, 39), BackgroundTransparency = 1, Parent = LogoInner })
+    if LOGO_IMAGE ~= "" then
+        new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = LOGO_IMAGE, ScaleType = Enum.ScaleType.Fit, Parent = art })
+    else
+        local GOLD = Color3.fromRGB(232, 168, 48)
+        local function bar(x, y, w, h)
+            return new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Color3.fromRGB(246, 248, 252), BorderSizePixel = 0, Parent = art },
+                { new("UIStroke", { Color = GOLD, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+                  new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 200, 214)) }) })
+        end
+        bar(7, 13, 6, 21)   -- left stem
+        bar(16.5, 13, 6, 21) -- middle stem
+        bar(26, 13, 6, 21)  -- right stem
+        bar(12, 22, 5, 5)   -- crossbars
+        bar(22, 22, 5, 5)
+        local hat = new("Frame", { Position = UDim2.fromOffset(22, 1), Size = UDim2.fromOffset(17, 14), Rotation = 12, BackgroundTransparency = 1, Parent = art })
+        local RED = Color3.fromRGB(214, 36, 50)
+        new("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(11, 8), BackgroundColor3 = RED, BorderSizePixel = 0, Parent = hat }, { corner(5) })
+        new("Frame", { Position = UDim2.fromOffset(9, 0), Size = UDim2.fromOffset(6, 5), Rotation = 35, BackgroundColor3 = RED, BorderSizePixel = 0, Parent = hat }, { corner(2) })
+        new("Frame", { Position = UDim2.fromOffset(12, -2), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        new("Frame", { Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(14, 4), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = hat }, { corner(2) })
+    end
 end
 bind(RunService.RenderStepped, function()
     local t = tick()
