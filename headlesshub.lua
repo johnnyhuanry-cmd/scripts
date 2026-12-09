@@ -1525,9 +1525,9 @@ do
     local logoId = (LOGO_IMAGE ~= "" and LOGO_IMAGE) or embeddedLogo()
     if logoId then
         art.Position, art.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(40, 40)
-        art.ClipsDescendants = true
-        new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = art })
-        new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = logoId, ScaleType = Enum.ScaleType.Stretch, Active = false, Parent = art })
+        -- (a UICorner on a plain frame doesn't round its children, so the picture gets its own full-circle corner)
+        new("ImageLabel", { Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.fromRGB(12, 12, 14), BackgroundTransparency = 0, BorderSizePixel = 0,
+            Image = logoId, ScaleType = Enum.ScaleType.Fit, Active = false, Parent = art }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
     else
         -- headless figure: dark body with a glowing glass edge, and its square head floating free above it.
         -- Only whole-pixel, unrotated frames, so it stays crisp and never shimmers on hover.
@@ -1536,8 +1536,8 @@ do
                 { new("UICorner", { CornerRadius = UDim.new(0, r) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.55, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
         end
         part(11, 23, 16, 13, 3)  -- torso
-        part(6, 24, 5, 11, 2)    -- left arm
-        part(27, 24, 5, 11, 2)   -- right arm
+        part(7, 24, 4, 9, 2)    -- left arm
+        part(27, 24, 4, 9, 2)   -- right arm
         part(16, 20, 6, 3, 1)    -- neck stump
         local head = new("Frame", { Position = UDim2.fromOffset(11, 3), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromRGB(214, 218, 228), BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = art },
             { new("UICorner", { CornerRadius = UDim.new(0, 3) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
