@@ -549,6 +549,11 @@ local State = { FlySpeed = 70 }
 ------------------------------------------------------------------ admins + ban check (runs before the hub builds anything)
 local ADMINS = { [9755612419] = "Owner", [7379437318] = "Co-Owner" }
 State.ADMINS = ADMINS
+-- OWNER ANNOUNCEMENTS (!globalmessage) -- easy settings:
+State.OWNER_BADGE = utf8.char(0xE000)   -- <<< the icon next to the owner's name (nametag, Hub Users list, announcement banner). 0xE000 = Roblox verified badge, 0xE001 = Roblox Premium icon, or any emoji in quotes like "\u{1F451}". "" = no badge
+State.OWNER_NAME  = "Trey"         -- <<< the name shown on announcement banners
+State.ANNOUNCE_URL = "https://headlesshub-keys.johnnyhuanry.workers.dev"   -- your Cloudflare Worker (same one as the key system)
+State.ADMIN_TOKEN_FILE = "HeadlessHub_admintoken.txt"   -- owner only: your secret token can be saved in this file (see KEYSYSTEM_SETUP.md)
 State.BAN_TOPIC = "https://ntfy.sh/hh5tags9755612419"
 function State.showBan(b)
     local sg = Instance.new("ScreenGui")
@@ -3311,6 +3316,8 @@ local Commands = {
         local secret = "🔒 Secret · only you and the " .. (LP.UserId == 9755612419 and "co-owner" or "owner") .. " can see this · "
         add({ name = "nametag", desc = secret .. "Nametag Studio", alias = { "studio" }, run = function() if State.openStudio then State.openStudio() end end })
         add({ name = "ban", desc = secret .. "ban someone", run = function() if State.openBan then State.openBan() end end })
+        add({ name = "globalmessage", usage = "message", arg = "value", desc = secret .. "announce to every hub user (needs your admin token)", alias = { "gm", "announce" },
+            run = function(a) if State.sendAnnouncement then State.sendAnnouncement(a) end end })
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
         if State.syncNow then State.syncNow() end
@@ -3343,6 +3350,151 @@ local Commands = {
         if ok and res then copy(tostring(res)) notify(a .. " =", tostring(res) .. "  (copied)") else notify("Calc", "Couldn't solve that") end
     end })
 end)()
+
+------------------------------------------------------------------ OWNER ANNOUNCEMENTS (!globalmessage)
+-- Everyone running the hub polls the Worker for the owner's latest announcement and shows it as a banner.
+-- Only someone holding the secret ADMIN token can publish one (the Worker checks it), so nobody can fake it from the script.
+do
+    local HS = game:GetService("HttpService")
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    local MAXLEN = 200
+    local base = tostring(State.ANNOUNCE_URL or ""):gsub("/+$", "")
+
+    local function clean(t) -- plain text only: no control characters, one line, max 200 characters
+        t = tostring(t or ""):gsub("%c", " "):gsub("%s+", " ")
+        t = t:gsub("^ ", ""):gsub(" $", "")
+        if utf8.len(t) == nil then t = t:gsub("[\128-\255]", "?") end
+        if utf8.len(t) > MAXLEN then t = t:sub(1, utf8.offset(t, MAXLEN + 1) - 1) end
+        return t
+    end
+
+    ---------------------------------------------------------------- the banner everyone sees
+    local Holder = new("Frame", { Name = "Announcements", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(440, 10),
+        BackgroundTransparency = 1, ZIndex = 60, Parent = Gui }, {
+        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+    local shown = 0
+    local function show(text)
+        text = clean(text)
+        if text == "" then return end
+        shown = shown + 1
+        local W = 440
+        local ts = game:GetService("TextService")
+        local okS, sz = pcall(function() return ts:GetTextSize(text, 14, Enum.Font.GothamMedium, Vector2.new(W - 36, 10000)) end)
+        local th = okS and sz.Y or 34
+        local H = 34 + th + 16
+        local dur = math.clamp(6 + #text / 14, 8, 22)
+        local gold = Theme.Gold
+        local wrap = new("Frame", { Size = UDim2.fromOffset(W, 0), BackgroundTransparency = 1, LayoutOrder = shown, ZIndex = 60, Parent = Holder })
+        local card = new("CanvasGroup", { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, -24), GroupTransparency = 1,
+            BackgroundColor3 = Theme.Card, ZIndex = 60, Parent = wrap }, { corner(14) })
+        new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(70, 52, 14), Theme.Card), Rotation = 90, Transparency = NumberSequence.new(0.55, 0.9), Parent = card })
+        new("Frame", { Name = "Border", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 61, Parent = card },
+            { corner(13), new("UIStroke", { Color = gold, Thickness = 1.5, Transparency = 0.1 }) })
+        new("Frame", { Size = UDim2.new(0, 3, 0, 20), Position = UDim2.fromOffset(10, 9), BackgroundColor3 = gold, BorderSizePixel = 0, ZIndex = 62, Parent = card }, { corner(2) })
+        local who = tostring(State.OWNER_NAME or "Owner")
+        local badge = tostring(State.OWNER_BADGE or "")
+        label(card, badge ~= "" and (who .. " " .. badge) or who, 15, gold, Enum.Font.GothamBlack,
+            { Position = UDim2.fromOffset(22, 9), Size = UDim2.new(1, -150, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 62 })
+        label(card, "ANNOUNCEMENT", 10, Theme.Sub, Enum.Font.GothamBold,
+            { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(110, 14), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 62 })
+        label(card, text, 14, Theme.Text, Enum.Font.GothamMedium,
+            { Position = UDim2.fromOffset(18, 34), Size = UDim2.fromOffset(W - 36, th), TextWrapped = true, RichText = false, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 62 })
+        local bar = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = gold,
+            BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 63, Parent = card })
+        local closed = false
+        local function close()
+            if closed then return end
+            closed = true
+            tw(card, 0.35, { Position = UDim2.fromOffset(0, -24), GroupTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+            task.wait(0.25)
+            tw(wrap, 0.3, { Size = UDim2.fromOffset(W, 0) })
+            task.wait(0.32)
+            wrap:Destroy()
+        end
+        local click = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 70, Parent = card })
+        click.MouseButton1Click:Connect(function() task.spawn(close) end)  -- click the banner to dismiss it early
+        tw(wrap, 0.35, { Size = UDim2.fromOffset(W, H) })
+        tw(card, 0.55, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, Enum.EasingStyle.Back)
+        tw(bar, dur, { Size = UDim2.new(0, 0, 0, 3) }, Enum.EasingStyle.Linear)
+        play("on")
+        task.delay(dur, function() pcall(close) end)
+    end
+    State.showAnnouncement = show
+
+    ---------------------------------------------------------------- everyone: check for a new announcement
+    local seen, first = nil, true
+    local function poll()
+        local url = base .. "/announce?_=" .. os.time() .. math.random(1000, 9999)
+        local body
+        if REQ then
+            local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
+            if ok and type(res) == "table" and (tonumber(res.StatusCode) or 200) == 200 and type(res.Body) == "string" then body = res.Body end
+        end
+        if not body then
+            local ok, b = pcall(function() return game:HttpGet(url) end)
+            if ok and type(b) == "string" then body = b end
+        end
+        if not body then return end
+        local ok, d = pcall(function() return HS:JSONDecode(body) end)
+        if not ok or type(d) ~= "table" or d.ok ~= true then return end
+        if d.none or type(d.id) ~= "string" or type(d.text) ~= "string" then first = false return end
+        if d.id == seen then return end
+        -- on joining, ignore announcements that are already old; only brand-new ones pop up
+        local old = first and (tonumber(d.ageSec) or 999) > 20
+        first, seen = false, d.id
+        if not old then show(d.text) end
+    end
+    State.pollAnnouncements = function() task.spawn(pcall, poll) end
+    if base ~= "" and not base:find("YOUR%-SUBDOMAIN") then
+        task.spawn(function()
+            task.wait(2 + math.random() * 4)
+            while Gui.Parent do
+                pcall(poll)
+                task.wait(25 + math.random() * 10)   -- ~every 30s, spread out so servers aren't all hit at once
+            end
+        end)
+    end
+
+    ---------------------------------------------------------------- owner only: publish one
+    local function getToken()
+        local t = ENV.HH_ADMIN_TOKEN
+        if type(t) ~= "string" or t == "" then
+            t = nil
+            pcall(function()
+                local f = State.ADMIN_TOKEN_FILE
+                if isfile and readfile and isfile(f) then t = readfile(f) end
+            end)
+        end
+        t = tostring(t or ""):gsub("%s+", "")
+        return t
+    end
+    State.sendAnnouncement = function(text)
+        if not State.ADMINS[LP.UserId] then return end -- (the Worker checks the token too, this is just so nobody else even tries)
+        text = clean(text)
+        if text == "" then notify("Announcement", "Type a message after !globalmessage", 4) return end
+        local token = getToken()
+        if token == "" then
+            notify("Admin token needed", "Set your token once (see KEYSYSTEM_SETUP.md, step 'Announcements'). It is never stored in the shared script.", 8)
+            return
+        end
+        if not REQ then notify("Can't send", "Your executor doesn't support web requests (needs request / http_request).", 6) return end
+        task.spawn(function()
+            local ok, res = pcall(REQ, { Url = base .. "/admin/announce", Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["x-admin-token"] = token },
+                Body = HS:JSONEncode({ text = text }) })
+            if not ok or type(res) ~= "table" then notify("Announcement failed", "Couldn't reach the server.", 5) return end
+            local code = tonumber(res.StatusCode) or 0
+            local d = {}
+            pcall(function() d = HS:JSONDecode(res.Body) end)
+            if code == 200 and d.ok then
+                notify("📣 Announcement sent", "Every hub user will see it within ~30 seconds.", 5)
+                State.pollAnnouncements()
+            elseif code == 401 then notify("Wrong admin token", "That token doesn't match the one in Cloudflare.", 6)
+            elseif code == 429 then notify("Slow down", "Wait " .. tostring(d.retryInSeconds or 10) .. "s between announcements.", 4)
+            else notify("Announcement failed", "Server said " .. tostring(code) .. " " .. tostring(d.reason or ""), 6) end
+        end)
+    end
+end
 
 local function findCommand(c)
     if c == "" then return nil end
@@ -7084,7 +7236,7 @@ end
     State.urlPic, State.picFor = urlPic, picFor
 
     -- what tag should this person have? -> theme, top line, bottom line
-    local function tagFor(uid, display)
+    local function tagBase(uid, display)
         local g = Saved.tags[tostring(uid)]
         if g and not g.off then
             local th = THEMES[g.th or ""] and g.th or (uid == OWNER_ID and "owner" or "classic")
@@ -7095,6 +7247,13 @@ end
         if uid == OWNER_ID then return "owner", display, "Owner" end
         if State.ADMINS[uid] then return "owner", display, State.ADMINS[uid] end
         return "user", display, "Hub User"
+    end
+    -- the owner's badge emoji goes right after their name (State.OWNER_BADGE at the top of the script)
+    local function tagFor(uid, display)
+        local th, n, r = tagBase(uid, display)
+        local badge = State.OWNER_BADGE
+        if uid == OWNER_ID and type(badge) == "string" and badge ~= "" then n = n .. " " .. badge end
+        return th, n, r
     end
 
     -- the tag card (world tags + studio preview)
