@@ -4,7 +4,7 @@
     Commands work from the Commands tab or chat: !shaders !hide !unhide !to ...
 ]]
 
--- Wait until the game has fully loaded. Auto-execute and key systems (like Panda) can start the hub
+-- Wait until the game has fully loaded. Auto-execute can start the hub
 -- while you're still on the loading screen, before your character, camera and players exist.
 pcall(function()
     if not game:IsLoaded() then game.Loaded:Wait() end
@@ -13,6 +13,346 @@ pcall(function()
     local t0 = tick()
     while not workspace.CurrentCamera and tick() - t0 < 10 do task.wait() end
 end)
+
+------------------------------------------------------------------ KEY SYSTEM (custom, no third-party service)
+-- Runs BEFORE the hub builds anything. If the key is wrong the hub simply never loads.
+-- Everything lives inside this one do-block, so it adds nothing to the hub's own variables.
+--
+--  HOW KEYS ARE CHECKED
+--    "list"   : the script downloads a plain text file (KeyListUrl) and looks for the typed key in it.
+--               Simplest setup — a raw GitHub / Pastebin / any raw text link. Keys are visible to anyone
+--               who finds that link, so treat it as a casual gate.
+--    "worker" : the script asks your own Cloudflare Worker (WorkerUrl). Keys stay private on the server,
+--               can expire, and can be locked to the first Roblox account that uses them.
+--               Ready-made code: headlesshub/keysystem/worker.js (setup steps in KEYSYSTEM_SETUP.md).
+--
+--  KEY LIST FORMAT (one key per line, only used in "list" mode):
+--      KEY                         works forever, any account
+--      KEY | 2027-01-31            stops working after that date (UTC, end of day)
+--      KEY | 2027-01-31 | 12345    same, and ONLY Roblox UserId 12345 can use it
+--      KEY | never | 12345         never expires, locked to UserId 12345
+--      # lines starting with # are notes and are ignored
+--
+--  Users can also pre-fill their key:   getgenv().Key = "THEIR-KEY"   (before the loadstring line)
+do
+    local KEY_CONFIG = {
+        Enabled      = true,                        -- false = no key screen at all (hub loads straight away)
+        Mode         = "list",                      -- "list" or "worker"
+        KeyListUrl   = "https://raw.githubusercontent.com/YOUR-USERNAME/YOUR-REPO/main/keys.txt", -- list mode
+        WorkerUrl    = "https://headlesshub-keys.YOUR-SUBDOMAIN.workers.dev/check",                -- worker mode
+        GetKeyUrl    = "",                          -- link copied by the "Get Key" button (Discord invite, site...). "" hides the button
+        SaveKey      = true,                        -- remember a valid key on this device (needs writefile)
+        SaveFile     = "HeadlessHub_key.txt",
+        MaxAttempts  = 5,                           -- wrong tries before a short cooldown
+        CooldownSecs = 30,
+        BypassUserIds = { [9755612419] = true, [7379437318] = true }, -- these accounts skip the key screen (owners). Remove if you don't want it.
+        Title        = "HEADLESS HUB",
+        Subtitle     = "Enter your key to continue",
+    }
+    if not KEY_CONFIG.Enabled then
+        -- key system switched off
+    else
+        local Players_, TweenService_, UIS_, HttpService_ = game:GetService("Players"), game:GetService("TweenService"), game:GetService("UserInputService"), game:GetService("HttpService")
+        local LP_ = Players_.LocalPlayer
+        local env_ = (getgenv and getgenv()) or _G
+        local REQ_ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+
+        -- ---- pure helpers (also unit-tested outside Roblox) -------- KS_PURE_BEGIN
+        local function ks_trim(s) return (tostring(s or ""):gsub("^[%s\239\187\191]+", ""):gsub("%s+$", "")) end
+        -- days since 1970-01-01 for a calendar date (UTC, no timezone surprises)
+        local function ks_days(y, m, d)
+            y = m <= 2 and y - 1 or y
+            local era = math.floor(y / 400)
+            local yoe = y - era * 400
+            local doy = math.floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+            local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+            return era * 146097 + doe - 719468
+        end
+        -- "2027-01-31" -> unix time of the END of that day (UTC). nil if it isn't a date (= never expires)
+        local function ks_expiry(s)
+            s = ks_trim(s)
+            local y, m, d = s:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)")
+            if not y then return nil end
+            return ks_days(tonumber(y), tonumber(m), tonumber(d)) * 86400 + 86399
+        end
+        -- body of the key list + the typed key -> ok, reason ("invalid" | "expired" | "wrong_user"), expiryUnix
+        local function ks_check_list(body, typed, uid, now)
+            typed = ks_trim(typed)
+            if typed == "" then return false, "invalid" end
+            local found
+            for line in tostring(body):gmatch("[^\r\n]+") do
+                local ln = ks_trim(line)
+                if ln ~= "" and ln:sub(1, 1) ~= "#" then
+                    local k, exp, who = ln:match("^([^|]*)|?([^|]*)|?([^|]*)")
+                    if ks_trim(k) == typed then
+                        local expAt = ks_expiry(exp)
+                        local lock = tonumber(ks_trim(who))
+                        if expAt and now > expAt then
+                            found = found or { expired = true }
+                        elseif lock and uid ~= lock then
+                            found = found or { wrong = true }
+                        else
+                            return true, nil, expAt
+                        end
+                    end
+                end
+            end
+            if found and found.expired then return false, "expired" end
+            if found and found.wrong then return false, "wrong_user" end
+            return false, "invalid"
+        end
+        -- KS_PURE_END
+
+        local MESSAGES = {
+            invalid    = "That key isn't valid. Double-check it and try again.",
+            expired    = "This key has expired. Get a new one to keep using the hub.",
+            wrong_user = "This key belongs to a different Roblox account.",
+            network    = "Couldn't reach the key server. Check your connection and try again.",
+            config     = "The key system isn't set up yet (the owner needs to set the key URL at the top of the script).",
+            empty      = "Type your key in the box first.",
+            cooldown   = "Too many wrong tries. Wait %ds, then try again.",
+        }
+
+        local function http_get(url)
+            url = url .. (url:find("?", 1, true) and "&" or "?") .. "_=" .. os.time() .. math.random(1000, 9999)
+            if REQ_ then
+                local ok, res = pcall(REQ_, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
+                if ok and type(res) == "table" then
+                    local code = tonumber(res.StatusCode) or 200
+                    if code >= 200 and code < 300 and type(res.Body) == "string" then return res.Body end
+                    return nil, code
+                end
+            end
+            local ok, body = pcall(function() return game:HttpGet(url) end)
+            if ok and type(body) == "string" then return body end
+            return nil, 0
+        end
+
+        local function validate(key)
+            key = ks_trim(key)
+            if key == "" then return false, "empty" end
+            local uid = LP_.UserId
+            if KEY_CONFIG.Mode == "worker" then
+                local url = KEY_CONFIG.WorkerUrl
+                if not url or url == "" or url:find("YOUR%-SUBDOMAIN") then return false, "config" end
+                local body = http_get(url .. (url:find("?", 1, true) and "&" or "?") .. "key=" .. HttpService_:UrlEncode(key) .. "&uid=" .. uid)
+                if not body then return false, "network" end
+                local ok, data = pcall(function() return HttpService_:JSONDecode(body) end)
+                if not ok or type(data) ~= "table" then return false, "network" end
+                if data.ok == true then return true, nil, data.expires and ks_expiry(tostring(data.expires)) end
+                local r = tostring(data.reason or "invalid")
+                if r == "revoked" then r = "invalid" end
+                return false, MESSAGES[r] and r or "invalid"
+            end
+            local url = KEY_CONFIG.KeyListUrl
+            if not url or url == "" or url:find("YOUR%-USERNAME") then return false, "config" end
+            local body = http_get(url)
+            if not body or #body == 0 then return false, "network" end
+            if body:sub(1, 15):lower():find("<!doctype") or body:sub(1, 6):lower() == "<html>" then return false, "network" end -- got a web page, not the list
+            return ks_check_list(body, key, uid, os.time())
+        end
+
+        local function readSaved()
+            local ok, v = pcall(function()
+                if isfile and readfile and isfile(KEY_CONFIG.SaveFile) then return readfile(KEY_CONFIG.SaveFile) end
+            end)
+            return ok and v and ks_trim(v) or nil
+        end
+        local function writeSaved(k)
+            if not KEY_CONFIG.SaveKey then return end
+            pcall(function() if writefile then writefile(KEY_CONFIG.SaveFile, k) end end)
+        end
+        local function clearSaved()
+            pcall(function()
+                if delfile and isfile and isfile(KEY_CONFIG.SaveFile) then delfile(KEY_CONFIG.SaveFile)
+                elseif writefile then writefile(KEY_CONFIG.SaveFile, "") end
+            end)
+        end
+
+        local passed = false
+        if KEY_CONFIG.BypassUserIds and KEY_CONFIG.BypassUserIds[LP_.UserId] then
+            passed = true
+        else
+            local pre = env_.Key or env_.key or env_.script_key
+            local startKey = (pre ~= nil and pre ~= "") and ks_trim(pre) or readSaved()
+            if startKey == "" then startKey = nil end
+
+            -- ---------------------------------------------------------- the key screen (liquid glass, matches the dock)
+            local WHITE = Color3.new(1, 1, 1)
+            local GOOD, BAD, SUB = Color3.fromRGB(70, 200, 125), Color3.fromRGB(230, 75, 85), Color3.fromRGB(160, 162, 175)
+            local function mk(class, props, kids)
+                local o = Instance.new(class)
+                for k, v in pairs(props or {}) do if k ~= "Parent" then o[k] = v end end
+                for _, c in ipairs(kids or {}) do c.Parent = o end
+                if props and props.Parent then o.Parent = props.Parent end
+                return o
+            end
+            local function rnd(r) return mk("UICorner", { CornerRadius = UDim.new(0, r) }) end
+            local function line(c, t, tr) return mk("UIStroke", { Color = c, Thickness = t, Transparency = tr, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+            local function twn(o, t, p, style, dir) local tw_ = TweenService_:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), p) tw_:Play() return tw_ end
+
+            local W, H = 420, 332
+            local sg = mk("ScreenGui", { Name = "HH_Key_" .. math.random(100000, 999999), ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1001, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+            pcall(function() if syn and syn.protect_gui then syn.protect_gui(sg) end sg.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+            if not sg.Parent then sg.Parent = LP_:WaitForChild("PlayerGui") end
+
+            local dim = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = sg })
+            local card = mk("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H),
+                BackgroundColor3 = Color3.fromRGB(30, 31, 36), BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = sg }, {
+                rnd(24), line(WHITE, 1, 0.7),
+                mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215)), Transparency = NumberSequence.new(0, 0.1) }),
+            })
+            local scale = mk("UIScale", { Scale = 0.9, Parent = card })
+            mk("Frame", { Name = "GlassShine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.new(1, -36, 0, 1),
+                BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3, Parent = card }, {
+                mk("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+
+            local function txt(text, y, h, size, color, font, parent)
+                return mk("TextLabel", { BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color, Font = font or Enum.Font.GothamMedium,
+                    Position = UDim2.fromOffset(24, y), Size = UDim2.new(1, -48, 0, h), TextXAlignment = Enum.TextXAlignment.Center,
+                    TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, Parent = parent or card })
+            end
+            -- header (drag the card by it)
+            local head = mk("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 92), Active = true, Parent = card })
+            txt(KEY_CONFIG.Title, 26, 28, 22, Color3.fromRGB(240, 240, 246), Enum.Font.GothamBold, head)
+            txt(KEY_CONFIG.Subtitle, 56, 18, 13, SUB, Enum.Font.Gotham, head)
+            mk("Frame", { Position = UDim2.fromOffset(24, 92), Size = UDim2.new(1, -48, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = card })
+
+            txt("LICENSE KEY", 106, 14, 10, SUB, Enum.Font.GothamBold, card).TextXAlignment = Enum.TextXAlignment.Left
+            local inputBox = mk("Frame", { Position = UDim2.fromOffset(24, 126), Size = UDim2.new(1, -48, 0, 44), BackgroundColor3 = Color3.fromRGB(14, 14, 18), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = card }, { rnd(12) })
+            local inStroke = line(WHITE, 1, 0.8) inStroke.Parent = inputBox
+            local input = mk("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Text = startKey or "", PlaceholderText = "Paste your key here",
+                PlaceholderColor3 = Color3.fromRGB(110, 112, 124), TextColor3 = Color3.fromRGB(240, 240, 246), TextSize = 15, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = inputBox })
+            local status = txt("", 178, 34, 12, SUB, Enum.Font.GothamMedium, card)
+
+            local function button(text, x, y, w, h, solid)
+                local b = mk("TextButton", { AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = text, TextSize = solid and 15 or 13,
+                    Font = Enum.Font.GothamBold, TextColor3 = solid and Color3.fromRGB(20, 21, 26) or Color3.fromRGB(225, 226, 234),
+                    BackgroundColor3 = solid and Color3.fromRGB(240, 242, 250) or Color3.fromRGB(255, 255, 255), BackgroundTransparency = solid and 0.04 or 0.9,
+                    BorderSizePixel = 0, Parent = card }, { rnd(12) })
+                if not solid then line(WHITE, 1, 0.78).Parent = b end
+                local base = b.BackgroundTransparency
+                b.MouseEnter:Connect(function() twn(b, 0.15, { BackgroundTransparency = solid and 0 or 0.8 }) end)
+                b.MouseLeave:Connect(function() twn(b, 0.15, { BackgroundTransparency = base }) end)
+                return b
+            end
+            local FULL = W - 48
+            local verifyBtn = button("Verify Key", 24, 218, FULL, 44, true)
+            local hasGet = KEY_CONFIG.GetKeyUrl and KEY_CONFIG.GetKeyUrl ~= ""
+            local halfW = (FULL - 10) / 2
+            local getBtn = hasGet and button("Get Key", 24, 274, halfW, 36, false) or nil
+            local closeBtn = hasGet and button("Close", 24 + halfW + 10, 274, halfW, 36, false) or button("Close", 24, 274, FULL, 36, false)
+
+            -- dragging
+            do
+                local drag, startPos, startMouse
+                head.InputBegan:Connect(function(i)
+                    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+                        drag, startMouse, startPos = true, i.Position, card.Position
+                    end
+                end)
+                UIS_.InputChanged:Connect(function(i)
+                    if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+                        local d = i.Position - startMouse
+                        card.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+                    end
+                end)
+                UIS_.InputEnded:Connect(function(i)
+                    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
+                end)
+            end
+
+            twn(dim, 0.4, { BackgroundTransparency = 0.45 })
+            twn(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+
+            local function setStatus(text, color) status.Text = text status.TextColor3 = color or SUB end
+            local function shake()
+                task.spawn(function()
+                    local p = card.Position
+                    for _, dx in ipairs({ 10, -10, 6, -6, 0 }) do
+                        card.Position = UDim2.new(p.X.Scale, p.X.Offset + dx, p.Y.Scale, p.Y.Offset)
+                        task.wait(0.04)
+                    end
+                    card.Position = p
+                end)
+                inStroke.Color = BAD
+                task.delay(1.2, function() if inStroke.Parent then inStroke.Color = WHITE end end)
+            end
+
+            local done, busy, fails, lockUntil = false, false, 0, 0
+            local function finish(ok)
+                if done then return end
+                passed, done = ok, true
+                if ok then
+                    inStroke.Color = GOOD
+                    verifyBtn.Text = "✓  Verified"
+                    task.wait(0.55)
+                end
+                twn(dim, 0.3, { BackgroundTransparency = 1 })
+                twn(scale, 0.3, { Scale = 0.92 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                task.wait(0.32)
+                sg:Destroy()
+            end
+
+            local function attempt(key)
+                if done or busy then return end
+                if os.clock() < lockUntil then
+                    setStatus(MESSAGES.cooldown:format(math.ceil(lockUntil - os.clock())), BAD) shake() return
+                end
+                key = ks_trim(key)
+                if key == "" then setStatus(MESSAGES.empty, BAD) shake() return end
+                busy = true
+                verifyBtn.Text = "Checking..."
+                setStatus("Checking your key...", SUB)
+                local ok, reason, expAt = validate(key)
+                busy = false
+                if done then return end
+                verifyBtn.Text = "Verify Key"
+                if ok then
+                    writeSaved(key)
+                    local extra = ""
+                    if expAt then
+                        local days = math.max(0, math.ceil((expAt - os.time()) / 86400))
+                        extra = days <= 1 and "  ·  expires today" or ("  ·  " .. days .. " days left")
+                    end
+                    setStatus("Key accepted" .. extra, GOOD)
+                    finish(true)
+                else
+                    if reason == "invalid" or reason == "expired" or reason == "wrong_user" then
+                        clearSaved()
+                        fails = fails + 1
+                        if fails >= KEY_CONFIG.MaxAttempts then
+                            fails, lockUntil = 0, os.clock() + KEY_CONFIG.CooldownSecs
+                            setStatus(MESSAGES.cooldown:format(KEY_CONFIG.CooldownSecs), BAD) shake() return
+                        end
+                    end
+                    setStatus(MESSAGES[reason] or MESSAGES.invalid, BAD)
+                    shake()
+                end
+            end
+
+            verifyBtn.MouseButton1Click:Connect(function() attempt(input.Text) end)
+            input.FocusLost:Connect(function(enter) if enter then attempt(input.Text) end end)
+            closeBtn.MouseButton1Click:Connect(function() finish(false) end)
+            if getBtn then
+                getBtn.MouseButton1Click:Connect(function()
+                    local copy = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+                    if copy then
+                        pcall(copy, KEY_CONFIG.GetKeyUrl)
+                        setStatus("Link copied. Paste it into your browser to get a key.", GOOD)
+                    else
+                        setStatus("Get your key here: " .. KEY_CONFIG.GetKeyUrl, SUB)
+                    end
+                end)
+            end
+
+            if startKey then task.spawn(function() task.wait(0.35) attempt(startKey) end) end
+            while not done do task.wait(0.1) end
+        end
+        if not passed then return end -- invalid / closed: stop here, the hub never loads
+    end
+end
 
 ------------------------------------------------------------------ SEASON (owner setting)
 -- Change this one word to switch the hub's season for EVERYONE. Players can't change the season,
