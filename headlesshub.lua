@@ -3369,55 +3369,40 @@ do
     end
 
     ---------------------------------------------------------------- the banner everyone sees
-    local Holder = new("Frame", { Name = "Announcements", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(440, 10),
-        BackgroundTransparency = 1, ZIndex = 60, Parent = Gui }, {
-        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+    -- big bold outlined text, no box (Grow-a-Garden style admin announcement). Stacks if several arrive.
+    local Holder = new("Frame", { Name = "Announcements", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.new(0.92, 0, 0, 10),
+        BackgroundTransparency = 1, ZIndex = 100, Parent = Gui }, {
+        new("UISizeConstraint", { MaxSize = Vector2.new(1000, 10000) }),
+        new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
     local shown = 0
+    local function esc(t) return (t:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&apos;")) end
     local function show(text)
         text = clean(text)
         if text == "" then return end
         shown = shown + 1
-        local W = 440
-        local ts = game:GetService("TextService")
-        local okS, sz = pcall(function() return ts:GetTextSize(text, 14, Enum.Font.GothamMedium, Vector2.new(W - 36, 10000)) end)
-        local th = okS and sz.Y or 34
-        local H = 34 + th + 16
-        local dur = math.clamp(6 + #text / 14, 8, 22)
-        local gold = Theme.Gold
-        local wrap = new("Frame", { Size = UDim2.fromOffset(W, 0), BackgroundTransparency = 1, LayoutOrder = shown, ZIndex = 60, Parent = Holder })
-        local card = new("CanvasGroup", { Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(0, -24), GroupTransparency = 1,
-            BackgroundColor3 = Theme.Card, ZIndex = 60, Parent = wrap }, { corner(14) })
-        new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(70, 52, 14), Theme.Card), Rotation = 90, Transparency = NumberSequence.new(0.55, 0.9), Parent = card })
-        new("Frame", { Name = "Border", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 61, Parent = card },
-            { corner(13), new("UIStroke", { Color = gold, Thickness = 1.5, Transparency = 0.1 }) })
-        new("Frame", { Size = UDim2.new(0, 3, 0, 20), Position = UDim2.fromOffset(10, 9), BackgroundColor3 = gold, BorderSizePixel = 0, ZIndex = 62, Parent = card }, { corner(2) })
+        local H = 76
+        local dur = math.clamp(7 + #text / 25, 8, 14)
         local who = tostring(State.OWNER_NAME or "Owner")
         local badge = tostring(State.OWNER_BADGE or "")
-        label(card, badge ~= "" and (who .. " " .. badge) or who, 15, gold, Enum.Font.GothamBlack,
-            { Position = UDim2.fromOffset(22, 9), Size = UDim2.new(1, -150, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 62 })
-        label(card, "ANNOUNCEMENT", 10, Theme.Sub, Enum.Font.GothamBold,
-            { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(110, 14), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 62 })
-        label(card, text, 14, Theme.Text, Enum.Font.GothamMedium,
-            { Position = UDim2.fromOffset(18, 34), Size = UDim2.fromOffset(W - 36, th), TextWrapped = true, RichText = false, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 62 })
-        local bar = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = gold,
-            BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 63, Parent = card })
-        local closed = false
-        local function close()
-            if closed then return end
-            closed = true
-            tw(card, 0.35, { Position = UDim2.fromOffset(0, -24), GroupTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-            task.wait(0.25)
-            tw(wrap, 0.3, { Size = UDim2.fromOffset(W, 0) })
-            task.wait(0.32)
-            wrap:Destroy()
-        end
-        local click = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 70, Parent = card })
-        click.MouseButton1Click:Connect(function() task.spawn(close) end)  -- click the banner to dismiss it early
-        tw(wrap, 0.35, { Size = UDim2.fromOffset(W, H) })
-        tw(card, 0.55, { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 }, Enum.EasingStyle.Back)
-        tw(bar, dur, { Size = UDim2.new(0, 0, 0, 3) }, Enum.EasingStyle.Linear)
+        local head = esc(who) .. (badge ~= "" and (" " .. badge) or "") .. " : "
+        local wrap = new("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, LayoutOrder = shown, ZIndex = 100, Parent = Holder })
+        local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, H), Position = UDim2.fromOffset(0, -18),
+            Text = '<font color="rgb(255,200,70)">' .. head .. '</font>' .. esc(text), RichText = true, TextScaled = true, TextWrapped = true,
+            Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeColor3 = Color3.new(0, 0, 0),
+            TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 100, Parent = wrap }, {
+            new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 11 }) })
+        tw(wrap, 0.35, { Size = UDim2.new(1, 0, 0, H) })
+        tw(lbl, 0.5, { Position = UDim2.fromOffset(0, 0), TextTransparency = 0, TextStrokeTransparency = 0 }, Enum.EasingStyle.Back)
         play("on")
-        task.delay(dur, function() pcall(close) end)
+        task.delay(dur, function()
+            pcall(function()
+                tw(lbl, 0.6, { Position = UDim2.fromOffset(0, -10), TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quad)
+                task.wait(0.6)
+                tw(wrap, 0.3, { Size = UDim2.new(1, 0, 0, 0) })
+                task.wait(0.32)
+                wrap:Destroy()
+            end)
+        end)
     end
     State.showAnnouncement = show
 
