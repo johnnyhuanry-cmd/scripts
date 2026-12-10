@@ -37,15 +37,15 @@ end)
 do
     local KEY_CONFIG = {
         Enabled      = true,                        -- false = no key screen at all (hub loads straight away)
-        Mode         = "list",                      -- "list" or "worker"
+        Mode         = "worker",                    -- "list" or "worker"  (worker = keys from the Get Key website)
         KeyListUrl   = "https://raw.githubusercontent.com/johnnyhuanry-cmd/hh-keys/refs/heads/main/keys.txt", -- list mode
-        WorkerUrl    = "https://headlesshub-keys.YOUR-SUBDOMAIN.workers.dev/check",                -- worker mode
-        GetKeyUrl    = "",                          -- link copied by the "Get Key" button (Discord invite, site...). "" hides the button
+        WorkerUrl    = "https://headlesshub-keys.johnnyhuanry.workers.dev/check",                -- worker mode
+        GetKeyUrl    = "https://headlesshub-keys.johnnyhuanry.workers.dev/", -- <<< replace johnnyhuanry with your Worker's (same as WorkerUrl). The Get Key button copies this. link copied by the "Get Key" button (Discord invite, site...). "" hides the button
         SaveKey      = true,                        -- remember a valid key on this device (needs writefile)
         SaveFile     = "HeadlessHub_key.txt",
         MaxAttempts  = 5,                           -- wrong tries before a short cooldown
         CooldownSecs = 30,
-        BypassUserIds = { [9755612419] = true, [7379437318] = true }, -- these accounts skip the key screen (owners). Remove if you don't want it.
+        BypassUserIds = {}, -- empty = nobody skips the key screen (owner accounts removed)
         Title        = "HEADLESS HUB",
         Subtitle     = "Enter your key to continue",
     }
@@ -139,7 +139,11 @@ do
                 if not body then return false, "network" end
                 local ok, data = pcall(function() return HttpService_:JSONDecode(body) end)
                 if not ok or type(data) ~= "table" then return false, "network" end
-                if data.ok == true then return true, nil, data.expires and ks_expiry(tostring(data.expires)) end
+                if data.ok == true then
+                    -- timed keys: exact expiry in ms (countdown began on first use); older keys: a date
+                    local exact = tonumber(data.expiresAt)
+                    return true, nil, exact and exact / 1000 or (data.expires and ks_expiry(tostring(data.expires))), data.lifetime == true
+                end
                 local r = tostring(data.reason or "invalid")
                 if r == "revoked" then r = "invalid" end
                 return false, MESSAGES[r] and r or "invalid"
@@ -305,16 +309,20 @@ do
                 busy = true
                 verifyBtn.Text = "Checking..."
                 setStatus("Checking your key...", SUB)
-                local ok, reason, expAt = validate(key)
+                local ok, reason, expAt, lifetime = validate(key)
                 busy = false
                 if done then return end
                 verifyBtn.Text = "Verify Key"
                 if ok then
                     writeSaved(key)
                     local extra = ""
-                    if expAt then
-                        local days = math.max(0, math.ceil((expAt - os.time()) / 86400))
-                        extra = days <= 1 and "  ·  expires today" or ("  ·  " .. days .. " days left")
+                    if lifetime then
+                        extra = "  ·  lifetime"
+                    elseif expAt then
+                        local left = math.max(0, expAt - os.time())
+                        if left < 3600 then extra = "  ·  " .. math.max(1, math.ceil(left / 60)) .. " min left"
+                        elseif left < 86400 then extra = "  ·  " .. math.floor(left / 3600) .. "h left"
+                        else extra = "  ·  " .. math.floor(left / 86400) .. "d " .. math.floor((left % 86400) / 3600) .. "h left" end
                     end
                     setStatus("Key accepted" .. extra, GOOD)
                     finish(true)
