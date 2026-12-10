@@ -38,7 +38,7 @@ do
     local KEY_CONFIG = {
         Enabled      = true,                        -- false = no key screen at all (hub loads straight away)
         Mode         = "list",                      -- "list" or "worker"
-        KeyListUrl   = "https://raw.githubusercontent.com/YOUR-USERNAME/YOUR-REPO/main/keys.txt", -- list mode
+        KeyListUrl   = "https://raw.githubusercontent.com/johnnyhuanry-cmd/hh-keys/refs/heads/main/keys.txt", -- list mode
         WorkerUrl    = "https://headlesshub-keys.YOUR-SUBDOMAIN.workers.dev/check",                -- worker mode
         GetKeyUrl    = "",                          -- link copied by the "Get Key" button (Discord invite, site...). "" hides the button
         SaveKey      = true,                        -- remember a valid key on this device (needs writefile)
