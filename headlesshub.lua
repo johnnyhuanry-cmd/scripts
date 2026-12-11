@@ -1,7 +1,7 @@
 --[[
     HEADLESS HUB v5 — Sidebar Edition
     Press K (changeable in Settings) to hide / show.
-    Commands work from the Commands tab or chat: !shaders !hide !unhide !to ...
+    Commands work from the Commands tab or chat: !shaders !hide !unhide !to !phase !headphase ...
 ]]
 
 -- Wait until the game has fully loaded. Auto-execute can start the hub
@@ -552,6 +552,8 @@ State.ADMINS = ADMINS
 -- OWNER ANNOUNCEMENTS (!globalmessage) -- easy settings:
 State.OWNER_BADGE = utf8.char(0xE000)   -- <<< the icon next to the owner's name (nametag, Hub Users list, announcement banner). 0xE000 = Roblox verified badge, 0xE001 = Roblox Premium icon, or any emoji in quotes like "\u{1F451}". "" = no badge
 State.OWNER_NAME  = "Trey"         -- <<< the name shown on announcement banners
+State.ANNOUNCE_SOUND_ID = ""      -- <<< sound played when an announcement shows. Paste a Roblox audio ID (numbers only, e.g. "1234567890"). "" = the hub's normal pop sound
+State.ANNOUNCE_SOUND_VOLUME = 1
 State.ANNOUNCE_URL = "https://headlesshub-keys.johnnyhuanry.workers.dev"   -- your Cloudflare Worker (same one as the key system)
 State.ADMIN_TOKEN_FILE = "HeadlessHub_admintoken.txt"   -- owner only: your secret token can be saved in this file (see KEYSYSTEM_SETUP.md)
 State.BAN_TOPIC = "https://ntfy.sh/hh5tags9755612419"
@@ -658,26 +660,59 @@ local WorldFolder = new("Folder", { Name = Gui.Name .. "_W", Parent = WorldParen
 State.WorldParentName = tostring(WorldParent and WorldParent:GetFullName())
 
 ------------------------------------------------------------------ sounds
+-- ONE place to tune every UI sound. Only Roblox's own built-in client sounds are used (they ship with the game, no asset
+-- upload or ID needed, so they can't be "blocked" or deleted): clickfast.wav (a short tick) and electronicpingshort.wav (a soft ping).
+-- Each cue = sound + volume (0-1) + pitch. Paste your own Roblox audio ID (numbers only) into  id  to replace a cue.
+-- Master on/off + volume are in Settings (Saved.uiSounds / Saved.uiVol, default ON at 60%).
+State.UI_SOUNDS = {
+    TICK = "rbxasset://sounds/clickfast.wav",
+    PING = "rbxasset://sounds/electronicpingshort.wav",
+    cues = {
+        click    = { src = "TICK", vol = 0.75, pitch = 1.22 },
+        thock    = { src = "TICK", vol = 0.6,  pitch = 0.6 },
+        hover    = { src = "TICK", vol = 0.14, pitch = 2.1 },
+        open     = { src = "PING", vol = 0.2,  pitch = 1.6 },
+        close    = { src = "PING", vol = 0.12, pitch = 1.2 },
+        type     = { src = "TICK", vol = 0.32, pitch = 1.75 },
+        typelow  = { src = "TICK", vol = 0.22, pitch = 0.95 },
+        tab      = { src = "TICK", vol = 0.3,  pitch = 1.5 },   -- switching tabs: a soft tick
+        notify   = { src = "PING", vol = 0.22, pitch = 1.9 },   -- notification pops in: first note
+        notify2  = { src = "PING", vol = 0.18, pitch = 2.5 },   -- ...second, higher note (a quick two-note chime)
+        warn     = { src = "PING", vol = 0.26, pitch = 0.9 },   -- low ping for errors / warnings
+    },
+    -- some cues are layered: { cueName, secondsDelay }. on/off share the click sound at different pitch.
+    combos = {
+        click = { "click", "thock" }, on = { "click", "thock" }, off = { "click", "thock" }, type = { "type", "typelow" },
+        notify = { "notify", { "notify2", 0.09 } },
+    },
+    pitch = { on = 1.18, off = 0.86 },   -- extra pitch for toggle on / off
+}
 local SFX = {}
-local function mkSound(name, id, vol, pitch)
-    SFX[name] = new("Sound", { Name = "HH_" .. name, SoundId = id, Volume = vol, PlaybackSpeed = pitch, Parent = SoundService })
-    SFX[name]:SetAttribute("base", vol)
-end
-mkSound("click", "rbxasset://sounds/clickfast.wav", 0.75, 1.22)
-mkSound("thock", "rbxasset://sounds/clickfast.wav", 0.6, 0.6)
-mkSound("hover", "rbxasset://sounds/clickfast.wav", 0.14, 2.1)
-mkSound("open",  "rbxasset://sounds/electronicpingshort.wav", 0.2, 1.6)
-mkSound("close", "rbxasset://sounds/electronicpingshort.wav", 0.12, 1.2)
-mkSound("type",  "rbxasset://sounds/clickfast.wav", 0.32, 1.75)
-mkSound("typelow", "rbxasset://sounds/clickfast.wav", 0.22, 0.95)
 local play
 do
--- a click = crisp high tick + soft low "thock" layered together
-local COMBOS = { click = { "click", "thock" }, on = { "click", "thock" }, off = { "click", "thock" }, type = { "type", "typelow" } }
-local PITCH = { on = 1.18, off = 0.86 }
-local lastType = 0
+local U = State.UI_SOUNDS
 local Debris = game:GetService("Debris")
-local lastHover = 0
+for name, c in pairs(U.cues) do
+    pcall(function()
+        local id = U[c.src] or c.src
+        if type(c.id) == "string" and c.id:match("^%d+$") then id = "rbxassetid://" .. c.id end
+        SFX[name] = new("Sound", { Name = "HH_" .. name, SoundId = id, Volume = c.vol, PlaybackSpeed = c.pitch, Parent = SoundService })
+        SFX[name]:SetAttribute("base", c.vol)
+    end)
+end
+local lastType, lastHover, lastNotify = 0, 0, 0
+local function one(n, name)
+    local s = SFX[n]
+    if not s then return end
+    pcall(function() -- a blocked / missing sound can never throw an error
+        local c = s:Clone()
+        c.Volume = (s:GetAttribute("base") or 0.3) * math.clamp(tonumber(Saved.uiVol) or 0.6, 0, 1) * 1.6
+        c.PlaybackSpeed = s.PlaybackSpeed * (U.pitch[name] or 1) * (name == "type" and (0.9 + math.random() * 0.2) or (0.97 + math.random() * 0.06))
+        c.Parent = SoundService
+        c:Play()
+        Debris:AddItem(c, 2)
+    end)
+end
 play = function(name)
     if not Saved.uiSounds then return end
     if name == "hover" then
@@ -686,16 +721,15 @@ play = function(name)
     elseif name == "type" then
         if tick() - lastType < 0.03 then return end
         lastType = tick()
+    elseif name == "notify" then
+        if tick() - lastNotify < 0.25 then return end
+        lastNotify = tick()
     end
-    for _, n in ipairs(COMBOS[name] or { name }) do
-        local s = SFX[n]
-        if s then
-            local c = s:Clone()
-            c.Volume = s:GetAttribute("base") * Saved.uiVol * 1.6
-            c.PlaybackSpeed = s.PlaybackSpeed * (PITCH[name] or 1) * (name == "type" and (0.9 + math.random() * 0.2) or (0.97 + math.random() * 0.06))
-            c.Parent = SoundService
-            c:Play()
-            Debris:AddItem(c, 2)
+    for _, n in ipairs(U.combos[name] or { name }) do
+        if type(n) == "table" then
+            task.delay(n[2], function() if Saved.uiSounds then one(n[1], name) end end)
+        else
+            one(n, name)
         end
     end
 end
@@ -847,30 +881,52 @@ local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = U
     new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local toastN = 0
+local TextSvc = game:GetService("TextService")
 notify = function(title, text, dur)
     toastN = toastN + 1
-    local h = text and 60 or 42
-    local wrap = new("Frame", { Size = UDim2.fromOffset(290, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
-    local card = new("Frame", { Size = UDim2.fromOffset(290, h), Position = UDim2.fromOffset(330, 0), ClipsDescendants = true,
-        BackgroundColor3 = Theme.Card, Parent = wrap }, { corner(14) })
-    innerBorder(card, 12, 0.2)
-    new("Frame", { Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = (toastN % 2 == 0) and Theme.Green or Theme.Accent, BorderSizePixel = 0, Parent = card }, { corner(2) })
-    label(card, title, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(22, text and 10 or 0), Size = UDim2.new(1, -32, 0, text and 18 or h) })
+    title = tostring(title)
+    do local lt = title:lower() play((title:find("⚠", 1, true) or lt:find("fail", 1, true) or lt:find("error", 1, true) or lt:find("denied", 1, true)) and "warn" or "notify") end
+    if text ~= nil then text = tostring(text) end
+    -- height follows the real text size, so long messages are never cut off
+    local th = 14
     if text then
-        label(card, text, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(22, 30), Size = UDim2.new(1, -32, 0, 22), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+        pcall(function() th = math.clamp(TextSvc:GetTextSize(text, 12, Enum.Font.Gotham, Vector2.new(258, 1000)).Y, 14, 96) end)
+    end
+    local h = text and math.max(56, 30 + th + 12) or 42
+    local wrap = new("Frame", { Size = UDim2.fromOffset(290, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
+    local card = new("CanvasGroup", { Size = UDim2.fromOffset(290, h), Position = UDim2.fromOffset(330, 0), GroupTransparency = 1,
+        BackgroundColor3 = Theme.Card, Parent = wrap }, { corner(14) })
+    local pop = new("UIScale", { Scale = 0.94, Parent = card })
+    innerBorder(card, 12, 0.2)
+    local bar = new("Frame", { Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = (toastN % 2 == 0) and Theme.Green or Theme.Accent, BorderSizePixel = 0, Parent = card }, { corner(2) })
+    label(card, title, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(22, text and 10 or 0), Size = UDim2.new(1, -32, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd })
+    if text then
+        label(card, text, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(22, 30), Size = UDim2.new(1, -32, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
     end
     local timer = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.4, BorderSizePixel = 0, Parent = card })
-    tw(wrap, 0.3, { Size = UDim2.fromOffset(290, h) })
-    tw(card, 0.5, { Position = UDim2.fromOffset(0, 0) })
-    dur = dur or 3.2
-    tw(timer, dur, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear)
-    task.delay(dur, function()
+    -- click a notification to dismiss it
+    local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20, AutoButtonColor = false, Parent = card })
+    local gone = false
+    local function dismiss(fast)
+        if gone then return end
+        gone = true
         tw(card, 0.35, { Position = UDim2.fromOffset(330, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+        tw(card, 0.3, { GroupTransparency = 1 })
         task.wait(0.2)
         tw(wrap, 0.3, { Size = UDim2.fromOffset(290, 0) })
         task.wait(0.32)
         wrap:Destroy()
-    end)
+    end
+    hit.MouseEnter:Connect(function() tw(pop, 0.18, { Scale = 1.02 }) end)
+    hit.MouseLeave:Connect(function() tw(pop, 0.2, { Scale = 1 }) end)
+    hit.MouseButton1Click:Connect(function() play("close") task.spawn(dismiss) end)
+    tw(wrap, 0.3, { Size = UDim2.fromOffset(290, h) })
+    tw(card, 0.5, { Position = UDim2.fromOffset(0, 0) })
+    tw(card, 0.3, { GroupTransparency = 0 })
+    tw(pop, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+    dur = dur or 3.2
+    tw(timer, dur, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear)
+    task.delay(dur, function() dismiss() end)
 end
 
 end
@@ -1040,8 +1096,10 @@ local function toggle(o)
     local knob = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(18, 18),
         BackgroundColor3 = Color3.fromRGB(185, 185, 195), Parent = track }, { corner(9) })
     local obj = { Value = false }
+    local tstroke = track:FindFirstChildOfClass("UIStroke")
     local function visual(t)
         tw(track, t, { BackgroundColor3 = obj.Value and Theme.Accent or Theme.Card2 })
+        if tstroke then tw(tstroke, t, { Color = obj.Value and Theme.Accent or Theme.Stroke, Transparency = obj.Value and 0.55 or 0.2 }) end
         tw(knob, t, { Position = obj.Value and UDim2.new(1, -21, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
             BackgroundColor3 = obj.Value and Color3.new(1, 1, 1) or Color3.fromRGB(185, 185, 195) })
     end
@@ -1067,7 +1125,7 @@ local function toggle(o)
         task.delay(0.1, function() tw(knob, 0.25, { Size = UDim2.fromOffset(18, 18) }) end)
         obj:Set(not obj.Value)
     end)
-    onAccent(function(a) if obj.Value then track.BackgroundColor3 = a end end)
+    onAccent(function(a) if obj.Value then track.BackgroundColor3 = a if tstroke then tstroke.Color = a end end end)
     if o.id then Toggles[o.id] = obj end
     if o.default then obj:Set(true, o.silentDefault) end
     obj.Card = c
@@ -1108,6 +1166,8 @@ local function slider(parent, text, min, max, default, step, suffix, cb, fmt)
         local rel = (x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1)
         setV(min + (max - min) * rel, true)
     end
+    hit.MouseEnter:Connect(function() if not dragging then play("hover") tw(knob, 0.18, { Size = UDim2.fromOffset(17, 17) }, Enum.EasingStyle.Back) end end)
+    hit.MouseLeave:Connect(function() if not dragging then tw(knob, 0.2, { Size = UDim2.fromOffset(14, 14) }) end end)
     hit.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging = true
@@ -1804,6 +1864,7 @@ local TABS = {
     "divider",
     { id = "Player",    icon = "user",     title = "Player",    sub = "Speed, jump & gravity" },
     { id = "Players",   icon = "users",    title = "Players",   sub = "Everyone in this server" },
+    { id = "Troll",     icon = "target",   title = "Troll",     sub = "Harmless gags: phase, headsit, fly & more" },
     { id = "Hub",       icon = "globe",    title = "Hub Users", sub = "Everyone using Headless Hub right now" },
 }
 local TabById = {}
@@ -2146,6 +2207,7 @@ local function openTab(id)
     else
         -- slide the new page in from the side you moved toward
         local dir = (SB.tabIndex[id] or 0) >= (SB.tabIndex[prevTab or ""] or 0) and 1 or -1
+        play("tab")
         pg.Position = UDim2.fromOffset(dir * 46, 0)
         tw(pg, 0.45, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Quint)
         SB.ptBase = SB.ptBase or PTitle.Position
@@ -3393,7 +3455,18 @@ do
             new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 11 }) })
         tw(wrap, 0.35, { Size = UDim2.new(1, 0, 0, H) })
         tw(lbl, 0.5, { Position = UDim2.fromOffset(0, 0), TextTransparency = 0, TextStrokeTransparency = 0 }, Enum.EasingStyle.Back)
-        play("on")
+        local sid = tostring(State.ANNOUNCE_SOUND_ID or ""):gsub("%D", "")
+        local played = false
+        if sid ~= "" then
+            played = pcall(function()   -- a missing / private / blocked sound can never break the hub
+                local snd = Instance.new("Sound")
+                snd.SoundId, snd.Volume, snd.Parent = "rbxassetid://" .. sid, tonumber(State.ANNOUNCE_SOUND_VOLUME) or 1, Gui
+                snd.Ended:Connect(function() snd:Destroy() end)
+                snd:Play()
+                game:GetService("Debris"):AddItem(snd, 15)
+            end)
+        end
+        if not played then play("on") end
         task.delay(dur, function()
             pcall(function()
                 tw(lbl, 0.6, { Position = UDim2.fromOffset(0, -10), TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quad)
@@ -3481,6 +3554,270 @@ do
     end
 end
 
+------------------------------------------------------------------ TROLL TOOLS (phase / headphase / panic)
+-- Everything lives inside this one block (no new top-level variables). All of it is client-side:
+--  !phase / !headphase move YOUR OWN character, so other players DO see that (your avatar overlapping theirs).
+--  The chat bubble is drawn only on YOUR screen. Roblox's real chat can't be forged by a script.
+;(function()
+    local T = {}
+    State.Troll = T
+    local function enabled() return Saved.trollOn ~= false end
+    local function guard()
+        if enabled() then return true end
+        notify("Troll tools are off", "Turn them on in Settings or at the top of the Troll tab.", 4)
+        return false
+    end
+    local function runCmd(name, arg)
+        for _, c in ipairs(Commands) do
+            if c.name == name then pcall(c.run, arg or "") return true end
+        end
+        return false
+    end
+    local function tchar(p) return p and p.Parent and p.Character end
+    local function setAnimate(on)
+        local an = LP.Character and LP.Character:FindFirstChild("Animate")
+        if not an then return end
+        pcall(function() an.Disabled = not on end)
+        pcall(function() an.Enabled = on end)
+    end
+
+    ---------------------------------------------------------------- bubbles (local only)
+    local bubbles = {} -- [target player] = { bb, box }
+    local function clearBubbles()
+        for p, b in pairs(bubbles) do bubbles[p] = nil pcall(function() b.bb:Destroy() end) end
+    end
+    local function bubble(target, msg)
+        local head = tchar(target) and tchar(target):FindFirstChild("Head")
+        if not head then return end
+        local b = bubbles[target]
+        if not b or not b.bb.Parent or b.bb.Adornee ~= head then
+            if b then pcall(function() b.bb:Destroy() end) end
+            local bb = new("BillboardGui", { Name = "HH_TrollBubble", Adornee = head, Size = UDim2.fromOffset(280, 300), StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0),
+                AlwaysOnTop = true, MaxDistance = 160, ResetOnSpawn = false, ClipsDescendants = false, Active = false, Parent = WorldFolder })
+            local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0.5, 0), BackgroundTransparency = 1, Parent = bb }, {
+                new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+            b = { bb = bb, box = box, n = 0 }
+            bubbles[target] = b
+        end
+        msg = tostring(msg):gsub("[%c]", " ")
+        if #msg > 140 then msg = msg:sub(1, 137) .. "..." end
+        b.n = b.n + 1
+        local f = new("Frame", { Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = Color3.fromRGB(250, 250, 252),
+            BackgroundTransparency = 0, LayoutOrder = b.n, Parent = b.box }, {
+            new("UICorner", { CornerRadius = UDim.new(0, 12) }),
+            new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
+            new("UIStroke", { Color = Color3.fromRGB(30, 30, 36), Thickness = 1, Transparency = 0.75 }) })
+        local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, Text = msg, TextWrapped = true,
+            TextSize = 16, Font = Enum.Font.GothamMedium, TextColor3 = Color3.fromRGB(28, 28, 34), Parent = f }, {
+            new("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }) })
+        local sc = new("UIScale", { Scale = 0.5, Parent = f })
+        tw(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+        local life = math.clamp(3.5 + #msg * 0.06, 4, 9)
+        task.delay(life, function()
+            pcall(function()
+                tw(f, 0.4, { BackgroundTransparency = 1 })
+                tw(lbl, 0.4, { TextTransparency = 1 })
+                local st = f:FindFirstChildOfClass("UIStroke")
+                if st then tw(st, 0.4, { Transparency = 1 }) end
+            end)
+            task.delay(0.45, function() pcall(function() f:Destroy() end) end)
+        end)
+    end
+
+    ---------------------------------------------------------------- !phase
+    local function stopPhase(silent, why)
+        local ph = T.ph
+        if not ph then return end
+        T.ph = nil
+        for _, c in ipairs(ph.conns) do pcall(function() c:Disconnect() end) end
+        for _, tr in pairs(ph.tracks) do if tr then pcall(function() tr:Stop(0.1) tr:Destroy() end) end end
+        for part in pairs(ph.cc) do pcall(function() if part.Parent then part.CanCollide = true end end) end
+        if ph.char and ph.char == LP.Character then setAnimate(true) end
+        Active.remove("phase")
+        if not silent then notify("Phase off", why or "You're back to normal.", 3) end
+    end
+    local function mirrorAnims(ph, tch)
+        local th = tch:FindFirstChildOfClass("Humanoid")
+        local mh = getHum()
+        local ta = th and th:FindFirstChildOfClass("Animator")
+        local ma = mh and (mh:FindFirstChildOfClass("Animator") or mh)
+        if not (ta and ma) then return end
+        local seen = {}
+        for _, tt in ipairs(ta:GetPlayingAnimationTracks()) do
+            local a = tt.Animation
+            local id = a and a.AnimationId
+            if id and id ~= "" then
+                seen[id] = true
+                local mine = ph.tracks[id]
+                if mine == nil then
+                    local an = Instance.new("Animation")
+                    an.AnimationId = id
+                    local ok, tr = pcall(function() return ma:LoadAnimation(an) end)
+                    if ok and tr then
+                        pcall(function() tr.Priority = Enum.AnimationPriority.Action4 end)
+                        pcall(function() tr.Looped = tt.Looped end)
+                        ph.tracks[id] = tr
+                        mine = tr
+                    else
+                        ph.tracks[id] = false
+                    end
+                end
+                if mine then
+                    if not mine.IsPlaying then pcall(function() mine:Play(0.1, math.max(tt.WeightCurrent, 0.05), tt.Speed) end) end
+                    pcall(function() mine:AdjustSpeed(tt.Speed) end)
+                    pcall(function() mine:AdjustWeight(math.max(tt.WeightCurrent, 0.05), 0.1) end)
+                    if math.abs(mine.TimePosition - tt.TimePosition) > 0.2 and tt.Length > 0 then pcall(function() mine.TimePosition = tt.TimePosition % tt.Length end) end
+                end
+            end
+        end
+        for id, tr in pairs(ph.tracks) do
+            if tr and not seen[id] and tr.IsPlaying then pcall(function() tr:Stop(0.15) end) end
+        end
+    end
+    local function startPhase(p)
+        if not guard() then return end
+        local myR, myH = getRoot(), getHum()
+        if not (myR and myH) then notify("No character", "Wait until you spawn.") return end
+        if p == LP then notify("Can't phase into yourself") return end
+        local tr = tchar(p) and tchar(p):FindFirstChild("HumanoidRootPart")
+        if not tr then notify("Can't phase", p.DisplayName .. " has no character right now.") return end
+        T.unhead(true)
+        stopPhase(true)
+        runCmd("unattach")
+        local ph = { plr = p, conns = {}, tracks = {}, cc = {}, char = LP.Character, off = CFrame.new(0, 0, 0) }
+        T.ph = ph
+        -- stop our own animations / animate script so we only play THEIR moves
+        setAnimate(false)
+        pcall(function()
+            local an = myH:FindFirstChildOfClass("Animator")
+            if an then for _, t in ipairs(an:GetPlayingAnimationTracks()) do t:Stop(0) end end
+        end)
+        ph.conns[#ph.conns + 1] = RunService.Stepped:Connect(function()
+            local ch = LP.Character
+            if T.ph ~= ph or not ch then return end
+            for _, d in ipairs(ch:GetDescendants()) do
+                if d:IsA("BasePart") and d.CanCollide then ph.cc[d] = true d.CanCollide = false end
+            end
+        end)
+        ph.conns[#ph.conns + 1] = RunService.Heartbeat:Connect(function()
+            if T.ph ~= ph then return end
+            pcall(function()
+                local r, h = getRoot(), getHum()
+                local tch = tchar(ph.plr)
+                local t = tch and tch:FindFirstChild("HumanoidRootPart")
+                if not (r and h and t) then return end -- target respawning: just wait for their new body
+                r.CFrame = t.CFrame * ph.off
+                r.AssemblyLinearVelocity = t.AssemblyLinearVelocity
+                r.AssemblyAngularVelocity = Vector3.new()
+                mirrorAnims(ph, tch)
+            end)
+        end)
+        Active.add("phase", "Phased into " .. p.DisplayName, function() stopPhase(false, "Stopped.") end)
+        notify("Phased into " .. p.DisplayName, "You're inside them and copying their moves · tap the top bar or type !unphase")
+    end
+
+    ---------------------------------------------------------------- !headphase
+    local function stopHead(silent, why)
+        local hd = T.hd
+        if not hd then return end
+        T.hd = nil
+        for _, c in ipairs(hd.conns) do pcall(function() c:Disconnect() end) end
+        pcall(function()
+            if hd.neck and hd.neck.Parent then
+                if hd.neckMode == "enabled" then hd.neck.Enabled = true else hd.neck.Part0 = hd.part0 end
+            end
+        end)
+        pcall(function() if hd.head and hd.head.Parent then hd.head.CanCollide = hd.headCC end end)
+        pcall(function() if hd.hum and hd.hum.Parent then hd.hum.RequiresNeck = hd.reqNeck end end)
+        clearBubbles()
+        Active.remove("headphase")
+        if not silent then notify("Head phase off", why or "Your head is back on your body.", 3) end
+    end
+    local function startHead(p)
+        if not guard() then return end
+        local ch, hum = LP.Character, getHum()
+        local myHead = ch and ch:FindFirstChild("Head")
+        local neck = ch and ch:FindFirstChild("Neck", true)
+        if not (hum and myHead and neck and neck:IsA("Motor6D")) then notify("Can't headphase", "Your character needs a head and neck (normal R6/R15).") return end
+        if p == LP then notify("Can't headphase yourself") return end
+        local th = tchar(p) and tchar(p):FindFirstChild("Head")
+        if not th then notify("Can't headphase", p.DisplayName .. " has no head right now.") return end
+        stopPhase(true)
+        stopHead(true)
+        local hd = { plr = p, conns = {}, head = myHead, neck = neck, hum = hum, reqNeck = hum.RequiresNeck, headCC = myHead.CanCollide, part0 = neck.Part0,
+            off = CFrame.new(0, 0, 0) }
+        T.hd = hd
+        pcall(function() hum.RequiresNeck = false end) -- otherwise Roblox kills you when the head comes off
+        local ok = pcall(function() neck.Enabled = false end)
+        if ok and neck.Enabled == false then hd.neckMode = "enabled" else hd.neckMode = "part0" pcall(function() neck.Part0 = nil end) end
+        hd.conns[#hd.conns + 1] = RunService.Stepped:Connect(function()
+            if T.hd == hd and hd.head.Parent then hd.head.CanCollide = false end
+        end)
+        hd.conns[#hd.conns + 1] = RunService.Heartbeat:Connect(function()
+            if T.hd ~= hd then return end
+            pcall(function()
+                local t = tchar(hd.plr) and tchar(hd.plr):FindFirstChild("Head")
+                if not (t and hd.head.Parent) then return end -- target respawning: wait
+                hd.head.CFrame = t.CFrame * hd.off
+                hd.head.AssemblyLinearVelocity = Vector3.new()
+                hd.head.AssemblyAngularVelocity = Vector3.new()
+            end)
+        end)
+        Active.add("headphase", "Head in " .. p.DisplayName .. "'s head", function() stopHead(false, "Stopped.") end)
+        notify("Head phased into " .. p.DisplayName, "Chat now shows as bubbles over their head (only you see them) · !unheadphase to stop")
+    end
+
+    ---------------------------------------------------------------- chat -> bubble (only while head-phased)
+    local lastMsg, lastT = "", 0
+    function T.onChat(msg)
+        local hd = T.hd
+        if not hd or type(msg) ~= "string" then return end
+        msg = msg:gsub("^%s+", ""):gsub("%s+$", "")
+        if msg == "" or msg:sub(1, 1) == "!" or msg:sub(1, 1) == "/" then return end
+        if msg == lastMsg and tick() - lastT < 1.5 then return end -- the same line arrives from several chat hooks
+        lastMsg, lastT = msg, tick()
+        pcall(bubble, hd.plr, msg)
+    end
+
+    ---------------------------------------------------------------- public + safety
+    function T.phase(p) startPhase(p) end
+    function T.unphase(silent) stopPhase(silent) end
+    function T.headphase(p) startHead(p) end
+    function T.unhead(silent) stopHead(silent) end
+    function T.panic()
+        stopPhase(true)
+        stopHead(true)
+        clearBubbles()
+        runCmd("unattach")
+        runCmd("unspin")
+        runCmd("unstare")
+        if Toggles.Fly and Toggles.Fly.Value then runCmd("unfly") end
+        if Toggles.Noclip and Toggles.Noclip.Value then runCmd("clip") end
+        if T.syncUI then pcall(T.syncUI, true) end
+        notify("Troll stuff stopped", "Everything is back to normal.", 3)
+    end
+    bind(LP.CharacterAdded, function()
+        if T.ph then stopPhase(false, "You respawned.") end
+        if T.hd then stopHead(false, "You respawned.") end
+    end)
+    bind(Players.PlayerRemoving, function(p)
+        if T.ph and T.ph.plr == p then stopPhase(false, p.DisplayName .. " left.") end
+        if T.hd and T.hd.plr == p then stopHead(false, p.DisplayName .. " left.") end
+        local b = bubbles[p]
+        if b then bubbles[p] = nil pcall(function() b.bb:Destroy() end) end
+    end)
+    onCleanup(function() stopPhase(true) stopHead(true) clearBubbles() end)
+
+    local function add(t) Commands[#Commands + 1] = t end
+    add({ name = "phase", arg = "player", ask = "Whose body do you want to phase into?", usage = "display name", desc = "Slide into a player's body and copy all their moves", run = function(p) T.phase(p) end })
+    add({ name = "unphase", desc = "Get out of the body you phased into", run = function() if T.ph then T.unphase() else notify("You're not phased") end end })
+    add({ name = "headphase", arg = "player", ask = "Whose head do you want to put yours in?", usage = "display name", desc = "Put your head in theirs · your chat shows over their head (only you see it)", run = function(p) T.headphase(p) end })
+    add({ name = "unheadphase", desc = "Take your head back", alias = { "unhead" }, run = function() if T.hd then T.unhead() else notify("Your head isn't phased") end end })
+    add({ name = "stoptroll", desc = "Panic button: undo every troll effect at once", alias = { "panic", "untroll" }, run = function() T.panic() end })
+    add({ name = "troll", desc = "Open the Troll tab", run = function() openTab("Troll") end })
+end)()
+
 local function findCommand(c)
     if c == "" then return nil end
     for _, cmd in ipairs(Commands) do
@@ -3519,6 +3856,7 @@ local lastChat, lastChatT = "", 0
 local function runChat(msg)
     if type(msg) ~= "string" then return end
     msg = msg:gsub("^%s+", ""):gsub("%s+$", "")
+    if State.Troll and State.Troll.onChat then pcall(State.Troll.onChat, msg) end -- headphase: show chat as a bubble over their head
     if msg:sub(1, 1) ~= "!" then return end
     if msg == lastChat and tick() - lastChatT < 2 then return end
     lastChat, lastChatT = msg, tick()
@@ -4052,6 +4390,90 @@ end)()
         notify("Defaults restored")
     end, "user")
     button(page, "Respawn", "Reset your character", function() local hum = getHum() if hum then hum.Health = 0 end end)
+end)()
+
+------------------------------------------------------------------ TROLL PAGE
+;(function()
+    local T = State.Troll
+    local page = makePage("Troll")
+    local function on() return Saved.trollOn ~= false end
+    local mine = {}
+
+    section(page, "SWITCH")
+    toggle({ parent = page, text = "Troll Tools", desc = "Master switch for this whole tab and !phase / !headphase", default = on(), silentDefault = true,
+        cb = function(v)
+            Saved.trollOn = v save()
+            if not v and T then T.panic() end
+            notify("Troll tools", v and "On" or "Off · everything was stopped", 3)
+        end })
+    button(page, "Stop everything", "Panic button · undoes every troll effect (also: !stoptroll)", function() if T then T.panic() end end, "close")
+
+    section(page, "WHO")
+    local tb = inputBox(page, "Player name (display name, a few letters is fine)")
+    local function target()
+        local p, e = findPlayer(tb.Text)
+        if not p then notify("Pick a player first", e or "Type a name above.", 3) return nil end
+        return p
+    end
+    local function onTarget(fn)
+        return function()
+            if not on() then notify("Troll tools are off", "Switch them on at the top of this tab.", 3) return end
+            local p = target()
+            if p then fn(p) end
+        end
+    end
+    local function runCmd(name, arg)
+        for _, c in ipairs(Commands) do if c.name == name then pcall(c.run, arg) return end end
+    end
+    button(page, "Pick a random player", "Fills the name box for you", function()
+        local list = {}
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then list[#list + 1] = p end end
+        if #list == 0 then notify("Nobody else is here") return end
+        tb.Text = list[math.random(#list)].DisplayName
+    end, "users")
+
+    section(page, "BODY SWAPS")
+    button(page, "Phase into them", "Sit inside their body and copy every move (others see you overlapping them)", onTarget(function(p) T.phase(p) end), "user")
+    button(page, "Headphase them", "Your head goes into theirs · your chat becomes bubbles over their head on your screen", onTarget(function(p) T.headphase(p) end), "eye")
+    button(page, "Stop phase / headphase", "Back to your own body and head", function() T.unphase(true) T.unhead(true) notify("Phase stopped", "Back to normal.", 3) end, "close")
+
+    section(page, "ON THEM")
+    button(page, "Headsit", "Sit on their head", onTarget(function(p) runCmd("headsit", p) end), "up")
+    button(page, "Piggyback", "Ride on their back", onTarget(function(p) runCmd("piggyback", p) end), "up2")
+    button(page, "Orbit", "Circle around them", onTarget(function(p) runCmd("orbit", p) end), "target")
+    button(page, "Follow", "Keep walking right behind them", onTarget(function(p) runCmd("follow", p) end), "play")
+    button(page, "Stare", "Always face them", onTarget(function(p) runCmd("stare", p) end), "eye")
+    button(page, "Teleport to them", "Pop up next to them", onTarget(function(p) runCmd("to", p) end), "globe")
+    button(page, "Stop sit / follow / stare", "Let go of them", function() runCmd("unattach") runCmd("unstare") end, "close")
+
+    section(page, "YOU")
+    mine.fly = toggle({ parent = page, text = "Fly", desc = "Same fly as the Main tab", cb = function(v)
+        if not on() then mine.fly:Set(false, true) notify("Troll tools are off") return end
+        if Toggles.Fly and Toggles.Fly.Value ~= v then Toggles.Fly:Set(v) end
+    end })
+    mine.noclip = toggle({ parent = page, text = "Noclip", desc = "Same noclip as the Main tab · walk through walls", cb = function(v)
+        if not on() then mine.noclip:Set(false, true) notify("Troll tools are off") return end
+        if Toggles.Noclip and Toggles.Noclip.Value ~= v then Toggles.Noclip:Set(v) end
+    end })
+    mine.spin = toggle({ parent = page, text = "Spin", desc = "Twirl around like a top", cb = function(v)
+        if not on() then mine.spin:Set(false, true) notify("Troll tools are off") return end
+        runCmd(v and "spin" or "unspin", v and "20" or "")
+    end })
+    button(page, "Lie down", "Flop flat on the ground", function() if on() then runCmd("lay") end end, "updown")
+    button(page, "Dash", "Quick burst forward", function() if on() then runCmd("dash") end end, "play")
+
+    function T.syncUI(allOff)
+        for k, t in pairs(mine) do
+            local v = false
+            if not allOff then
+                if k == "fly" then v = Toggles.Fly and Toggles.Fly.Value or false
+                elseif k == "noclip" then v = Toggles.Noclip and Toggles.Noclip.Value or false
+                else v = t.Value end
+            end
+            t:Set(v, true)
+        end
+    end
+    PageHooks.Troll = function() T.syncUI() end
 end)()
 
 ------------------------------------------------------------------ SERVER PAGE
@@ -7090,8 +7512,10 @@ local StatsPill
         cb = function(v) Saved.xmasSong = v save() end })
     toggle({ parent = page, text = "Loading Screen", desc = "Snow, lights and a Christmas countdown when the hub loads", default = Saved.loader ~= false, silentDefault = true,
         cb = function(v) Saved.loader = v save() end })
-    toggle({ parent = page, text = "UI Sounds", desc = "Hover and click sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() end })
+    toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
+    toggle({ parent = page, text = "Troll Tools", desc = "Turns the Troll tab, !phase and !headphase on or off", default = Saved.trollOn ~= false, silentDefault = true,
+        cb = function(v) Saved.trollOn = v save() if not v and State.Troll then State.Troll.panic() end end })
 
     local kc = card(page, 46)
     hoverable(kc)
@@ -7149,6 +7573,7 @@ end
     local GRANTS = "https://ntfy.sh/hh5tags" .. OWNER_ID   -- custom tag history (so new people get tags too)
     local FAR = 90
     local ANNOUNCE_EVERY, WINDOW = 240, "600s"             -- stays under ntfy's free daily message limit
+    local PRESENCE_TTL = 500                                -- seconds without a heartbeat before someone's hub tag disappears (heartbeat = every 240s)
     local Tags, Cards = {}, {}
     local HubUsers = { [LP.UserId] = true }
     local Online = {}
@@ -7391,7 +7816,9 @@ end
             if oe and oe.afk and (plr == LP or oe.j == game.JobId) then role = "💤 AFK" end
             local fl = State.flagFor and State.flagFor(plr)
             if fl and fl ~= "" then name = fl .. " " .. name end
-            local want = State.TagsOn and head and not Hidden[plr] and (HubUsers[plr.UserId] or theme ~= "user")
+            -- a hub nametag ONLY for people who are running the hub right now (live presence in this server).
+            -- Saved/backup custom tags and owner/admin status no longer make a tag appear by themselves.
+            local want = State.TagsOn and head and not Hidden[plr] and HubUsers[plr.UserId]
             local t = Tags[plr]
             if want then
                 if not t or t.head ~= head or not t.bb.Parent or t.sig ~= theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") .. (theme == "user" and ("|" .. tostring(Saved.accent) .. tostring(seasonOn())) or "") then
@@ -7606,6 +8033,12 @@ end
             else changed = handleGrant(d) or changed end
         end
         for u, b in pairs(byes) do if fresh[u] and fresh[u].time <= b then fresh[u] = nil end end
+        -- live heartbeat check: presence is re-announced every ANNOUNCE_EVERY seconds, so anyone whose last
+        -- announcement is older than PRESENCE_TTL is treated as NOT running the hub (no tag, not in the lists)
+        do
+            local cutoff = os.time() - PRESENCE_TTL
+            for u, e in pairs(fresh) do if (tonumber(e.time) or 0) < cutoff then fresh[u] = nil end end
+        end
         -- someone with the hub just loaded into this server: top-right card + their entrance.
         -- Their nametag shows right away because they join the hub-user list below (no rejoin needed).
         for u2, e in pairs(fresh) do
