@@ -2172,6 +2172,7 @@ local function closePanel()
     task.delay(0.13, function() if not PanelOpen and PanelCloseId == myClose then Panel.Visible = false end end)
 end
 local function openTab(id)
+    if id == "Troll" and State.toggleTroll then State.toggleTroll() return end -- the Troll tab is its own floating window
     if CurrentTab == id and PanelOpen then closePanel() return end
     local prevTab = CurrentTab
     CurrentTab = id
@@ -3562,6 +3563,8 @@ end
     local T = {}
     State.Troll = T
     T.spinSpeed = 12
+    T.vibAmt = 0.5
+    T.lagAmt = 1
     local fx = {}
     local function enabled() return Saved.trollOn ~= false end
     local function guard()
@@ -3962,21 +3965,52 @@ end
             end
         end,
         stop = function() local h = getHum() if h then h.AutoRotate = true end end })
-    def("vibrate", "Vibrating", {
-        step = function()
-            local r = getRoot()
-            if r and not T.ph then r.CFrame = r.CFrame * CFrame.new((math.random() - 0.5) * 0.3, 0, (math.random() - 0.5) * 0.3) end
-        end })
+    -- vibrate + waddle share one "jiggle" offset on the root part (see the loop below), so they never fight each other
+    def("vibrate", "Vibrating", {})
+    def("waddle", "Waddling", {})
     def("lag", "Fake lag", {
-        start = function() T.lagT = 0 end,
+        start = function() T.lag = { mode = "run", t = 0, runFor = 0.8, holdFor = 0.5 } end,
         step = function(dt)
-            local r = getRoot()
-            if not r or T.ph then return end
-            T.lagT = (T.lagT or 0) + dt
-            if T.lagT > 1.5 then T.lagT = 0 end
-            r.Anchored = T.lagT < 0.35 -- freezes for a moment, then catches up, like a laggy player
+            local r, h, L = getRoot(), getHum(), T.lag
+            if not (r and h and L) then return end
+            if T.ph then r.Anchored = false L.mode, L.t = "run", 0 return end -- phase takes over: let go
+            L.t = L.t + dt
+            local k = T.lagAmt or 1
+            if L.mode == "run" then
+                if L.t >= L.runFor then
+                    -- freeze: other players see you stop dead while you keep "moving" in the background
+                    L.mode, L.t = "hold", 0
+                    L.holdFor = (0.35 + math.random() * 0.5) * k
+                    L.cf, L.vel, L.dist = r.CFrame, r.AssemblyLinearVelocity, 0
+                    r.Anchored = true
+                end
+            else
+                local d = h.MoveDirection
+                if L.dist < 22 then
+                    local step = Vector3.new(d.X, 0, d.Z) * h.WalkSpeed * dt
+                    L.cf = L.cf + step
+                    L.dist = L.dist + step.Magnitude
+                end
+                if L.t >= L.holdFor then
+                    -- rubber-band: let go and snap to where you "really" were
+                    r.Anchored = false
+                    r.CFrame = L.cf
+                    r.AssemblyLinearVelocity = L.vel
+                    L.mode, L.t = "run", 0
+                    L.runFor = (0.6 + math.random() * 0.9) / math.max(k, 0.5)
+                end
+            end
         end,
-        stop = function() local r = getRoot() if r then r.Anchored = false end end })
+        stop = function() local r = getRoot() if r then r.Anchored = false end T.lag = nil end })
+    def("float", "Floating", {
+        start = function() local h = getHum() if h then T.floatBase = h.HipHeight end end,
+        step = function() local h = getHum() if h and T.floatBase then h.HipHeight = T.floatBase + 2.6 + math.sin(tick() * 2.2) * 0.5 end end,
+        stop = function() local h = getHum() if h and T.floatBase then h.HipHeight = T.floatBase end T.floatBase = nil end })
+    def("bunny", "Bunny hop", {
+        step = function() local h = getHum() if h and h.MoveDirection.Magnitude > 0.1 and h.FloorMaterial ~= Enum.Material.Air and not h.Sit then h.Jump = true end end })
+    def("zoom", "Zoomies", {
+        start = function() State.WS = 60 end,
+        stop = function() State.WS = nil local h = getHum() if h then h.WalkSpeed = 16 end end })
     def("moongrav", "Moon gravity", {
         start = function() State.Grav = DefaultGravity * 0.25 end,
         stop = function() State.Grav = nil workspace.Gravity = DefaultGravity end })
@@ -4019,9 +4053,32 @@ end
         end)
     end
     local lagSec = 0
+    local function jiggle()
+        local r = getRoot()
+        if not r then T.jigOff = nil return end
+        local want = (fx.vibrate.on or fx.waddle.on) and not T.ph
+        if not want then
+            if T.jigOff then r.CFrame = r.CFrame * T.jigOff:Inverse() T.jigOff = nil end
+            return
+        end
+        T.jigSign = -(T.jigSign or 1)
+        local off = CFrame.new()
+        if fx.vibrate.on then
+            local a = T.vibAmt or 0.5
+            off = off * CFrame.new(T.jigSign * a, 0, (math.random() - 0.5) * a * 0.6) * CFrame.Angles(0, T.jigSign * 0.3 * a, 0)
+        end
+        if fx.waddle.on then off = off * CFrame.Angles(0, 0, math.sin(tick() * 9) * 0.3) end
+        -- take off last frame's wiggle, put on this frame's: your real position never drifts, only the shake is added
+        r.CFrame = r.CFrame * (T.jigOff or CFrame.new()):Inverse() * off
+        T.jigOff = off
+    end
     bind(RunService.Heartbeat, function(dt)
+        pcall(jiggle)
         for name, f in pairs(fx) do
-            if f.on and f.step then pcall(f.step, dt) end
+            if f.on and f.step then
+                local ok, err = pcall(f.step, dt)
+                if not ok and not f.err then f.err = true notify("Effect hit an error", name .. ": " .. tostring(err):gsub("^.-:%d+: ", ""), 6) end
+            end
         end
         lagSec = lagSec + dt
         if lagSec > 1 then -- keep the chat redirect in place if the game's chat resets it
@@ -4030,6 +4087,22 @@ end
             if s and s.mode == "tcs" and s.cfg and s.dummy then pcall(function() if s.cfg.TargetTextChannel ~= s.dummy then s.cfg.TargetTextChannel = s.dummy end end) end
         end
     end)
+    function T.backflip()
+        if not guard() then return end
+        local r, h = getRoot(), getHum()
+        if not (r and h) then return end
+        local v = r.AssemblyLinearVelocity
+        r.AssemblyLinearVelocity = Vector3.new(v.X, 62, v.Z)
+        r.AssemblyAngularVelocity = r.CFrame.RightVector * -10.5
+        task.delay(0.62, function()
+            local rr = getRoot()
+            if rr then
+                local look = rr.CFrame.LookVector
+                rr.CFrame = CFrame.lookAt(rr.Position, rr.Position + Vector3.new(look.X, 0, look.Z).Unit) -- land upright
+                rr.AssemblyAngularVelocity = Vector3.new()
+            end
+        end)
+    end
 
     ---------------------------------------------------------------- public + safety
     function T.phase(p) startPhase(p) end
@@ -4060,6 +4133,7 @@ end
         if T.ph then stopPhase(false, "You respawned.") end
         if T.hd then stopHead(false, "You respawned.") end
         if T.cm then stopCopy(false) end
+        T.jigOff, T.lag = nil, nil
         for name, f in pairs(fx) do if f.on then T.fx(name, false) end end
     end)
     bind(Players.PlayerRemoving, function(p)
@@ -4090,7 +4164,12 @@ end
     add({ name = "ragdoll", desc = "Toggle going limp like a ragdoll", run = function() T.fx("ragdoll", not T.fxOn("ragdoll")) end })
     add({ name = "bobblehead", desc = "Toggle a wobbling bobblehead", alias = { "bobble" }, run = function() T.fx("bobble", not T.fxOn("bobble")) end })
     add({ name = "moonwalk", desc = "Toggle walking backwards-facing", run = function() T.fx("moonwalk", not T.fxOn("moonwalk")) end })
-    add({ name = "vibrate", desc = "Toggle shaking like a phone", run = function() T.fx("vibrate", not T.fxOn("vibrate")) end })
+    add({ name = "vibrate", desc = "Toggle shaking like a phone", alias = { "shake" }, run = function() T.fx("vibrate", not T.fxOn("vibrate")) end })
+    add({ name = "waddle", desc = "Toggle waddling side to side", run = function() T.fx("waddle", not T.fxOn("waddle")) end })
+    add({ name = "levitate", desc = "Toggle floating a little above the ground", run = function() T.fx("float", not T.fxOn("float")) end })
+    add({ name = "bunnyhop", desc = "Toggle hopping everywhere you walk", alias = { "bhop" }, run = function() T.fx("bunny", not T.fxOn("bunny")) end })
+    add({ name = "zoomies", desc = "Toggle running super fast", run = function() T.fx("zoom", not T.fxOn("zoom")) end })
+    add({ name = "backflip", desc = "Do a backflip", run = function() T.backflip() end })
     add({ name = "fakelag", desc = "Toggle looking laggy to other players", run = function() T.fx("lag", not T.fxOn("lag")) end })
     add({ name = "moongravity", desc = "Toggle floaty low gravity", alias = { "moon" }, run = function() T.fx("moongrav", not T.fxOn("moongrav")) end })
     add({ name = "superjump", desc = "Toggle a huge jump", run = function() T.fx("superjump", not T.fxOn("superjump")) end })
@@ -4677,57 +4756,174 @@ end)()
     button(page, "Respawn", "Reset your character", function() local hum = getHum() if hum then hum.Health = 0 end end)
 end)()
 
------------------------------------------------------------------- TROLL PAGE
+------------------------------------------------------------------ TROLL WINDOW (floating, draggable)
+-- Opened from the Troll icon in the dock (or !troll). Own window: drag the title bar, minimize, close. Position is remembered.
 ;(function()
     local T = State.Troll
-    local page = makePage("Troll")
+    local WIN_W, WIN_H, HEAD_H, FOOT_H = 408, 580, 58, 32
     local function on() return Saved.trollOn ~= false end
-    local mine = {}
+    local regN = #Registry -- these controls must not show up in the Search tab
+    local tiles, refreshAll = {}, nil
 
-    section(page, "SWITCHES")
-    toggle({ parent = page, text = "Troll Tools", desc = "Master switch for this whole tab and the troll commands", default = on(), silentDefault = true,
-        cb = function(v)
-            Saved.trollOn = v save()
-            if not v and T then T.panic() end
-            notify("Troll tools", v and "On" or "Off · everything was stopped", 3)
-        end })
-    toggle({ parent = page, text = "Quiet My Real Chat", desc = "While phased or chatting as someone, nothing you type reaches the game chat", default = Saved.trollChat ~= false, silentDefault = true,
-        cb = function(v) Saved.trollChat = v save() if T then T.refreshChat() end end })
-    button(page, "Stop everything", "Panic button · undoes every troll effect (also: !stoptroll)", function() if T then T.panic() end end, "close")
-
-    section(page, "WHO")
-    local tb = inputBox(page, "Player name (display name, a few letters is fine)")
-    local function target()
-        local p, e = findPlayer(tb.Text)
-        if not p then notify("Pick a player first", e or "Type a name above.", 3) return nil end
-        return p
+    local vp = function() return Gui.AbsoluteSize end
+    local function sizeNow()
+        local v = vp()
+        return math.min(WIN_W, v.X - 16), math.min(WIN_H, v.Y - 70)
     end
-    local function onTarget(fn)
-        return function()
-            if not on() then notify("Troll tools are off", "Switch them on at the top of this tab.", 3) return end
-            local p = target()
-            if p then fn(p) end
+    local win = new("CanvasGroup", { Name = "TrollWin", Size = UDim2.fromOffset(WIN_W, WIN_H), BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false,
+        ZIndex = 38, Active = true, Parent = Gui }, { corner(18) })
+    new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.45, Parent = win })
+    onAccent(function(a) local st = win:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
+    -- soft accent glow behind the title
+    local tint = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = win },
+        { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.8, 1) }) })
+    onAccent(function(a) tint.BackgroundColor3 = a end)
+
+    ---------------------------------------------------------------- header (drag here)
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, HEAD_H), BackgroundTransparency = 1, Active = true, Parent = win })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 13), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Accent, Parent = head }, {
+        corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
+    onAccent(function(a) badge.BackgroundColor3 = a end)
+    local bic = makeIcon("target", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
+    label(head, "Troll Tools", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -230, 0, 20) })
+    local sub = label(head, "Nothing running", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -230, 0, 14) })
+    local function hbtn(xo, w, bg, text, iconName)
+        local b = new("TextButton", { Text = text or "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(w, 30),
+            BackgroundColor3 = bg, BackgroundTransparency = text and 0.1 or 0.35, TextColor3 = Color3.new(1, 1, 1), TextSize = 11, Font = Enum.Font.GothamBold, Parent = head }, { corner(9) })
+        local sc = new("UIScale", { Parent = b })
+        if iconName then local ic = makeIcon(iconName, b, 13, Theme.Sub) ic.Position = UDim2.fromScale(0.5, 0.5) end
+        b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0 }) tw(sc, 0.2, { Scale = 1.07 }, Enum.EasingStyle.Back) end)
+        b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundTransparency = text and 0.1 or 0.35 }) tw(sc, 0.2, { Scale = 1 }) end)
+        b.MouseButton1Down:Connect(function() tw(sc, 0.08, { Scale = 0.92 }) end)
+        return b
+    end
+    local bClose = hbtn(-12, 30, Theme.Card2, nil, "close")
+    local bMin = hbtn(-48, 30, Theme.Card2, nil, "chev")
+    local bStop = hbtn(-84, 64, Theme.Bad, "STOP ALL")
+    local minIc = bMin:FindFirstChild("Icon")
+    if minIc then minIc.Rotation = 90 end
+    new("Frame", { Position = UDim2.new(0, 14, 0, HEAD_H - 1), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = win },
+        { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }) })
+
+    ---------------------------------------------------------------- body (scrolls)
+    local body = new("ScrollingFrame", { Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H - FOOT_H), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Stroke, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y, Parent = win }, {
+        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }) })
+    local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.2,
+        BorderSizePixel = 0, Parent = win })
+    new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
+    local hintL = label(foot, "Hover a tool to see what it does", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local function hint(obj, text)
+        obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
+        obj.MouseLeave:Connect(function() hintL.Text = "Hover a tool to see what it does" hintL.TextColor3 = Theme.Sub end)
+    end
+
+    ---------------------------------------------------------------- tool tiles (2 per row, glass cards with live ON/OFF state)
+    local function grid()
+        return new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body },
+            { new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 58), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    end
+    -- o: icon, name, tip, sub (actions) | get (toggles), run, free (works even when Troll Tools is off)
+    local function tile(parent, o)
+        local c = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, ClipsDescendants = true, LayoutOrder = nextO(), Parent = parent },
+            { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+        local st = c:FindFirstChildOfClass("UIStroke")
+        local hov = new("UIScale", { Name = "Hov", Parent = c })
+        local ib = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Accent,
+            BackgroundTransparency = 0.82, Parent = c }, { corner(10) })
+        onAccent(function(a) ib.BackgroundColor3 = a end)
+        local ic = makeIcon(o.icon, ib, 18)
+        ic.Position = UDim2.fromScale(0.5, 0.5)
+        onAccent(function(a) paint(ic, a, 0) end)
+        label(c, o.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 11), Size = UDim2.new(1, -58, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+        local subL = label(c, o.get and "Off" or (o.sub or "Tap"), 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        local t = { c = c }
+        local shown
+        function t.refresh(instant)
+            if not o.get then return end
+            local v = o.get() and true or false
+            if v == shown then return end
+            shown = v
+            local d = instant and 0 or 0.25
+            tw(c, d, { BackgroundColor3 = v and Theme.Card2 or Theme.Card })
+            tw(st, d, { Color = v and Theme.Accent or Theme.Stroke, Transparency = v and 0.05 or 0.35 })
+            tw(ib, d, { BackgroundTransparency = v and 0.45 or 0.82 })
+            subL.Text = v and "ON" or "Off"
+            subL.TextColor3 = v and Theme.Accent or Theme.Sub
         end
+        c.MouseEnter:Connect(function() play("hover") tw(hov, 0.18, { Scale = 1.03 }, Enum.EasingStyle.Back) hintL.Text = o.tip or o.name hintL.TextColor3 = Theme.Text end)
+        c.MouseLeave:Connect(function() tw(hov, 0.2, { Scale = 1 }) hintL.Text = "Hover a tool to see what it does" hintL.TextColor3 = Theme.Sub end)
+        c.MouseButton1Click:Connect(function()
+            play(o.get and (o.get() and "off" or "on") or "click")
+            press(c)
+            local m = UIS:GetMouseLocation()
+            pcall(ripple, c, m.X, m.Y)
+            if not o.free and not on() then notify("Troll tools are off", "Switch them on with the Troll Tools tile.", 3) return end
+            task.spawn(function()
+                local ok, err = pcall(o.run)
+                if not ok then notify("That didn't work", tostring(err):gsub("^.-:%d+: ", ""), 5) end
+                task.wait(0.12)
+                if refreshAll then refreshAll() end
+            end)
+        end)
+        tiles[#tiles + 1] = t
+        t.refresh(true)
+        return t
     end
     local function runCmd(name, arg)
         for _, c in ipairs(Commands) do if c.name == name then pcall(c.run, arg) return end end
     end
-    button(page, "Pick a random player", "Fills the name box for you", function()
+
+    ---------------------------------------------------------------- target picker
+    section(body, "WHO")
+    local tb = inputBox(body, "Player name (display name, a few letters is fine)")
+    local tgtRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
+    local tgtL = label(tgtRow, "No one picked yet", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), RichText = true })
+    local function updTarget()
+        local p = (tb.Text ~= "") and findPlayer(tb.Text) or nil
+        if p then tgtL.Text = '<font color="#8a8a96">Target:</font> <b>' .. p.DisplayName .. '</b> <font color="#8a8a96">(@' .. p.Name .. ')</font>' tgtL.TextColor3 = Theme.Text
+        else tgtL.Text = tb.Text == "" and "No one picked yet" or "No single match yet" tgtL.TextColor3 = Theme.Sub end
+    end
+    tb:GetPropertyChangedSignal("Text"):Connect(updTarget)
+    local function target()
+        local p, e = findPlayer(tb.Text)
+        if not p then notify("Pick a player first", e or "Type a name at the top.", 3) return nil end
+        return p
+    end
+    local function withTarget(fn) return function() local p = target() if p then fn(p) end end end
+    local gWho = grid()
+    tile(gWho, { icon = "users", name = "Random Player", sub = "Fills the name", tip = "Pick a random player for you", run = function()
         local list = {}
         for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then list[#list + 1] = p end end
         if #list == 0 then notify("Nobody else is here") return end
         tb.Text = list[math.random(#list)].DisplayName
-    end, "users")
+    end })
+    tile(gWho, { icon = "globe", name = "Teleport To", sub = "Pop up next to them", tip = "Teleport right next to the target", run = withTarget(function(p) runCmd("to", p) end) })
 
-    section(page, "BODY SWAPS")
-    button(page, "Phase into them", "Sit inside their body and copy every move · your chat becomes their bubbles", onTarget(function(p) T.phase(p) end), "user")
-    button(page, "Headphase them", "Your head goes into theirs · your chat becomes bubbles over their head", onTarget(function(p) T.headphase(p) end), "eye")
-    button(page, "Copy their moves", "Stay where you are but do every dance and emote they do", onTarget(function(p) T.copy(p) end), "play")
-    button(page, "Stop phase / headphase / copy", "Back to your own body, head and moves", function() T.unphase(true) T.unhead(true) T.uncopy(true) notify("Stopped", "Back to normal.", 3) end, "close")
+    ---------------------------------------------------------------- switches
+    section(body, "SWITCHES")
+    local gSw = grid()
+    tile(gSw, { icon = "gear", name = "Troll Tools", free = true, tip = "Master switch for everything in this window and the troll commands",
+        get = on, run = function() Saved.trollOn = not on() save() if not on() then T.panic() end notify("Troll tools", on() and "On" or "Off · everything was stopped", 3) end })
+    tile(gSw, { icon = "terminal", name = "Quiet Real Chat", free = true, tip = "While phased or chatting as someone, nothing you type goes to the game chat",
+        get = function() return Saved.trollChat ~= false end, run = function() Saved.trollChat = not (Saved.trollChat ~= false) save() T.refreshChat() end })
 
-    section(page, "TALK AS THEM")
-    button(page, "Chat as them", "Your chat shows only as bubbles over their head (no phasing needed)", onTarget(function(p) T.sayas(p) end), "terminal")
-    local sayBox = inputBox(page, "Say it here, press Enter · shows as a bubble over their head")
+    ---------------------------------------------------------------- body swaps
+    section(body, "BODY SWAPS")
+    local gSw2 = grid()
+    local function swap(get, start, stop) return function() if get() then stop() else local p = target() if p then start(p) end end end end
+    tile(gSw2, { icon = "user", name = "Phase Into Them", get = function() return T.ph ~= nil end, tip = "Slide inside their body and copy every move (others see you overlapping them)",
+        run = swap(function() return T.ph end, T.phase, function() T.unphase() end) })
+    tile(gSw2, { icon = "eye", name = "Headphase", get = function() return T.hd ~= nil end, tip = "Put your head inside theirs · your chat becomes bubbles over their head",
+        run = swap(function() return T.hd end, T.headphase, function() T.unhead() end) })
+    tile(gSw2, { icon = "layers", name = "Copy Moves", get = function() return T.cm ~= nil end, tip = "Stay where you are but do every dance and emote they do",
+        run = swap(function() return T.cm end, T.copy, function() T.uncopy() end) })
+    tile(gSw2, { icon = "terminal", name = "Chat As Them", get = function() return T.say ~= nil end, tip = "Your chat shows only as bubbles over their head (nothing goes to real chat)",
+        run = swap(function() return T.say end, T.sayas, function() T.unsay() end) })
+    local sayBox = inputBox(body, "Say it here, press Enter · bubble over their head")
+    hint(sayBox.Parent, "Type what they 'say' and press Enter · only you see the bubble")
     bind(sayBox.FocusLost, function(enter)
         if not enter then return end
         local txt = sayBox.Text
@@ -4735,59 +4931,165 @@ end)()
         if txt:gsub("%s", "") == "" then return end
         T.sayText(txt)
     end)
-    button(page, "Stop chat as them", "Your chat goes back to normal", function() T.unsay() end, "close")
 
-    section(page, "ON THEM")
-    button(page, "Headsit", "Sit on their head", onTarget(function(p) runCmd("headsit", p) end), "up")
-    button(page, "Piggyback", "Ride on their back", onTarget(function(p) runCmd("piggyback", p) end), "up2")
-    button(page, "Orbit", "Circle around them", onTarget(function(p) runCmd("orbit", p) end), "target")
-    button(page, "Follow", "Keep walking right behind them", onTarget(function(p) runCmd("follow", p) end), "play")
-    button(page, "Stare", "Always face them", onTarget(function(p) runCmd("stare", p) end), "eye")
-    button(page, "Teleport to them", "Pop up next to them", onTarget(function(p) runCmd("to", p) end), "globe")
-    button(page, "Stop sit / follow / stare", "Let go of them", function() runCmd("unattach") runCmd("unstare") end, "close")
+    ---------------------------------------------------------------- on them
+    section(body, "ON THEM")
+    local gOn = grid()
+    tile(gOn, { icon = "up", name = "Headsit", sub = "Sit on their head", tip = "Sit on the target's head", run = withTarget(function(p) runCmd("headsit", p) end) })
+    tile(gOn, { icon = "up2", name = "Piggyback", sub = "Ride their back", tip = "Hop on the target's back", run = withTarget(function(p) runCmd("piggyback", p) end) })
+    tile(gOn, { icon = "target", name = "Orbit", sub = "Circle around them", tip = "Run circles around the target", run = withTarget(function(p) runCmd("orbit", p) end) })
+    tile(gOn, { icon = "play", name = "Follow", sub = "Stay right behind", tip = "Keep walking right behind the target", run = withTarget(function(p) runCmd("follow", p) end) })
+    tile(gOn, { icon = "eye", name = "Stare", sub = "Always face them", tip = "Always face the target", run = withTarget(function(p) runCmd("stare", p) end) })
+    tile(gOn, { icon = "close", name = "Let Go", sub = "Stop sit / follow", tip = "Stop headsit, piggyback, orbit, follow and stare", run = function() runCmd("unattach") runCmd("unstare") end })
 
-    section(page, "MOVEMENT")
-    mine.fly = toggle({ parent = page, text = "Fly", desc = "Same fly as the Main tab", cb = function(v)
-        if not on() then mine.fly:Set(false, true) notify("Troll tools are off") return end
-        if Toggles.Fly and Toggles.Fly.Value ~= v then Toggles.Fly:Set(v) end
-    end })
-    mine.noclip = toggle({ parent = page, text = "Noclip", desc = "Same noclip as the Main tab · walk through walls", cb = function(v)
-        if not on() then mine.noclip:Set(false, true) notify("Troll tools are off") return end
-        if Toggles.Noclip and Toggles.Noclip.Value ~= v then Toggles.Noclip:Set(v) end
-    end })
-    local function fxToggle(name, text, desc)
-        mine[name] = toggle({ parent = page, text = text, desc = desc, cb = function(v)
-            if not on() then mine[name]:Set(false, true) notify("Troll tools are off") return end
-            T.fx(name, v)
-        end })
+    ---------------------------------------------------------------- movement
+    section(body, "MOVEMENT")
+    local gMv = grid()
+    local function fxTile(g, icon, name, key, tip)
+        return tile(g, { icon = icon, name = name, tip = tip, get = function() return T.fxOn(key) end, run = function() T.fx(key, not T.fxOn(key)) end })
     end
-    fxToggle("moongrav", "Moon Gravity", "Float down slowly like on the moon")
-    fxToggle("superjump", "Super Jump", "Jump way higher")
-    fxToggle("moonwalk", "Moonwalk", "Glide backwards-facing as you walk")
-    button(page, "Rocket", "Shoot up in the air, then float back down softly", function() T.rocket() end, "up2")
-    button(page, "Dash", "Quick burst forward", function() if on() then runCmd("dash") end end, "play")
-    button(page, "Lie down", "Flop flat on the ground", function() if on() then runCmd("lay") end end, "updown")
+    tile(gMv, { icon = "up2", name = "Fly", tip = "Same fly as the Main tab", get = function() return Toggles.Fly and Toggles.Fly.Value end,
+        run = function() if Toggles.Fly then Toggles.Fly:Set(not Toggles.Fly.Value) end end })
+    tile(gMv, { icon = "layers", name = "Noclip", tip = "Same noclip as the Main tab · walk through walls", get = function() return Toggles.Noclip and Toggles.Noclip.Value end,
+        run = function() if Toggles.Noclip then Toggles.Noclip:Set(not Toggles.Noclip.Value) end end })
+    fxTile(gMv, "play", "Zoomies", "zoom", "Run super fast")
+    fxTile(gMv, "sun", "Moon Gravity", "moongrav", "Float down slowly like on the moon")
+    fxTile(gMv, "up", "Super Jump", "superjump", "Jump way higher")
+    fxTile(gMv, "up2", "Float", "float", "Hover a little above the ground and bob gently")
+    fxTile(gMv, "updown", "Bunny Hop", "bunny", "Hop automatically every step you take")
+    fxTile(gMv, "chev", "Moonwalk", "moonwalk", "Face backwards while you walk forwards")
 
-    section(page, "SILLY BODY")
-    fxToggle("spin", "Spin", "Twirl around like a top")
-    slider(page, "Spin Speed", 2, 40, 12, 1, "", function(v) T.spinSpeed = v end)
-    fxToggle("ragdoll", "Ragdoll", "Go limp and flop around")
-    fxToggle("bobble", "Bobblehead", "Your head wobbles like a bobblehead")
-    fxToggle("vibrate", "Vibrate", "Shake like a phone on silent")
-    fxToggle("lag", "Fake Lag", "Freeze and catch up so you look laggy to others")
+    ---------------------------------------------------------------- silly body
+    section(body, "SILLY BODY")
+    local gSb = grid()
+    fxTile(gSb, "target", "Spin", "spin", "Twirl around like a top (speed slider below)")
+    fxTile(gSb, "updown", "Ragdoll", "ragdoll", "Go limp and flop around")
+    fxTile(gSb, "user", "Bobblehead", "bobble", "Your head wobbles like a bobblehead")
+    fxTile(gSb, "server", "Vibrate", "vibrate", "Shake like a phone on silent · others see it (strength slider below)")
+    fxTile(gSb, "scroll", "Fake Lag", "lag", "Freeze, then rubber-band forward like a laggy player (you feel it too)")
+    fxTile(gSb, "list", "Waddle", "waddle", "Tilt side to side like a penguin")
+    local sSpin = slider(body, "Spin Speed", 2, 40, T.spinSpeed, 1, "", function(v) T.spinSpeed = v end)
+    local sVib = slider(body, "Vibrate Strength", 1, 15, math.floor(T.vibAmt * 10), 1, "", function(v) T.vibAmt = v / 10 end)
+    local sLag = slider(body, "Fake Lag Strength", 5, 25, math.floor(T.lagAmt * 10), 1, "", function(v) T.lagAmt = v / 10 end)
+    local _ = { sSpin, sVib, sLag }
 
-    function T.syncUI(allOff)
-        for k, t in pairs(mine) do
-            local v = false
-            if not allOff then
-                if k == "fly" then v = Toggles.Fly and Toggles.Fly.Value or false
-                elseif k == "noclip" then v = Toggles.Noclip and Toggles.Noclip.Value or false
-                else v = T.fxOn(k) end
-            end
-            t:Set(v, true)
+    ---------------------------------------------------------------- one-shot stunts
+    section(body, "STUNTS")
+    local gSt = grid()
+    tile(gSt, { icon = "up2", name = "Rocket", sub = "Up and away", tip = "Launch high in the air, then float back down softly", run = function() T.rocket() end })
+    tile(gSt, { icon = "updown", name = "Backflip", sub = "Flip!", tip = "Do a backflip and land on your feet", run = function() T.backflip() end })
+    tile(gSt, { icon = "play", name = "Dash", sub = "Burst forward", tip = "Quick burst forward", run = function() runCmd("dash") end })
+    tile(gSt, { icon = "layers", name = "Lie Down", sub = "Flop flat", tip = "Flop flat on the ground", run = function() runCmd("lay") end })
+    tile(gSt, { icon = "user", name = "Sit", sub = "Sit anywhere", tip = "Sit down wherever you are", run = function() runCmd("sit") end })
+    tile(gSt, { icon = "close", name = "Stand Up", sub = "Get back up", tip = "Stand back up", run = function() runCmd("stand") end })
+    new("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
+
+    for i = #Registry, regN + 1, -1 do Registry[i] = nil end -- keep the Search tab clean
+
+    ---------------------------------------------------------------- status, dragging, open/close
+    local open, minimized = false, false
+    local function clampPos(x, y)
+        local v = vp()
+        local w = win.AbsoluteSize.X > 0 and win.AbsoluteSize.X or WIN_W
+        return math.clamp(x, 8, math.max(8, v.X - w - 8)), math.clamp(y, 8, math.max(8, v.Y - HEAD_H - 8))
+    end
+    local function basePos()
+        local p = Saved.trollWin
+        if type(p) ~= "table" then local v = vp() p = { x = v.X - WIN_W - 24, y = 90 } end
+        return clampPos(tonumber(p.x) or 24, tonumber(p.y) or 90)
+    end
+    local function placeWin(dy)
+        local x, y = basePos()
+        win.Position = UDim2.fromOffset(x, y + (dy or 0))
+    end
+    local function fit()
+        local w, h = sizeNow()
+        win.Size = UDim2.fromOffset(w, minimized and HEAD_H or h)
+    end
+    refreshAll = function()
+        local n = 0
+        for _, t in ipairs(tiles) do
+            t.refresh()
+        end
+        if T.ph then n = n + 1 end if T.hd then n = n + 1 end if T.cm then n = n + 1 end if T.say then n = n + 1 end
+        for _, k in ipairs({ "spin", "ragdoll", "bobble", "vibrate", "lag", "waddle", "moonwalk", "moongrav", "superjump", "float", "bunny", "zoom" }) do if T.fxOn(k) then n = n + 1 end end
+        sub.Text = n == 0 and "Nothing running" or (n .. (n == 1 and " thing" or " things") .. " running")
+        sub.TextColor3 = n == 0 and Theme.Sub or Theme.Accent
+    end
+    T.syncUI = function() if refreshAll then refreshAll() end end
+
+    local dragging, dStart, dPos
+    head.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, dStart = true, i.Position
+            dPos = Vector2.new(win.Position.X.Offset, win.Position.Y.Offset)
+            tw(win, 0.15, { GroupTransparency = 0.08 })
+        end
+    end)
+    bind(UIS.InputChanged, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - dStart
+            local x, y = clampPos(dPos.X + d.X, dPos.Y + d.Y)
+            win.Position = UDim2.fromOffset(x, y)
+        end
+    end)
+    bind(UIS.InputEnded, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            Saved.trollWin = { x = win.Position.X.Offset, y = win.Position.Y.Offset }
+            save()
+            tw(win, 0.2, { GroupTransparency = 0 })
+        end
+    end)
+
+    local openId = 0
+    local function setOpen(v)
+        if v == open then return end
+        open = v
+        openId = openId + 1
+        local my = openId
+        if v then
+            fit()
+            placeWin(18)
+            win.GroupTransparency = 1
+            win.Visible = true
+            refreshAll()
+            local x, y = basePos()
+            tw(win, 0.4, { Position = UDim2.fromOffset(x, y), GroupTransparency = 0 }, Enum.EasingStyle.Quint)
+            play("open")
+        else
+            local x, y = basePos()
+            tw(win, 0.2, { Position = UDim2.fromOffset(x, y + 14), GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            play("close")
+            task.delay(0.22, function() if openId == my and not open then win.Visible = false end end)
         end
     end
-    PageHooks.Troll = function() T.syncUI() end
+    local function setMin(v)
+        minimized = v
+        local w, h = sizeNow()
+        tw(win, 0.3, { Size = UDim2.fromOffset(w, v and HEAD_H or h) }, Enum.EasingStyle.Quint)
+        if minIc then tw(minIc, 0.25, { Rotation = v and -90 or 90 }) end
+        play("click")
+    end
+    bClose.MouseButton1Click:Connect(function() play("click") setOpen(false) end)
+    bMin.MouseButton1Click:Connect(function() setMin(not minimized) end)
+    bStop.MouseButton1Click:Connect(function() play("off") T.panic() refreshAll() end)
+    hint(bStop, "Stop every troll effect at once (also: !stoptroll)")
+    hint(bMin, "Shrink to just the title bar")
+    hint(bClose, "Close this window (effects keep running)")
+    State.toggleTroll = function() setOpen(not open) end
+    State.openTrollWin = function() setOpen(true) end
+    do
+        local cam = workspace.CurrentCamera
+        bind(cam:GetPropertyChangedSignal("ViewportSize"), function() if open then fit() placeWin(0) end end)
+    end
+    task.spawn(function()
+        while Gui.Parent do
+            if open and not minimized then pcall(refreshAll) end
+            task.wait(0.4)
+        end
+    end)
+    onCleanup(function() win:Destroy() end)
 end)()
 
 ------------------------------------------------------------------ SERVER PAGE
@@ -7828,7 +8130,7 @@ local StatsPill
         cb = function(v) Saved.loader = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
-    toggle({ parent = page, text = "Troll Tools", desc = "Turns the Troll tab and the troll commands on or off", default = Saved.trollOn ~= false, silentDefault = true,
+    toggle({ parent = page, text = "Troll Tools", desc = "Turns the Troll window and the troll commands on or off", default = Saved.trollOn ~= false, silentDefault = true,
         cb = function(v) Saved.trollOn = v save() if not v and State.Troll then State.Troll.panic() end end })
 
     local kc = card(page, 46)
