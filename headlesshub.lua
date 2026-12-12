@@ -1,7 +1,7 @@
 --[[
     HEADLESS HUB v5 — Sidebar Edition
     Press K (changeable in Settings) to hide / show.
-    Commands work from the Commands tab or chat: !shaders !hide !unhide !to !phase !headphase ...
+    Commands work from the Commands tab or chat: !shaders !hide !unhide !to !phase !headphase !aimbot ...
 ]]
 
 -- Wait until the game has fully loaded. Auto-execute can start the hub
@@ -667,25 +667,55 @@ State.WorldParentName = tostring(WorldParent and WorldParent:GetFullName())
 State.UI_SOUNDS = {
     TICK = "rbxasset://sounds/clickfast.wav",
     PING = "rbxasset://sounds/electronicpingshort.wav",
+    -- extra stock sounds for variety. Each one is TESTED when the hub loads; if Roblox doesn't have it, that cue quietly keeps using TICK.
+    BUTTON = "rbxasset://sounds/clickfast.wav", SWITCH = "rbxasset://sounds/clickfast.wav", SNAP = "rbxasset://sounds/clickfast.wav",
+    candidates = {
+        BUTTON = { "rbxasset://sounds/button.wav", "rbxasset://sounds/button.mp3" },
+        SWITCH = { "rbxasset://sounds/switch.wav", "rbxasset://sounds/switch.mp3", "rbxasset://sounds/SWITCH3.mp3" },
+        SNAP   = { "rbxasset://sounds/snap.wav", "rbxasset://sounds/snap.mp3" },
+    },
     cues = {
-        click    = { src = "TICK", vol = 0.75, pitch = 1.22 },
-        thock    = { src = "TICK", vol = 0.6,  pitch = 0.6 },
-        hover    = { src = "TICK", vol = 0.14, pitch = 2.1 },
-        open     = { src = "PING", vol = 0.2,  pitch = 1.6 },
-        close    = { src = "PING", vol = 0.12, pitch = 1.2 },
-        type     = { src = "TICK", vol = 0.32, pitch = 1.75 },
-        typelow  = { src = "TICK", vol = 0.22, pitch = 0.95 },
-        tab      = { src = "TICK", vol = 0.3,  pitch = 1.5 },   -- switching tabs: a soft tick
-        notify   = { src = "PING", vol = 0.22, pitch = 1.9 },   -- notification pops in: first note
-        notify2  = { src = "PING", vol = 0.18, pitch = 2.5 },   -- ...second, higher note (a quick two-note chime)
-        warn     = { src = "PING", vol = 0.26, pitch = 0.9 },   -- low ping for errors / warnings
+        -- buttons: three soft "creamy" variants, one is picked at random each press (never the same twice in a row)
+        btnA     = { src = "BUTTON", vol = 0.42, pitch = 1.0 },
+        btnB     = { src = "SWITCH", vol = 0.38, pitch = 0.95 },
+        btnC     = { src = "SNAP",   vol = 0.34, pitch = 1.15 },
+        thock    = { src = "TICK",   vol = 0.5,  pitch = 0.55 },   -- the low, round bottom of every click
+        thock2   = { src = "TICK",   vol = 0.4,  pitch = 0.75 },
+        hover    = { src = "TICK",   vol = 0.12, pitch = 2.1 },
+        hover2   = { src = "TICK",   vol = 0.1,  pitch = 2.4 },
+        -- toggles: a little two-note step up for ON, down for OFF
+        onA      = { src = "TICK",   vol = 0.55, pitch = 1.3 },
+        onB      = { src = "TICK",   vol = 0.5,  pitch = 1.8 },
+        offA     = { src = "TICK",   vol = 0.55, pitch = 1.15 },
+        offB     = { src = "TICK",   vol = 0.5,  pitch = 0.8 },
+        -- tabs: a soft swish-tick
+        tab1     = { src = "SWITCH", vol = 0.34, pitch = 1.25 },
+        tab2     = { src = "BUTTON", vol = 0.3,  pitch = 1.4 },
+        -- sliders: a tiny tick as you drag
+        slide    = { src = "TICK",   vol = 0.16, pitch = 2.0 },
+        -- windows: a soft two-note chime
+        open     = { src = "PING",   vol = 0.18, pitch = 1.6 },
+        open2    = { src = "PING",   vol = 0.14, pitch = 2.1 },
+        close    = { src = "PING",   vol = 0.14, pitch = 1.4 },
+        close2   = { src = "PING",   vol = 0.1,  pitch = 1.0 },
+        type     = { src = "TICK",   vol = 0.32, pitch = 1.75 },
+        typelow  = { src = "TICK",   vol = 0.22, pitch = 0.95 },
+        notify   = { src = "PING",   vol = 0.22, pitch = 1.9 },
+        notify2  = { src = "PING",   vol = 0.18, pitch = 2.5 },
+        warn     = { src = "PING",   vol = 0.26, pitch = 0.9 },
     },
-    -- some cues are layered: { cueName, secondsDelay }. on/off share the click sound at different pitch.
+    -- layered cues: { cueName, secondsDelay }
     combos = {
-        click = { "click", "thock" }, on = { "click", "thock" }, off = { "click", "thock" }, type = { "type", "typelow" },
-        notify = { "notify", { "notify2", 0.09 } },
+        btnA = { "btnA", "thock" }, btnB = { "btnB", { "thock2", 0.015 } }, btnC = { "btnC", "thock" },
+        on = { "onA", { "onB", 0.05 }, "thock2" }, off = { "offA", { "offB", 0.05 }, "thock2" },
+        tab1 = { "tab1", "thock2" }, tab2 = { "tab2", "thock2" },
+        open = { "open", { "open2", 0.07 } }, close = { "close", { "close2", 0.07 } },
+        type = { "type", "typelow" }, notify = { "notify", { "notify2", 0.09 } },
     },
-    pitch = { on = 1.18, off = 0.86 },   -- extra pitch for toggle on / off
+    -- action -> list of variants to rotate through
+    variants = { click = { "btnA", "btnB", "btnC" }, tab = { "tab1", "tab2" }, hover = { "hover", "hover2" } },
+    pitch = {},
+    spread = 0.06, -- random pitch wobble so no two clicks sound identical
 }
 local SFX = {}
 local play
@@ -700,14 +730,39 @@ for name, c in pairs(U.cues) do
         SFX[name]:SetAttribute("base", c.vol)
     end)
 end
-local lastType, lastHover, lastNotify = 0, 0, 0
+local lastType, lastHover, lastNotify, lastSlide = 0, 0, 0, 0
+local lastVar = {}
+-- find out which of the extra stock sounds this Roblox version actually has (a missing one just keeps the plain tick)
+task.spawn(function()
+    local CP = game:GetService("ContentProvider")
+    for key, list in pairs(U.candidates or {}) do
+        for _, path in ipairs(list) do
+            local good = false
+            pcall(function()
+                local t = Instance.new("Sound")
+                t.SoundId = path
+                t.Volume = 0
+                t.Parent = SoundService
+                CP:PreloadAsync({ t })
+                good = t.TimeLength > 0
+                t:Destroy()
+            end)
+            if good then
+                U[key] = path
+                for cue, c in pairs(U.cues) do if c.src == key and SFX[cue] then pcall(function() SFX[cue].SoundId = path end) end end
+                break
+            end
+        end
+    end
+end)
 local function one(n, name)
     local s = SFX[n]
     if not s then return end
     pcall(function() -- a blocked / missing sound can never throw an error
         local c = s:Clone()
         c.Volume = (s:GetAttribute("base") or 0.3) * math.clamp(tonumber(Saved.uiVol) or 0.6, 0, 1) * 1.6
-        c.PlaybackSpeed = s.PlaybackSpeed * (U.pitch[name] or 1) * (name == "type" and (0.9 + math.random() * 0.2) or (0.97 + math.random() * 0.06))
+        local sp = U.spread or 0.06
+        c.PlaybackSpeed = s.PlaybackSpeed * (U.pitch[name] or 1) * (name == "type" and (0.9 + math.random() * 0.2) or (1 - sp / 2 + math.random() * sp))
         c.Parent = SoundService
         c:Play()
         Debris:AddItem(c, 2)
@@ -721,9 +776,19 @@ play = function(name)
     elseif name == "type" then
         if tick() - lastType < 0.03 then return end
         lastType = tick()
+    elseif name == "slide" then
+        if tick() - lastSlide < 0.05 then return end
+        lastSlide = tick()
     elseif name == "notify" then
         if tick() - lastNotify < 0.25 then return end
         lastNotify = tick()
+    end
+    local vs = U.variants and U.variants[name]
+    if vs then -- pick a different variant than last time
+        local pick = vs[math.random(#vs)]
+        if #vs > 1 and pick == lastVar[name] then pick = vs[(table.find(vs, pick) % #vs) + 1] end
+        lastVar[name] = pick
+        name = pick
     end
     for _, n in ipairs(U.combos[name] or { name }) do
         if type(n) == "table" then
@@ -1164,7 +1229,9 @@ local function slider(parent, text, min, max, default, step, suffix, cb, fmt)
     local dragging = false
     local function fromX(x)
         local rel = (x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1)
+        local before = obj.Value
         setV(min + (max - min) * rel, true)
+        if obj.Value ~= before then play("slide") end
     end
     hit.MouseEnter:Connect(function() if not dragging then play("hover") tw(knob, 0.18, { Size = UDim2.fromOffset(17, 17) }, Enum.EasingStyle.Back) end end)
     hit.MouseLeave:Connect(function() if not dragging then tw(knob, 0.2, { Size = UDim2.fromOffset(14, 14) }) end end)
@@ -1986,24 +2053,20 @@ local Tip = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromO
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
 local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.GothamMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
 local tipId = 0
+function SB.spring(x, v, t, w, dt) -- critically damped spring (exact solution, so it is the same at any frame rate)
+    local d = x - t
+    local e = math.exp(-w * dt)
+    local c = v + w * d
+    return t + (d + c * dt) * e, (v - c * w * dt) * e
+end
 local function showTip(btn, text)
     if SB.Expanded then return end
-    tipId = tipId + 1
     TipText.Text = text
-    local gp = Gui.AbsolutePosition -- corrects for the top-bar inset
-    local x = btn.AbsolutePosition.X - gp.X + btn.AbsoluteSize.X / 2
-    local y = Side.AbsolutePosition.Y - gp.Y + Side.AbsoluteSize.Y + 28
-    Tip.Visible = true
-    Tip.Position = UDim2.fromOffset(x, y - 8)
-    tw(Tip, 0.25, { Position = UDim2.fromOffset(x, y), BackgroundTransparency = 0 })
-    tw(TipText, 0.2, { TextTransparency = 0 })
+    SB.tipOn = true
+    SB.tipBtn = btn
 end
 local function hideTip()
-    tipId = tipId + 1
-    local my = tipId
-    tw(Tip, 0.18, { BackgroundTransparency = 1 })
-    tw(TipText, 0.15, { TextTransparency = 1 })
-    task.delay(0.19, function() if my == tipId then Tip.Visible = false end end)
+    SB.tipOn = false
 end
 
 -- fancy helpers: animated gradient border + floating light motes
@@ -2256,6 +2319,13 @@ local GlassTint = Color3.new(1, 1, 1)         -- tab glass / outline / glow tint
 local Order = {}
 local x = 64
 local Dividers = {}
+do -- ONE hover pill that glides between tabs (spring driven every frame, never restarted tweens)
+    local pf = new("Frame", { Name = "HoverPill", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(52, 52), Position = UDim2.fromOffset(60, MID),
+        BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Parent = Side }, { corner(16) })
+    local pst = stroke(Color3.new(1, 1, 1), 1.2, 1)
+    pst.Parent = pf
+    SB.pill = { f = pf, st = pst, x = 60, xv = 0, a = 0, av = 0, tx = 60 }
+end
 for _, t in ipairs(TABS) do
     if t == "divider" then
         local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 4, MID), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = Color3.fromRGB(200, 205, 220), BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = Side },
@@ -2264,7 +2334,7 @@ for _, t in ipairs(TABS) do
         Order[#Order + 1] = { d = d }
         x = x + 8 + GAP
     else
-        local b = { hovered = false, s = 1, baseX = x }
+        local b = { hovered = false, s = 1, baseX = x, id = t.id }
         local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + 20, MID), Size = UDim2.fromOffset(40, 40),
             BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14) })
         local bst = stroke(Color3.new(1, 1, 1), 1, 0.7)
@@ -2290,17 +2360,15 @@ for _, t in ipairs(TABS) do
             BackgroundTransparency = 1, ZIndex = 0, Parent = btn }, { corner(20) })
         glow.BackgroundColor3, glow.UIStroke.Color, glowOuter.BackgroundColor3 = Color3.new(1, 1, 1), Color3.new(1, 1, 1), Color3.new(1, 1, 1)
         function b.refresh(hov)
-            local active = CurrentTab == t.id and PanelOpen
-            tw(glow, 0.3, { BackgroundTransparency = hov and 0.85 or 1 })
-            tw(glow.UIStroke, 0.25, { Transparency = hov and 0.55 or 1 })
-            tw(glowOuter, 0.4, { BackgroundTransparency = hov and 0.92 or 1 })
-            glow.BackgroundColor3, glow.UIStroke.Color, glowOuter.BackgroundColor3 = GlassTint, GlassTint, GlassTint
-            tw(btn, 0.22, { BackgroundColor3 = GlassTint, BackgroundTransparency = active and 1 or (hov and 0.72 or 0.86) })
-            tw(bst, 0.22, { Color = GlassTint, Transparency = active and 1 or (hov and 0.35 or 0.7) })
-            paint(ic, active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or ICON_C, 0.22) -- bright white, your colour when the tab is open
+            -- hover visuals are spring driven per frame (see the dock loop); this only sets state + colours
+            b.active = CurrentTab == t.id and PanelOpen
+            glow.BackgroundTransparency, glow.UIStroke.Transparency, glowOuter.BackgroundTransparency = 1, 1, 1
+            btn.BackgroundColor3, bst.Color = GlassTint, GlassTint
+            paint(ic, b.active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or ICON_C, 0.22) -- bright white, your colour when the tab is open
         end
-        btn.MouseEnter:Connect(function() b.hovered = true play("hover") b.refresh(true) showTip(btn, t.title) end)
-        btn.MouseLeave:Connect(function() b.hovered = false b.refresh(false) hideTip() end)
+        b.bst = bst
+        btn.MouseEnter:Connect(function() b.hovered = true SB.hoverB = b play("hover") showTip(btn, t.title) end)
+        btn.MouseLeave:Connect(function() b.hovered = false if SB.hoverB == b then SB.hoverB = nil hideTip() end end)
         btn.MouseButton1Click:Connect(function()
             play("click")
             hideTip()
@@ -2393,23 +2461,65 @@ bind(RunService.RenderStepped, function()
             -- liquid hover: the tab under the mouse swells, its neighbours swell a little, all eased every frame
             local target = 0
             if b.hovered then target = 1 end -- only the tab under the mouse grows
-            b.k = (b.k or 0) + (target - (b.k or 0)) * (1 - math.exp(-dtH * 14))
-            if b.k < 0.003 then b.k = 0 elseif b.k > 0.997 then b.k = 1 end
-            local zoom = 1 + 0.2 * b.k -- 40px tabs, 6px gaps: a 48px tab still clears a 40px neighbour (46px between centres) even mid-hand-off
-            local w = 40 * zoom
+            if b.active == nil then b.active = CurrentTab == b.id and PanelOpen end
+            local k0, kv = b.k or 0, b.kv or 0
+            k0, kv = SB.spring(k0, kv, target, 22, dtH)
+            b.k, b.kv = k0, kv
+            if math.abs(b.k - target) < 0.002 and math.abs(kv) < 0.02 then b.k, b.kv = target, 0 end
+            local a0, av0 = SB.spring(b.a or 0, b.av or 0, b.active and 1 or 0, 16, dtH)
+            b.a, b.av = math.clamp(a0, 0, 1), av0
+            local kc = math.clamp(b.k, 0, 1.15)
+            b.btn.BackgroundTransparency = (0.86 - 0.1 * math.clamp(b.k, 0, 1)) + (1 - (0.86 - 0.1 * math.clamp(b.k, 0, 1))) * b.a
+            b.bst.Transparency = (0.7 - 0.3 * math.clamp(b.k, 0, 1)) + (1 - (0.7 - 0.3 * math.clamp(b.k, 0, 1))) * b.a
+            local zoom = 1 + 0.08 * kc -- 40px tabs, 6px gaps: a 48px tab still clears a 40px neighbour (46px between centres) even mid-hand-off
+            local w = 40 -- the tab itself NEVER changes size or place (no neighbour shifts, no hitbox flicker); only the icon inside eases a touch
             local hop = 0
             if b.hopT then
                 local k = (now - b.hopT) / 0.45
                 if k < 1 then hop = math.sin(k * math.pi) * 5 else b.hopT = nil end
             end
             b.btn.Size = UDim2.fromOffset(w, w)
-            b.btn.Position = UDim2.fromOffset(math.floor(xx + 20 + 0.5), b.k == 0 and math.floor(MID - hop + 0.5) or (MID - hop - b.k * 3))
+            b.btn.Position = UDim2.fromOffset(math.floor(xx + 20 + 0.5), math.floor(MID - hop + 0.5))
             b.icScale.Scale = b.base * zoom
-            if b.hovered and Tip.Visible then -- keep the name label floating under the hovered icon, below the lights
-                local ap, as = b.btn.AbsolutePosition, b.btn.AbsoluteSize
-                Tip.Position = UDim2.fromOffset(ap.X - gp.X + as.X / 2, top + SideWrap.AbsoluteSize.Y + 28 * scale)
-            end
+            b.cx = math.floor(xx + 20 + 0.5)
             xx = xx + 40 + GAP
+        end
+    end
+    do -- the single hover pill + tooltip: critically-damped springs, frame-rate independent
+        local P, hb = SB.pill, SB.hoverB
+        local want = (hb and not SB.Expanded) and 1 or 0
+        if hb and hb.cx then
+            if P.a < 0.03 then P.x, P.xv = hb.cx, 0 end -- fresh hover: appear in place, then glide for later moves
+            P.tx = hb.cx
+        end
+        P.x, P.xv = SB.spring(P.x, P.xv, P.tx, 24, dtH)
+        P.a, P.av = SB.spring(P.a, P.av, want, 18, dtH)
+        local al = math.clamp(P.a, 0, 1)
+        local stretch = math.min(math.abs(P.xv) * 0.01, 6)
+        P.f.Visible = al > 0.01
+        P.f.Size = UDim2.fromOffset(46 + stretch, 46)
+        P.f.Position = UDim2.fromOffset(P.x, MID)
+        P.f.BackgroundColor3, P.st.Color = GlassTint, GlassTint
+        P.f.BackgroundTransparency = 1 - 0.2 * al
+        P.st.Transparency = 1 - 0.5 * al
+        -- tooltip
+        local T = SB
+        local tb = hb and hb.btn or T.tipBtn
+        if tb and tb.Parent then
+            local ap, as = tb.AbsolutePosition, tb.AbsoluteSize
+            T.tipTX = ap.X - gp.X + as.X / 2
+        end
+        local ton = T.tipOn and 1 or 0
+        T.tipA = T.tipA or 0
+        if (T.tipA or 0) < 0.03 and ton == 1 then T.tipX, T.tipXv = T.tipTX, 0 end
+        T.tipX, T.tipXv = SB.spring(T.tipX or T.tipTX or 0, T.tipXv or 0, T.tipTX or 0, 22, dtH)
+        T.tipA, T.tipAv = SB.spring(T.tipA, T.tipAv or 0, ton, 18, dtH)
+        local ta = math.clamp(T.tipA, 0, 1)
+        Tip.Visible = ta > 0.01
+        if Tip.Visible then
+            Tip.Position = UDim2.fromOffset(T.tipX, top + SideWrap.AbsoluteSize.Y + 28 * scale - (1 - ta) * 8)
+            Tip.BackgroundTransparency = 1 - ta
+            TipText.TextTransparency = 1 - ta
         end
     end
     DockClock.Position = UDim2.fromOffset(xx + 2, 13)
@@ -2457,7 +2567,8 @@ if not SZN_REAL.off then -- snow piled on the dock (Christmas) + a string of sea
 end
 do -- shrink the dock on narrow screens
     local sc = new("UIScale", { Parent = SideWrap })
-    local function fit() sc.Scale = math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 40), 0.5, 1) end
+    local function fit() sc.Scale = math.clamp(math.clamp((workspace.CurrentCamera.ViewportSize.X - 40) / (FULL_W + 40), 0.5, 1) * math.clamp(tonumber(Saved.dockSize) or 0.82, 0.5, 1.1), 0.4, 1.1) end
+    State.fitDock = fit
     fit()
     bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), fit)
 end
@@ -3972,8 +4083,7 @@ end
         start = function() T.lag = { mode = "run", t = 0, runFor = 0.8, holdFor = 0.5 } end,
         step = function(dt)
             local r, h, L = getRoot(), getHum(), T.lag
-            if not (r and h and L) then return end
-            if T.ph then r.Anchored = false L.mode, L.t = "run", 0 return end -- phase takes over: let go
+            if not (r and h and L) or T.ph then return end
             L.t = L.t + dt
             local k = T.lagAmt or 1
             if L.mode == "run" then
@@ -4006,8 +4116,6 @@ end
         start = function() local h = getHum() if h then T.floatBase = h.HipHeight end end,
         step = function() local h = getHum() if h and T.floatBase then h.HipHeight = T.floatBase + 2.6 + math.sin(tick() * 2.2) * 0.5 end end,
         stop = function() local h = getHum() if h and T.floatBase then h.HipHeight = T.floatBase end T.floatBase = nil end })
-    def("bunny", "Bunny hop", {
-        step = function() local h = getHum() if h and h.MoveDirection.Magnitude > 0.1 and h.FloorMaterial ~= Enum.Material.Air and not h.Sit then h.Jump = true end end })
     def("zoom", "Zoomies", {
         start = function() State.WS = 60 end,
         stop = function() State.WS = nil local h = getHum() if h then h.WalkSpeed = 16 end end })
@@ -4087,23 +4195,6 @@ end
             if s and s.mode == "tcs" and s.cfg and s.dummy then pcall(function() if s.cfg.TargetTextChannel ~= s.dummy then s.cfg.TargetTextChannel = s.dummy end end) end
         end
     end)
-    function T.backflip()
-        if not guard() then return end
-        local r, h = getRoot(), getHum()
-        if not (r and h) then return end
-        local v = r.AssemblyLinearVelocity
-        r.AssemblyLinearVelocity = Vector3.new(v.X, 62, v.Z)
-        r.AssemblyAngularVelocity = r.CFrame.RightVector * -10.5
-        task.delay(0.62, function()
-            local rr = getRoot()
-            if rr then
-                local look = rr.CFrame.LookVector
-                rr.CFrame = CFrame.lookAt(rr.Position, rr.Position + Vector3.new(look.X, 0, look.Z).Unit) -- land upright
-                rr.AssemblyAngularVelocity = Vector3.new()
-            end
-        end)
-    end
-
     ---------------------------------------------------------------- public + safety
     function T.phase(p) startPhase(p) end
     function T.unphase(silent) stopPhase(silent) end
@@ -4160,6 +4251,10 @@ end
     add({ name = "sayas", arg = "player", ask = "Who should your chat look like it comes from?", usage = "display name", desc = "Your chat becomes bubbles over their head (only you see them)", alias = { "chatas" }, run = function(p) T.sayas(p) end })
     add({ name = "stopsay", desc = "Go back to normal chat", alias = { "unsayas" }, run = function() if T.say then T.unsay() else notify("Chat as them isn't on") end end })
     add({ name = "stoptroll", desc = "Panic button: undo every troll effect at once", alias = { "panic", "untroll" }, run = function() T.panic() end })
+    add({ name = "aimbot", usage = "on / off", arg = "value", optional = true, desc = "Open the Aimlock window (or: !aimbot on / off)", alias = { "aimlock", "aim" }, run = function(a)
+        if State.aimCmd then State.aimCmd((a or ""):lower()) else notify("Aimlock didn't load") end
+    end })
+    add({ name = "unaim", desc = "Turn the aimlock off", run = function() if State.aimCmd then State.aimCmd("off") end end })
     add({ name = "troll", desc = "Open the Troll tab", run = function() openTab("Troll") end })
     add({ name = "ragdoll", desc = "Toggle going limp like a ragdoll", run = function() T.fx("ragdoll", not T.fxOn("ragdoll")) end })
     add({ name = "bobblehead", desc = "Toggle a wobbling bobblehead", alias = { "bobble" }, run = function() T.fx("bobble", not T.fxOn("bobble")) end })
@@ -4167,9 +4262,7 @@ end
     add({ name = "vibrate", desc = "Toggle shaking like a phone", alias = { "shake" }, run = function() T.fx("vibrate", not T.fxOn("vibrate")) end })
     add({ name = "waddle", desc = "Toggle waddling side to side", run = function() T.fx("waddle", not T.fxOn("waddle")) end })
     add({ name = "levitate", desc = "Toggle floating a little above the ground", run = function() T.fx("float", not T.fxOn("float")) end })
-    add({ name = "bunnyhop", desc = "Toggle hopping everywhere you walk", alias = { "bhop" }, run = function() T.fx("bunny", not T.fxOn("bunny")) end })
     add({ name = "zoomies", desc = "Toggle running super fast", run = function() T.fx("zoom", not T.fxOn("zoom")) end })
-    add({ name = "backflip", desc = "Do a backflip", run = function() T.backflip() end })
     add({ name = "fakelag", desc = "Toggle looking laggy to other players", run = function() T.fx("lag", not T.fxOn("lag")) end })
     add({ name = "moongravity", desc = "Toggle floaty low gravity", alias = { "moon" }, run = function() T.fx("moongrav", not T.fxOn("moongrav")) end })
     add({ name = "superjump", desc = "Toggle a huge jump", run = function() T.fx("superjump", not T.fxOn("superjump")) end })
@@ -4181,6 +4274,808 @@ end
         end
     end
 end)()
+
+------------------------------------------------------------------ COMMAND PACK (data-driven: lighting, look, camera, teleport, movement, utility, server, fun, chat)
+-- Every command here only changes things on YOUR screen / YOUR character. Nothing affects other players' games.
+-- It lives in one block and builds its commands from tables, so adding more later is just adding table rows.
+;(function() local packOk, packErr = pcall(function()
+    local have = {}
+    for _, c in ipairs(Commands) do
+        have[c.name] = true
+        for _, a in ipairs(c.alias or {}) do have[a] = true end
+    end
+    local added = 0
+    local function add(cat, name, desc, run, extra)
+        if have[name] then return end
+        have[name] = true
+        local t = { name = name, desc = desc, run = run, cat = cat }
+        if extra then for k, v in pairs(extra) do t[k] = v end end
+        Commands[#Commands + 1] = t
+        added = added + 1
+    end
+    local function addv(cat, name, usage, desc, run) -- command that takes a value
+        add(cat, name, desc, run, { arg = "value", usage = usage, optional = false })
+    end
+    local function addo(cat, name, usage, desc, run) -- value is optional
+        add(cat, name, desc, run, { arg = "value", usage = usage, optional = true })
+    end
+    local function addp(cat, name, desc, run) -- takes a player
+        add(cat, name, desc, run, { arg = "player", ask = "Which player?" })
+    end
+    local function N(a, d) local n = tonumber((tostring(a or ""):match("%-?%d+%.?%d*"))) return n or d end
+    local function nums(a) local t = {} for x in tostring(a or ""):gmatch("%-?%d+%.?%d*") do t[#t + 1] = tonumber(x) end return t end
+    local function toast(t, m, d) notify(t, m, d or 4) end
+    local function need() local r, h = getRoot(), getHum() if not (r and h) then notify("No character", "Wait until you spawn.") end return r, h end
+    local function eachPart(fn)
+        local c = LP.Character
+        if c then for _, d in ipairs(c:GetDescendants()) do if d:IsA("BasePart") then fn(d) end end end
+    end
+    local function runNamed(name, arg) for _, c in ipairs(Commands) do if c.name == name then c.run(arg or "") return true end end return false end
+    local COLORS = {
+        { "red", 255, 70, 70 }, { "orange", 255, 150, 50 }, { "yellow", 255, 225, 60 }, { "lime", 150, 255, 60 }, { "green", 60, 210, 90 }, { "teal", 40, 200, 190 },
+        { "cyan", 70, 220, 255 }, { "blue", 70, 120, 255 }, { "purple", 150, 90, 255 }, { "magenta", 230, 70, 230 }, { "pink", 255, 130, 190 }, { "white", 245, 245, 250 },
+        { "black", 20, 20, 24 }, { "gray", 130, 130, 140 }, { "brown", 130, 85, 50 }, { "gold", 255, 200, 50 },
+    }
+    local function col(c) return Color3.fromRGB(c[2], c[3], c[4]) end
+
+    ---------------------------------------------------------------- shared helpers for loops, lighting snapshot, look snapshot
+    local loops = {}
+    local function setLoop(name, label, on, step, stop)
+        if on then
+            if loops[name] then return end
+            loops[name] = { step = step, stop = stop }
+            Active.add("c_" .. name, label, function() setLoop(name, label, false) end)
+        else
+            local l = loops[name]
+            if not l then return end
+            loops[name] = nil
+            if l.stop then pcall(l.stop) end
+            Active.remove("c_" .. name)
+        end
+    end
+    local function loopCmd(cat, name, label, desc, step, stop)
+        add(cat, name, desc, function() setLoop(name, label, not loops[name], step, stop) end)
+    end
+    bind(RunService.Heartbeat, function(dt)
+        for n, l in pairs(loops) do
+            if l.step then
+                local ok, err = pcall(l.step, dt)
+                if not ok and not l.err then l.err = true toast("!" .. n .. " hit an error", tostring(err):gsub("^.-:%d+: ", ""), 5) end
+            end
+        end
+    end)
+
+    local LPROPS = { "Brightness", "Ambient", "OutdoorAmbient", "ClockTime", "FogColor", "FogStart", "FogEnd", "ExposureCompensation", "ColorShift_Top", "ColorShift_Bottom", "EnvironmentDiffuseScale", "EnvironmentSpecularScale", "GlobalShadows" }
+    local lsnap
+    local function snapLight()
+        if lsnap then return end
+        lsnap = {}
+        for _, p in ipairs(LPROPS) do pcall(function() lsnap[p] = Lighting[p] end) end
+    end
+    local function fxInst(class, name, parent)
+        parent = parent or Lighting
+        local i = parent:FindFirstChild("HHFX_" .. name)
+        if i and i.ClassName ~= class then i:Destroy() i = nil end
+        if not i then i = Instance.new(class) i.Name = "HHFX_" .. name i.Parent = parent end
+        return i
+    end
+    local function clearFx()
+        for _, c in ipairs(Lighting:GetChildren()) do if c.Name:sub(1, 5) == "HHFX_" then c:Destroy() end end
+        pcall(function() for _, c in ipairs(workspace.Terrain:GetChildren()) do if c.Name:sub(1, 5) == "HHFX_" then c:Destroy() end end end)
+    end
+    local look = setmetatable({}, { __mode = "k" })
+    local function saveLook(p) if not look[p] then look[p] = { p.Color, p.Material, p.Transparency } end end
+    local function lightSet(prop, v) snapLight() pcall(function() Lighting[prop] = v end) end
+
+    ---------------------------------------------------------------- WORLD: time of day
+    local TIMES = { sunrise = 6, dawn = 5, morning = 9, noon = 12, afternoon = 15.5, goldenhour = 17.5, evening = 18, dusk = 19, twilight = 20, midnight = 0, latenight = 2 }
+    for name, h in pairs(TIMES) do add("World", name, "Set the time of day to " .. name .. " (" .. h .. ":00)", function() lightSet("ClockTime", h) end) end
+    loopCmd("World", "timelapse", "Time lapse", "Make the day and night cycle spin fast", function(dt) Lighting.ClockTime = (Lighting.ClockTime + dt * 1.2) % 24 end)
+    addv("World", "clocktime", "0-24", "Set the exact clock time (e.g. 13.5)", function(a) lightSet("ClockTime", N(a, 14) % 24) end)
+    addv("World", "exposure", "-3 to 3", "Set the camera exposure", function(a) lightSet("ExposureCompensation", N(a, 0)) end)
+    addv("World", "ambient", "r g b", "Set the ambient light colour (0-255 each)", function(a) local n = nums(a) lightSet("Ambient", Color3.fromRGB(n[1] or 128, n[2] or 128, n[3] or 128)) end)
+    addv("World", "outdoor", "r g b", "Set the outdoor ambient colour (0-255 each)", function(a) local n = nums(a) lightSet("OutdoorAmbient", Color3.fromRGB(n[1] or 128, n[2] or 128, n[3] or 128)) end)
+    addv("World", "fogcolor", "r g b", "Set the fog colour (0-255 each)", function(a) local n = nums(a) lightSet("FogColor", Color3.fromRGB(n[1] or 192, n[2] or 192, n[3] or 192)) end)
+    addv("World", "fogstart", "studs", "Set how far away fog starts", function(a) lightSet("FogStart", N(a, 0)) end)
+    addv("World", "fogend", "studs", "Set how far away fog is fully thick", function(a) lightSet("FogEnd", N(a, 500)) end)
+    addv("World", "lightcolor", "r g b", "Tint the top light (0-255 each)", function(a) local n = nums(a) lightSet("ColorShift_Top", Color3.fromRGB(n[1] or 0, n[2] or 0, n[3] or 0)) end)
+    addv("World", "shadowcolor", "r g b", "Tint the bottom light (0-255 each)", function(a) local n = nums(a) lightSet("ColorShift_Bottom", Color3.fromRGB(n[1] or 0, n[2] or 0, n[3] or 0)) end)
+    addv("World", "reflections", "0-1", "Set how shiny the world looks (environment reflections)", function(a) lightSet("EnvironmentSpecularScale", math.clamp(N(a, 1), 0, 1)) end)
+    addv("World", "envlight", "0-1", "Set how much sky light lights things (environment diffuse)", function(a) lightSet("EnvironmentDiffuseScale", math.clamp(N(a, 1), 0, 1)) end)
+    add("World", "globalshadows", "Toggle world shadows", function() snapLight() Lighting.GlobalShadows = not Lighting.GlobalShadows toast("Shadows", Lighting.GlobalShadows and "On" or "Off") end)
+    for _, c in ipairs(COLORS) do
+        add("World", "fog" .. c[1], "Fill the world with " .. c[1] .. " fog", function() snapLight() Lighting.FogColor = col(c) Lighting.FogStart = 0 Lighting.FogEnd = 260 end)
+        add("World", "tint" .. c[1], "Tint all the world's ambient light " .. c[1], function()
+            snapLight()
+            local k = col(c)
+            Lighting.Ambient = k:Lerp(Color3.new(0.3, 0.3, 0.3), 0.35)
+            Lighting.OutdoorAmbient = k:Lerp(Color3.new(0.4, 0.4, 0.4), 0.3)
+        end)
+    end
+    -- colour grading looks (one ColorCorrection effect, switched between presets)
+    local GRADES = {
+        grayscale = { sat = -1 }, sepia = { sat = -0.6, con = 0.05, tint = { 255, 225, 190 } }, vibrant = { sat = 0.7, con = 0.1 }, noir = { sat = -1, con = 0.4, bri = -0.05 },
+        warm = { tint = { 255, 225, 200 } }, cool = { tint = { 200, 225, 255 } }, highcontrast = { con = 0.5 }, lowcontrast = { con = -0.3 }, dreamy = { sat = 0.3, bri = 0.08, tint = { 255, 230, 255 } },
+        vintage = { sat = -0.3, con = 0.1, tint = { 255, 235, 205 } }, cyber = { sat = 0.5, con = 0.2, tint = { 220, 200, 255 } }, faded = { sat = -0.4, bri = 0.1 },
+        nightvision = { sat = -1, bri = 0.1, con = 0.3, tint = { 120, 255, 140 } }, bloodmoon = { sat = 0.2, con = 0.2, tint = { 255, 160, 160 } }, oceangrade = { sat = 0.2, tint = { 190, 230, 255 } },
+        sunsetgrade = { sat = 0.3, tint = { 255, 200, 160 } }, toxic = { sat = 0.4, tint = { 200, 255, 170 } }, overexposed = { bri = 0.25, con = -0.1 }, moody = { sat = -0.2, con = 0.25, bri = -0.08, tint = { 200, 210, 235 } },
+        candy = { sat = 0.9, bri = 0.05, tint = { 255, 220, 245 } },
+    }
+    for name, g in pairs(GRADES) do
+        add("World", name, "Colour-grade the screen: " .. name, function()
+            local cc = fxInst("ColorCorrectionEffect", "Grade")
+            cc.Saturation, cc.Contrast, cc.Brightness = g.sat or 0, g.con or 0, g.bri or 0
+            local t = g.tint or { 255, 255, 255 }
+            cc.TintColor = Color3.fromRGB(t[1], t[2], t[3])
+        end)
+    end
+    add("World", "nograde", "Remove the colour grade", function() local c = Lighting:FindFirstChild("HHFX_Grade") if c then c:Destroy() end end)
+    addv("World", "saturation", "-1 to 1", "Set colour saturation", function(a) fxInst("ColorCorrectionEffect", "Grade").Saturation = math.clamp(N(a, 0), -1, 1) end)
+    addv("World", "contrast", "-1 to 1", "Set screen contrast", function(a) fxInst("ColorCorrectionEffect", "Grade").Contrast = math.clamp(N(a, 0), -1, 1) end)
+    -- blur / bloom / sunrays / depth of field / atmosphere
+    addv("World", "blur", "0-56", "Blur the screen (0 removes it)", function(a) local n = N(a, 12) if n <= 0 then local b = Lighting:FindFirstChild("HHFX_Blur") if b then b:Destroy() end else fxInst("BlurEffect", "Blur").Size = math.clamp(n, 0, 56) end end)
+    add("World", "blurlight", "A gentle screen blur", function() fxInst("BlurEffect", "Blur").Size = 6 end)
+    add("World", "blurheavy", "A heavy screen blur", function() fxInst("BlurEffect", "Blur").Size = 32 end)
+    add("World", "unblur", "Remove the blur", function() local b = Lighting:FindFirstChild("HHFX_Blur") if b then b:Destroy() end end)
+    add("World", "bloom", "Add a soft glow (bloom)", function() local b = fxInst("BloomEffect", "Bloom") b.Intensity, b.Size, b.Threshold = 0.8, 28, 1.6 end)
+    add("World", "bloomheavy", "Add a strong dreamy glow", function() local b = fxInst("BloomEffect", "Bloom") b.Intensity, b.Size, b.Threshold = 2.2, 56, 0.9 end)
+    add("World", "unbloom", "Remove the glow", function() local b = Lighting:FindFirstChild("HHFX_Bloom") if b then b:Destroy() end end)
+    add("World", "sunrays", "Add sun rays", function() local s = fxInst("SunRaysEffect", "Rays") s.Intensity, s.Spread = 0.25, 1 end)
+    add("World", "nosunrays", "Remove sun rays", function() local s = Lighting:FindFirstChild("HHFX_Rays") if s then s:Destroy() end end)
+    add("World", "dof", "Blur the far distance (depth of field)", function() local d = fxInst("DepthOfFieldEffect", "DOF") d.FarIntensity, d.FocusDistance, d.InFocusRadius, d.NearIntensity = 0.7, 40, 30, 0 end)
+    add("World", "nodof", "Remove depth of field", function() local d = Lighting:FindFirstChild("HHFX_DOF") if d then d:Destroy() end end)
+    add("World", "haze", "Add soft atmospheric haze", function() local a = fxInst("Atmosphere", "Air") a.Density, a.Offset, a.Haze, a.Glare = 0.4, 0.25, 1.5, 0.3 end)
+    add("World", "heavyhaze", "Add thick atmospheric haze", function() local a = fxInst("Atmosphere", "Air") a.Density, a.Offset, a.Haze, a.Glare = 0.7, 0.1, 4, 0.5 end)
+    add("World", "nohaze", "Remove the haze", function() local a = Lighting:FindFirstChild("HHFX_Air") if a then a:Destroy() end end)
+    addv("World", "hazecolor", "r g b", "Colour the haze (turns haze on)", function(a) local n = nums(a) local at = fxInst("Atmosphere", "Air") at.Density = at.Density > 0 and at.Density or 0.4 at.Color = Color3.fromRGB(n[1] or 199, n[2] or 199, n[3] or 199) end)
+    addv("World", "sunsize", "degrees", "Change how big the sun looks", function(a) local s = Lighting:FindFirstChildOfClass("Sky") or fxInst("Sky", "Sky") s.SunAngularSize = math.clamp(N(a, 21), 0, 60) end)
+    addv("World", "moonsize", "degrees", "Change how big the moon looks", function(a) local s = Lighting:FindFirstChildOfClass("Sky") or fxInst("Sky", "Sky") s.MoonAngularSize = math.clamp(N(a, 11), 0, 60) end)
+    addv("World", "stars", "0-5000", "Change how many stars show at night", function(a) local s = Lighting:FindFirstChildOfClass("Sky") or fxInst("Sky", "Sky") s.StarCount = math.clamp(N(a, 3000), 0, 5000) end)
+    addv("World", "clouds", "0-1", "Set cloud cover (0 = none)", function(a)
+        local c = workspace.Terrain:FindFirstChildOfClass("Clouds") or fxInst("Clouds", "Clouds", workspace.Terrain)
+        c.Cover = math.clamp(N(a, 0.6), 0, 1)
+        c.Density = 0.7
+    end)
+    add("World", "noclouds", "Clear the sky of clouds", function() local c = workspace.Terrain:FindFirstChildOfClass("Clouds") if c then c.Cover = 0 end end)
+    addv("World", "cloudcolor", "r g b", "Colour the clouds", function(a) local n = nums(a) local c = workspace.Terrain:FindFirstChildOfClass("Clouds") or fxInst("Clouds", "Clouds", workspace.Terrain) c.Color = Color3.fromRGB(n[1] or 255, n[2] or 255, n[3] or 255) end)
+    -- water
+    local function water(prop, v) pcall(function() workspace.Terrain[prop] = v end) end
+    add("World", "clearwater", "Make water see-through", function() water("WaterTransparency", 0.95) end)
+    add("World", "murkywater", "Make water thick and murky", function() water("WaterTransparency", 0.2) end)
+    add("World", "calmwater", "Flatten the water waves", function() water("WaterWaveSize", 0) water("WaterWaveSpeed", 0) end)
+    add("World", "roughwater", "Make the water choppy", function() water("WaterWaveSize", 1) water("WaterWaveSpeed", 40) end)
+    add("World", "mirrorwater", "Make water reflect more", function() water("WaterReflectance", 1) end)
+    addv("World", "watercolor", "r g b", "Colour the water", function(a) local n = nums(a) water("WaterColor", Color3.fromRGB(n[1] or 12, n[2] or 84, n[3] or 92)) end)
+    for _, c in ipairs({ "red", "green", "blue", "purple", "pink", "yellow", "teal", "black" }) do
+        for _, k in ipairs(COLORS) do
+            if k[1] == c then add("World", c .. "water", "Turn the water " .. c, function() water("WaterColor", col(k)) end) end
+        end
+    end
+    -- gravity presets (your own physics only)
+    local GRAV = { mercury = 0.38, venus = 0.9, mars = 0.38, jupiter = 2.53, saturn = 1.07, pluto = 0.06, zerog = 0.0, lowgrav = 0.5, heavygrav = 2, tinygrav = 0.15 }
+    for name, k in pairs(GRAV) do add("World", name, "Gravity like " .. name .. " (x" .. k .. " of normal)", function() State.Grav = DefaultGravity * k workspace.Gravity = State.Grav end) end
+    add("World", "earthgrav", "Back to normal gravity", function() State.Grav = nil workspace.Gravity = DefaultGravity end)
+    -- party world effects
+    loopCmd("World", "disco", "Disco lights", "Cycle the world's light through every colour", function()
+        local c = Color3.fromHSV((tick() * 0.25) % 1, 0.6, 1)
+        Lighting.Ambient, Lighting.OutdoorAmbient = c, c
+    end, function() if lsnap then Lighting.Ambient, Lighting.OutdoorAmbient = lsnap.Ambient, lsnap.OutdoorAmbient end end)
+    do
+        local nextFlash = 0
+        loopCmd("World", "lightning", "Lightning", "Occasional lightning flashes in the sky", function()
+            if tick() > nextFlash then
+                nextFlash = tick() + 4 + math.random() * 7
+                snapLight()
+                local b = Lighting.Brightness
+                task.spawn(function()
+                    for _, v in ipairs({ 4, b, 3, b }) do pcall(function() Lighting.Brightness = v end) task.wait(0.07) end
+                end)
+            end
+        end)
+    end
+    add("World", "resetlighting", "Put the lighting, fog and effects back how the game had them", function()
+        if lsnap then for p, v in pairs(lsnap) do pcall(function() Lighting[p] = v end) end end
+        clearFx()
+        State.Grav = nil
+        workspace.Gravity = DefaultGravity
+        toast("Lighting reset", "Back to the game's own lighting")
+    end)
+
+    ---------------------------------------------------------------- CHARACTER: colours, materials, transparency (only you see these)
+    for _, c in ipairs(COLORS) do
+        add("Character", "color" .. c[1], "Paint your avatar " .. c[1] .. " (only you see it)", function() eachPart(function(p) saveLook(p) p.Color = col(c) end) end)
+    end
+    local MATS = { neon = Enum.Material.Neon, glass = Enum.Material.Glass, ice = Enum.Material.Ice, metal = Enum.Material.Metal, foil = Enum.Material.Foil, wood = Enum.Material.Wood, brick = Enum.Material.Brick,
+        concrete = Enum.Material.Concrete, marble = Enum.Material.Marble, granite = Enum.Material.Granite, sand = Enum.Material.Sand, fabric = Enum.Material.Fabric, slate = Enum.Material.Slate,
+        cobblestone = Enum.Material.Cobblestone, diamondplate = Enum.Material.DiamondPlate, plastic = Enum.Material.SmoothPlastic, forcefield = Enum.Material.ForceField, grass = Enum.Material.Grass, rust = Enum.Material.CorrodedMetal }
+    for name, m in pairs(MATS) do
+        add("Character", "mat" .. name, "Make your avatar look like " .. name .. " (only you see it)", function() eachPart(function(p) saveLook(p) p.Material = m end) end)
+    end
+    addv("Character", "transparent", "0-1", "Make your avatar see-through (only you see it)", function(a) local v = math.clamp(N(a, 0.5), 0, 1) eachPart(function(p) if p.Name ~= "HumanoidRootPart" then saveLook(p) p.Transparency = v end end) end)
+    add("Character", "ghost", "Look like a ghost to yourself", function() eachPart(function(p) if p.Name ~= "HumanoidRootPart" then saveLook(p) p.Transparency = 0.6 end end) end)
+    add("Character", "seethrough", "Make yourself almost invisible to yourself", function() eachPart(function(p) if p.Name ~= "HumanoidRootPart" then saveLook(p) p.Transparency = 0.9 end end) end)
+    add("Character", "resetlook", "Put your avatar's colours, materials and see-through back", function()
+        eachPart(function(p) local o = look[p] if o then p.Color, p.Material, p.Transparency = o[1], o[2], o[3] end end)
+        toast("Avatar reset", "Back to how you look")
+    end)
+    loopCmd("Character", "rainbowbody", "Rainbow body", "Cycle your avatar through every colour (only you see it)", function()
+        local c = Color3.fromHSV((tick() * 0.4) % 1, 0.8, 1)
+        eachPart(function(p) if p.Name ~= "HumanoidRootPart" then saveLook(p) p.Color = c end end)
+    end, function() eachPart(function(p) local o = look[p] if o then p.Color = o[1] end end) end)
+    loopCmd("Character", "pulsebody", "Pulsing body", "Make your avatar fade in and out (only you see it)", function()
+        local v = (math.sin(tick() * 3) + 1) / 2 * 0.7
+        eachPart(function(p) if p.Name ~= "HumanoidRootPart" then saveLook(p) p.Transparency = v end end)
+    end, function() eachPart(function(p) local o = look[p] if o then p.Transparency = o[3] end end) end)
+    add("Character", "noface", "Hide your face", function() local h = LP.Character and LP.Character:FindFirstChild("Head") local f = h and h:FindFirstChildOfClass("Decal") if f then f.Transparency = 1 end end)
+    add("Character", "showface", "Show your face again", function() local h = LP.Character and LP.Character:FindFirstChild("Head") local f = h and h:FindFirstChildOfClass("Decal") if f then f.Transparency = 0 end end)
+    add("Character", "hidename", "Hide your own name tag", function() local _, h = need() if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end end)
+    add("Character", "showname", "Show your own name tag", function() local _, h = need() if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end end)
+    addv("Character", "headsize", "0.5-4", "Resize your head (only you see it)", function(a) local h = LP.Character and LP.Character:FindFirstChild("Head") if h then saveLook(h) h.Size = Vector3.new(1, 1, 1) * math.clamp(N(a, 1), 0.5, 4) end end)
+    add("Character", "autojumpon", "Turn on auto-jump (hop over small steps)", function() local _, h = need() if h then h.AutoJumpEnabled = true end end)
+    add("Character", "autojumpoff", "Turn off auto-jump", function() local _, h = need() if h then h.AutoJumpEnabled = false end end)
+    add("Character", "autorotateoff", "Stop your character turning to face where you walk", function() local _, h = need() if h then h.AutoRotate = false end end)
+    add("Character", "autorotateon", "Make your character turn to face where you walk again", function() local _, h = need() if h then h.AutoRotate = true end end)
+    addv("Character", "jumpheight", "studs", "Set jump height in studs", function(a) local _, h = need() if h then State.JP = nil h.UseJumpPower = false h.JumpHeight = N(a, 7.2) end end)
+    addv("Character", "maxslope", "degrees", "Set the steepest hill you can walk up", function(a) local _, h = need() if h then h.MaxSlopeAngle = math.clamp(N(a, 89), 0, 89) end end)
+    add("Character", "nojumping", "Stop yourself jumping", function() local _, h = need() if h then State.JP = nil h.UseJumpPower = true h.JumpPower = 0 end end)
+    add("Character", "stand2", "Get up and jump out of anything you're sitting on", function() local _, h = need() if h then h.Sit = false h:ChangeState(Enum.HumanoidStateType.Jumping) end end)
+    add("Character", "restorestates", "Re-enable every humanoid state (fixes odd movement)", function() local _, h = need() if h then for _, s in ipairs(Enum.HumanoidStateType:GetEnumItems()) do pcall(function() h:SetStateEnabled(s, true) end) end end end)
+    for _, s in ipairs({ "Climbing", "Swimming", "Ragdoll", "FallingDown", "Flying" }) do
+        add("Character", "no" .. s:lower(), "Turn off the " .. s .. " state for your character", function() local _, h = need() if h then pcall(function() h:SetStateEnabled(Enum.HumanoidStateType[s], false) end) end end)
+    end
+    add("Character", "swimstate", "Swim through the air", function() local _, h = need() if h then h:ChangeState(Enum.HumanoidStateType.Swimming) end end)
+    -- emotes
+    local function chatSend(msg) for _, c in ipairs(Commands) do if c.name == "say" then c.run(msg) return end end end
+    local function emote(name)
+        local _, h = need()
+        if not h then return end
+        local ok, played = pcall(function() return h:PlayEmote(name) end)
+        if not (ok and played) then chatSend("/e " .. name) end
+    end
+    for _, e in ipairs({ "wave", "point", "dance", "dance2", "dance3", "laugh", "cheer", "shrug", "stadium", "tilt", "salute" }) do
+        add("Emotes", e, "Do the " .. e .. " emote", function() emote(e) end)
+    end
+    addv("Emotes", "e", "emote name", "Play any emote by name (same as /e name)", function(a) emote(a) end)
+
+    ---------------------------------------------------------------- CAMERA
+    for _, f in ipairs({ 40, 50, 60, 70, 80, 90, 100, 110, 120 }) do
+        add("Camera", "fov" .. f, "Set field of view to " .. f, function() State.FOV = f workspace.CurrentCamera.FieldOfView = f end)
+    end
+    add("Camera", "resetfov", "Put the field of view back to normal", function() State.FOV = nil workspace.CurrentCamera.FieldOfView = 70 end)
+    add("Camera", "firstperson", "Lock to first person view", function() LP.CameraMode = Enum.CameraMode.LockFirstPerson end)
+    add("Camera", "thirdperson", "Back to normal third person view", function() LP.CameraMode = Enum.CameraMode.Classic LP.CameraMaxZoomDistance = math.max(LP.CameraMaxZoomDistance, 128) end)
+    addv("Camera", "minzoom", "studs", "Set the closest you can zoom in", function(a) LP.CameraMinZoomDistance = math.clamp(N(a, 0.5), 0, 400) end)
+    add("Camera", "zoomfar", "Let the camera zoom out really far", function() LP.CameraMaxZoomDistance = 2000 end)
+    add("Camera", "zoomnear", "Keep the camera close behind you", function() LP.CameraMaxZoomDistance = 12 LP.CameraMinZoomDistance = 6 end)
+    add("Camera", "zoomreset", "Reset how far the camera can zoom", function() LP.CameraMaxZoomDistance = 128 LP.CameraMinZoomDistance = 0.5 end)
+    addv("Camera", "camoffset", "x y z", "Shift your camera by an offset", function(a) local _, h = need() local n = nums(a) if h then h.CameraOffset = Vector3.new(n[1] or 0, n[2] or 0, n[3] or 0) end end)
+    for name, v in pairs({ camleft = Vector3.new(-3, 0, 0), camright = Vector3.new(3, 0, 0), camup = Vector3.new(0, 3, 0), camdown = Vector3.new(0, -2, 0), camback = Vector3.new(0, 0, 4), camforward = Vector3.new(0, 0, -2) }) do
+        add("Camera", name, "Nudge your camera " .. name:sub(4), function() local _, h = need() if h then h.CameraOffset = v end end)
+    end
+    add("Camera", "camreset", "Put your camera offset back to normal", function() local _, h = need() if h then h.CameraOffset = Vector3.new() end end)
+    add("Camera", "showmouse", "Show the mouse cursor", function() UIS.MouseIconEnabled = true end)
+    add("Camera", "hidemouse", "Hide the mouse cursor", function() UIS.MouseIconEnabled = false end)
+    add("Camera", "freemouse", "Unlock the mouse (stops shift lock / mouse lock)", function() UIS.MouseBehavior = Enum.MouseBehavior.Default end)
+    -- camera effects (applied on top of the normal camera every frame)
+    local camMods = {}
+    local function camBind()
+        pcall(function() RunService:UnbindFromRenderStep("HH_CamMods") end)
+        if next(camMods) then
+            RunService:BindToRenderStep("HH_CamMods", Enum.RenderPriority.Camera.Value + 1, function()
+                local cam = workspace.CurrentCamera
+                if not cam or cam.CameraType == Enum.CameraType.Scriptable then return end
+                local off, t = CFrame.new(), tick()
+                for _, f in pairs(camMods) do local ok, o = pcall(f, t) if ok and o then off = off * o end end
+                cam.CFrame = cam.CFrame * off
+            end)
+        end
+    end
+    local function camMod(name, label, desc, f)
+        add("Camera", name, desc, function()
+            local on = not camMods[name]
+            camMods[name] = on and f or nil
+            camBind()
+            if on then Active.add("cam_" .. name, label, function() camMods[name] = nil camBind() Active.remove("cam_" .. name) end) else Active.remove("cam_" .. name) end
+        end)
+    end
+    camMod("dizzy", "Dizzy camera", "Make the camera sway like you're dizzy", function(t) return CFrame.Angles(math.sin(t * 1.3) * 0.04, math.sin(t * 0.9) * 0.05, math.sin(t * 1.7) * 0.08) end)
+    camMod("drunkcam", "Drunk camera", "Wobble the camera like a drunk view", function(t) return CFrame.Angles(math.sin(t * 0.8) * 0.06, math.cos(t * 0.6) * 0.1, math.sin(t * 1.1) * 0.12) end)
+    camMod("bobcam", "Bobbing camera", "Bob the camera up and down gently", function(t) return CFrame.new(0, math.sin(t * 5) * 0.12, 0) end)
+    camMod("shakecam", "Shaky camera", "Make the camera shake a little", function() return CFrame.new((math.random() - 0.5) * 0.12, (math.random() - 0.5) * 0.12, 0) end)
+    camMod("rollcam", "Rolling camera", "Slowly roll the camera all the way around", function(t) return CFrame.Angles(0, 0, (t * 0.4) % (math.pi * 2)) end)
+    camMod("dutch", "Tilted camera", "Tilt the camera sideways (dutch angle)", function() return CFrame.Angles(0, 0, math.rad(15)) end)
+    camMod("dutchleft", "Tilted camera", "Tilt the camera the other way", function() return CFrame.Angles(0, 0, math.rad(-15)) end)
+    camMod("upsidedown", "Upside-down camera", "Flip the whole view upside down", function() return CFrame.Angles(0, 0, math.pi) end)
+    camMod("breathe", "Breathing camera", "Gently breathe the camera in and out", function(t) return CFrame.new(0, 0, math.sin(t * 1.6) * 0.35) end)
+    camMod("spincam", "Spinning camera", "Spin the view around you", function(t) return CFrame.Angles(0, (t * 0.7) % (math.pi * 2), 0) end)
+    do -- fixed overhead / angled cameras that follow you
+        local function followCam(name, label, desc, offset)
+            loopCmd("Camera", name, label, desc, function()
+                local cam, r = workspace.CurrentCamera, getRoot()
+                if not (cam and r) then return end
+                cam.CameraType = Enum.CameraType.Scriptable
+                cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(r.Position + offset, r.Position), 0.25)
+            end, function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+        end
+        followCam("topdown", "Top-down camera", "Look straight down on yourself from above", Vector3.new(0, 55, 0.01))
+        followCam("isometric", "Isometric camera", "A fixed angled view like a strategy game", Vector3.new(38, 38, 38))
+        followCam("sidescroll", "Side-scroller camera", "A side-on view like a 2D platformer", Vector3.new(0, 4, 45))
+        followCam("farcam", "Far camera", "A wide view from far behind you", Vector3.new(0, 30, 70))
+        followCam("lowcam", "Low camera", "A low angle looking up at you", Vector3.new(0, 1, 14))
+        followCam("birdseye", "Bird's-eye camera", "A high angled view over your shoulder", Vector3.new(14, 70, 14))
+        loopCmd("Camera", "orbitcam", "Orbiting camera", "Circle the camera around yourself", function()
+            local cam, r = workspace.CurrentCamera, getRoot()
+            if not (cam and r) then return end
+            cam.CameraType = Enum.CameraType.Scriptable
+            local a = tick() * 0.6
+            cam.CFrame = CFrame.lookAt(r.Position + Vector3.new(math.cos(a) * 16, 6, math.sin(a) * 16), r.Position)
+        end, function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+    end
+    loopCmd("Camera", "heartbeatfov", "Heartbeat FOV", "Pulse the field of view like a heartbeat", function()
+        local b = State.FOV or 70
+        workspace.CurrentCamera.FieldOfView = b + math.max(0, math.sin(tick() * 7)) * 4
+    end, function() workspace.CurrentCamera.FieldOfView = State.FOV or 70 end)
+
+    ---------------------------------------------------------------- TELEPORT
+    local function tpCF(cf) local r = need() if r then State.LastPos = r.CFrame r.CFrame = cf r.AssemblyLinearVelocity = Vector3.new() end end
+    local function rootOf(p) return p and p.Character and p.Character:FindFirstChild("HumanoidRootPart") end
+    for name, off in pairs({ tpfront = CFrame.new(0, 0, -4), tpbehind = CFrame.new(0, 0, 4), tpabove = CFrame.new(0, 8, 0), tpbelow = CFrame.new(0, -8, 0), tpleftof = CFrame.new(-4, 0, 0), tprightof = CFrame.new(4, 0, 0) }) do
+        addp("Teleport", name, "Teleport " .. name:sub(3) .. " a player", function(p) local t = rootOf(p) if t then tpCF(t.CFrame * off) else toast("Can't teleport", p.DisplayName .. " has no character") end end)
+    end
+    addv("Teleport", "tpuserid", "user id", "Teleport to a player in the server by their user id", function(a) local id = N(a, 0) for _, p in ipairs(Players:GetPlayers()) do if p.UserId == id and rootOf(p) then tpCF(rootOf(p).CFrame * CFrame.new(0, 0, 3)) return end end toast("Not here", "No player with that id in this server") end)
+    addv("Teleport", "tpoffset", "x y z", "Move by an offset from where you are", function(a) local r = need() local n = nums(a) if r then tpCF(r.CFrame * CFrame.new(n[1] or 0, n[2] or 0, n[3] or 0)) end end)
+    addo("Teleport", "tpleft", "studs", "Teleport to your left", function(a) local r = need() if r then tpCF(r.CFrame * CFrame.new(-N(a, 10), 0, 0)) end end)
+    addo("Teleport", "tpright", "studs", "Teleport to your right", function(a) local r = need() if r then tpCF(r.CFrame * CFrame.new(N(a, 10), 0, 0)) end end)
+    addo("Teleport", "tpbackward", "studs", "Teleport behind you", function(a) local r = need() if r then tpCF(r.CFrame * CFrame.new(0, 0, N(a, 10))) end end)
+    add("Teleport", "tpmouse", "Teleport to where your mouse points", function()
+        local cam = workspace.CurrentCamera
+        local m = UIS:GetMouseLocation()
+        local ray = cam:ViewportPointToRay(m.X, m.Y)
+        local rp2 = RaycastParams.new() rp2.FilterType = Enum.RaycastFilterType.Exclude rp2.FilterDescendantsInstances = { LP.Character }
+        local res = workspace:Raycast(ray.Origin, ray.Direction * 2000, rp2)
+        if res then tpCF(CFrame.new(res.Position + Vector3.new(0, 3.5, 0))) else toast("Nothing there", "Point at the ground or a wall") end
+    end)
+    add("Teleport", "tpfloor", "Drop straight down to the ground below you", function()
+        local r = need()
+        if not r then return end
+        local rp2 = RaycastParams.new() rp2.FilterType = Enum.RaycastFilterType.Exclude rp2.FilterDescendantsInstances = { LP.Character }
+        local res = workspace:Raycast(r.Position, Vector3.new(0, -2000, 0), rp2)
+        if res then tpCF(CFrame.new(res.Position + Vector3.new(0, 3.5, 0)) * (r.CFrame - r.CFrame.Position)) else toast("No ground below you") end
+    end)
+    add("Teleport", "tpceiling", "Pop up to the ceiling above you", function()
+        local r = need()
+        if not r then return end
+        local rp2 = RaycastParams.new() rp2.FilterType = Enum.RaycastFilterType.Exclude rp2.FilterDescendantsInstances = { LP.Character }
+        local res = workspace:Raycast(r.Position, Vector3.new(0, 2000, 0), rp2)
+        if res then tpCF(CFrame.new(res.Position - Vector3.new(0, 4, 0)) * (r.CFrame - r.CFrame.Position)) else toast("Nothing above you") end
+    end)
+    add("Teleport", "tpcam", "Teleport to where your camera is", function() tpCF(CFrame.new(workspace.CurrentCamera.CFrame.Position)) end)
+    add("Teleport", "tporigin", "Teleport to the middle of the map (0, 10, 0)", function() tpCF(CFrame.new(0, 10, 0)) end)
+    add("Teleport", "tpsky", "Teleport high up in the sky", function() local r = need() if r then tpCF(r.CFrame + Vector3.new(0, 400, 0)) end end)
+    addv("Teleport", "tppart", "part name", "Teleport to the first part with that name", function(a) local q = a:lower() for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") and d.Name:lower() == q then tpCF(d.CFrame + Vector3.new(0, 5, 0)) return end end toast("Not found", a) end)
+    addv("Teleport", "tpmodel", "model name", "Teleport to the first model with that name", function(a) local q = a:lower() for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("Model") and d.Name:lower() == q then tpCF(d:GetPivot() + Vector3.new(0, 6, 0)) return end end toast("Not found", a) end)
+    add("Teleport", "tpseat", "Teleport to the nearest seat", function()
+        local r = need()
+        if not r then return end
+        local best, bd
+        for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("Seat") or d:IsA("VehicleSeat") then local m = (d.Position - r.Position).Magnitude if not bd or m < bd then best, bd = d, m end end end
+        if best then tpCF(best.CFrame + Vector3.new(0, 3, 0)) else toast("No seats here") end
+    end)
+    add("Teleport", "tpcheckpoint", "Teleport to the nearest spawn pad or checkpoint", function()
+        local r = need()
+        if not r then return end
+        local best, bd
+        for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("SpawnLocation") then local m = (d.Position - r.Position).Magnitude if not bd or m < bd then best, bd = d, m end end end
+        if best then tpCF(best.CFrame + Vector3.new(0, 4, 0)) else toast("No spawn pads here") end
+    end)
+    add("Teleport", "tpfarspawn", "Teleport to the spawn pad furthest from you", function()
+        local r = need()
+        if not r then return end
+        local best, bd
+        for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("SpawnLocation") then local m = (d.Position - r.Position).Magnitude if not bd or m > bd then best, bd = d, m end end end
+        if best then tpCF(best.CFrame + Vector3.new(0, 4, 0)) else toast("No spawn pads here") end
+    end)
+
+    ---------------------------------------------------------------- MOVEMENT
+    local SPEEDS = { crawl = 2, snail = 4, slowwalk = 8, jog = 24, run = 32, fast = 50, faster = 80, sonic = 120, flash = 200, warp = 350 }
+    for name, v in pairs(SPEEDS) do add("Movement", name, "Set your walk speed to " .. v, function() State.WS = v local h = getHum() if h then h.WalkSpeed = v end end) end
+    add("Movement", "normalspeed", "Walk speed back to normal (16)", function() State.WS = nil local h = getHum() if h then h.WalkSpeed = 16 end end)
+    local JUMPS = { lowjump = 30, highjump = 90, megajump = 150, ultrajump = 250, hyperjump = 400 }
+    for name, v in pairs(JUMPS) do add("Movement", name, "Set your jump power to " .. v, function() State.JP = v local h = getHum() if h then h.UseJumpPower = true h.JumpPower = v end end) end
+    add("Movement", "normaljump", "Jump power back to normal (50)", function() State.JP = nil local h = getHum() if h then h.UseJumpPower = true h.JumpPower = 50 end end)
+    local function impulse(name, desc, f)
+        add("Movement", name, desc, function() local r = need() if r then r.AssemblyLinearVelocity = f(r.CFrame) end end)
+    end
+    impulse("leapforward", "Leap forward through the air", function(cf) return cf.LookVector * 70 + Vector3.new(0, 55, 0) end)
+    impulse("hopback", "Hop backwards", function(cf) return -cf.LookVector * 45 + Vector3.new(0, 35, 0) end)
+    impulse("hopleft", "Hop to the left", function(cf) return -cf.RightVector * 45 + Vector3.new(0, 35, 0) end)
+    impulse("hopright", "Hop to the right", function(cf) return cf.RightVector * 45 + Vector3.new(0, 35, 0) end)
+    impulse("slide", "Slide forward along the ground", function(cf) return cf.LookVector * 90 end)
+    impulse("longjump", "A long flat jump forward", function(cf) return cf.LookVector * 100 + Vector3.new(0, 30, 0) end)
+    impulse("smallhop", "Do a small hop", function() return Vector3.new(0, 35, 0) end)
+    impulse("dive", "Dive forward and down", function(cf) return cf.LookVector * 60 - Vector3.new(0, 30, 0) end)
+    add("Movement", "stopmoving", "Stop all your momentum instantly", function() local r = need() if r then r.AssemblyLinearVelocity = Vector3.new() r.AssemblyAngularVelocity = Vector3.new() end end)
+    loopCmd("Movement", "autowalk", "Auto-walk", "Keep walking forward by yourself", function() local h = getHum() if h then h:Move(Vector3.new(0, 0, -1), true) end end)
+    loopCmd("Movement", "autojumper", "Auto-jump", "Keep jumping nonstop", function() local h = getHum() if h and h.FloorMaterial ~= Enum.Material.Air then h.Jump = true end end)
+    loopCmd("Movement", "nofall", "No fall damage", "Slow you down before you hit the ground hard", function()
+        local r = getRoot()
+        if r and r.AssemblyLinearVelocity.Y < -90 then local v = r.AssemblyLinearVelocity r.AssemblyLinearVelocity = Vector3.new(v.X, -40, v.Z) end
+    end)
+    loopCmd("Movement", "slowfall", "Slow fall", "Fall gently like you have a parachute", function()
+        local r = getRoot()
+        if r and r.AssemblyLinearVelocity.Y < -18 then local v = r.AssemblyLinearVelocity r.AssemblyLinearVelocity = Vector3.new(v.X, -18, v.Z) end
+    end)
+    loopCmd("Movement", "antifling", "Anti-fling", "Stop yourself being spun or launched wildly by others", function()
+        local r = getRoot()
+        if not r then return end
+        if r.AssemblyAngularVelocity.Magnitude > 30 then r.AssemblyAngularVelocity = Vector3.new() end
+        if r.AssemblyLinearVelocity.Magnitude > 300 then r.AssemblyLinearVelocity = Vector3.new() end
+    end)
+    do
+        local wp
+        loopCmd("Movement", "waterwalk", "Water walk", "Walk on top of water", function()
+            local r = getRoot()
+            if not r then return end
+            wp = wp or new("Part", { Name = "HH_WaterWalk", Anchored = true, CanQuery = false, Transparency = 1, Size = Vector3.new(12, 1, 12), Parent = workspace })
+            local rp2 = RaycastParams.new() rp2.FilterType = Enum.RaycastFilterType.Exclude rp2.FilterDescendantsInstances = { LP.Character, wp } rp2.IgnoreWater = false
+            local res = workspace:Raycast(r.Position, Vector3.new(0, -14, 0), rp2)
+            if res and res.Material == Enum.Material.Water then wp.Position = Vector3.new(r.Position.X, res.Position.Y - 0.5, r.Position.Z) else wp.Position = Vector3.new(0, -5000, 0) end
+        end, function() if wp then wp:Destroy() wp = nil end end)
+    end
+    do
+        local orig = setmetatable({}, { __mode = "k" })
+        loopCmd("Movement", "playernoclip", "Walk through players", "Players no longer block you (only for you)", function()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP and p.Character then
+                    for _, d in ipairs(p.Character:GetChildren()) do if d:IsA("BasePart") and d.CanCollide then orig[d] = true d.CanCollide = false end end
+                end
+            end
+        end, function() for d in pairs(orig) do pcall(function() d.CanCollide = true end) end end)
+    end
+    loopCmd("Movement", "noseat", "No seats", "Stop yourself getting stuck sitting on things", function() local h = getHum() if h and h.Sit then h.Sit = false end end)
+
+    ---------------------------------------------------------------- UTILITY: on-screen UI, sound, graphics
+    local CG = Enum.CoreGuiType
+    for _, p in ipairs({ { "chat", CG.Chat }, { "list", CG.PlayerList }, { "backpack", CG.Backpack }, { "health", CG.Health }, { "emotemenu", CG.EmotesMenu } }) do
+        add("Utility", "hide" .. p[1], "Hide the Roblox " .. p[1] .. " window", function() pcall(function() StarterGui:SetCoreGuiEnabled(p[2], false) end) end)
+        add("Utility", "show" .. p[1], "Show the Roblox " .. p[1] .. " window again", function() pcall(function() StarterGui:SetCoreGuiEnabled(p[2], true) end) end)
+    end
+    add("Utility", "hidecore", "Hide all of Roblox's own interface", function() pcall(function() StarterGui:SetCoreGuiEnabled(CG.All, false) end) end)
+    add("Utility", "showcore", "Show all of Roblox's own interface again", function() pcall(function() StarterGui:SetCoreGuiEnabled(CG.All, true) end) end)
+    do
+        local hiddenGuis = {}
+        add("Utility", "hidegamegui", "Hide the game's own menus and HUD", function()
+            for _, g in ipairs(LP.PlayerGui:GetChildren()) do if g:IsA("ScreenGui") and g.Enabled and g ~= Gui then hiddenGuis[#hiddenGuis + 1] = g g.Enabled = false end end
+        end)
+        add("Utility", "showgamegui", "Bring the game's menus and HUD back", function() for _, g in ipairs(hiddenGuis) do pcall(function() g.Enabled = true end) end hiddenGuis = {} end)
+    end
+    do
+        local muted = setmetatable({}, { __mode = "k" })
+        add("Utility", "muteworld", "Silence every sound in the game (not the hub)", function()
+            for _, s in ipairs(game:GetDescendants()) do if s:IsA("Sound") and not s:IsDescendantOf(Gui) then muted[s] = muted[s] or s.Volume s.Volume = 0 end end
+        end)
+        add("Utility", "unmuteworld", "Bring the game's sounds back", function() for s, v in pairs(muted) do pcall(function() s.Volume = v end) end muted = setmetatable({}, { __mode = "k" }) end)
+    end
+    add("Utility", "stopsounds", "Stop every sound playing right now", function() for _, s in ipairs(game:GetDescendants()) do if s:IsA("Sound") and not s:IsDescendantOf(Gui) then pcall(function() s:Stop() end) end end end)
+    addv("Utility", "mastervolume", "0-10", "Set Roblox's master volume", function(a) pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = math.clamp(N(a, 5), 0, 10) / 10 end) end)
+    addv("Utility", "quality", "1-21", "Set graphics quality level", function(a) pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel:FromValue(math.clamp(math.floor(N(a, 10)), 1, 21)) end) end)
+    add("Utility", "lowquality", "Lowest graphics quality (best FPS)", function() pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end) end)
+    add("Utility", "highquality", "High graphics quality", function() pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level17 end) end)
+    add("Utility", "maxquality", "Maximum graphics quality", function() pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level21 end) end)
+    add("Utility", "removedecals", "Hide every decal and texture in the world (only you)", function() for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1 end end end)
+    add("Utility", "lowdetail", "Draw meshes at their simplest to boost FPS", function() for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("MeshPart") then pcall(function() d.RenderFidelity = Enum.RenderFidelity.Performance end) end end end)
+    add("Utility", "removeeffects", "Turn off the game's blur, bloom and other screen effects", function() for _, d in ipairs(Lighting:GetChildren()) do if d:IsA("PostEffect") or d:IsA("Atmosphere") then d.Enabled = false end end end)
+    add("Utility", "removesky", "Remove the skybox", function() for _, d in ipairs(Lighting:GetChildren()) do if d:IsA("Sky") then d:Destroy() end end end)
+    do
+        local matOrig = setmetatable({}, { __mode = "k" })
+        add("Utility", "flatmaterials", "Make every surface plain (big FPS boost, only you)", function()
+            for _, d in ipairs(workspace:GetDescendants()) do if d:IsA("BasePart") and not d:IsDescendantOf(LP.Character or workspace) then matOrig[d] = matOrig[d] or d.Material d.Material = Enum.Material.SmoothPlastic end end
+        end)
+        add("Utility", "restorematerials", "Put the world's surfaces back", function() for d, m in pairs(matOrig) do pcall(function() d.Material = m end) end end)
+    end
+    add("Utility", "droptools", "Drop everything you're holding on the ground", function() local _, h = need() if h then h:UnequipTools() for _, t in ipairs(LP.Backpack:GetChildren()) do if t:IsA("Tool") then t.Parent = workspace end end end end)
+    add("Utility", "holdnothing", "Put away whatever you're holding", function() local _, h = need() if h then h:UnequipTools() end end)
+
+    -- copy / info
+    local function info(t, m) toast(t, m, 6) end
+    add("Utility", "myid", "Show your user id", function() info("Your user id", tostring(LP.UserId)) end)
+    add("Utility", "myname", "Show your username", function() info("Your username", LP.Name) end)
+    add("Utility", "mydisplay", "Show your display name", function() info("Your display name", LP.DisplayName) end)
+    add("Utility", "myposition", "Show where you are", function() local r = need() if r then info("You are at", ("%.1f, %.1f, %.1f"):format(r.Position.X, r.Position.Y, r.Position.Z)) end end)
+    add("Utility", "myspeed", "Show how fast you're moving", function() local r = need() if r then info("Speed", ("%.1f studs/second"):format(r.AssemblyLinearVelocity.Magnitude)) end end)
+    add("Utility", "myhealth", "Show your health", function() local _, h = need() if h then info("Health", ("%d / %d"):format(h.Health, h.MaxHealth)) end end)
+    add("Utility", "myteam", "Show your team", function() info("Team", LP.Team and LP.Team.Name or "No team") end)
+    add("Utility", "myheight", "Show how high above sea level you are", function() local r = need() if r then info("Height", ("%.1f studs"):format(r.Position.Y)) end end)
+    add("Utility", "myfacing", "Show which direction you're facing", function()
+        local r = need()
+        if not r then return end
+        local look2 = r.CFrame.LookVector
+        local deg = (math.deg(math.atan2(-look2.X, -look2.Z)) + 360) % 360
+        local names = { "North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West" }
+        info("Facing", names[math.floor((deg + 22.5) / 45) % 8 + 1] .. (" (%d degrees)"):format(deg))
+    end)
+    add("Utility", "placeid", "Show this game's place id", function() info("Place id", tostring(game.PlaceId)) end)
+    add("Utility", "gameid", "Show this game's universe id", function() info("Game (universe) id", tostring(game.GameId)) end)
+    add("Utility", "jobid", "Show this server's job id", function() info("Server job id", game.JobId ~= "" and game.JobId or "(studio / private)") end)
+    add("Utility", "servertime", "Show how long this server has been running", function() local t = workspace.DistributedGameTime info("Server age", ("%dh %dm %ds"):format(t // 3600, t % 3600 // 60, t % 60)) end)
+    add("Utility", "maxplayers", "Show how many players this server holds", function() info("Max players", tostring(Players.MaxPlayers)) end)
+    add("Utility", "copyuserid", "Copy your user id", function() copy(tostring(LP.UserId)) toast("Copied", "Your user id") end)
+    add("Utility", "copydisplay", "Copy your display name", function() copy(LP.DisplayName) toast("Copied", LP.DisplayName) end)
+    add("Utility", "copycframe", "Copy your exact position and rotation", function() local r = need() if r then copy("CFrame.new(" .. table.concat({ r.CFrame:GetComponents() }, ", ") .. ")") toast("Copied", "Your CFrame") end end)
+    add("Utility", "copyplace", "Copy this game's place id", function() copy(tostring(game.PlaceId)) toast("Copied", "Place id") end)
+    add("Utility", "copygameid", "Copy this game's universe id", function() copy(tostring(game.GameId)) toast("Copied", "Universe id") end)
+    add("Utility", "copyjob", "Copy this server's job id", function() copy(game.JobId) toast("Copied", "Job id") end)
+    add("Utility", "copyserverlink", "Copy a link that joins this exact server", function() copy(("roblox://experiences/start?placeId=%d&gameInstanceId=%s"):format(game.PlaceId, game.JobId)) toast("Copied", "Server join link") end)
+    add("Utility", "copygamelink", "Copy this game's web link", function() copy("https://www.roblox.com/games/" .. game.PlaceId) toast("Copied", "Game link") end)
+    add("Utility", "copyprofile", "Copy your profile link", function() copy("https://www.roblox.com/users/" .. LP.UserId .. "/profile") toast("Copied", "Profile link") end)
+    addp("Utility", "copyplayerid", "Copy a player's user id", function(p) copy(tostring(p.UserId)) toast("Copied", p.DisplayName .. "'s id") end)
+    addp("Utility", "copyusername", "Copy a player's username", function(p) copy(p.Name) toast("Copied", p.Name) end)
+    addp("Utility", "copyplayerpos", "Copy where a player is standing", function(p) local t = rootOf(p) if t then copy(("%.1f, %.1f, %.1f"):format(t.Position.X, t.Position.Y, t.Position.Z)) toast("Copied", p.DisplayName .. "'s position") end end)
+    addp("Utility", "playerprofile", "Copy a player's profile link", function(p) copy("https://www.roblox.com/users/" .. p.UserId .. "/profile") toast("Copied", p.DisplayName .. "'s profile link") end)
+    addp("Utility", "playerage", "Show how old a player's account is", function(p) info(p.DisplayName, ("%d days old (about %.1f years)"):format(p.AccountAge, p.AccountAge / 365)) end)
+    addp("Utility", "playerteam", "Show which team a player is on", function(p) info(p.DisplayName, p.Team and p.Team.Name or "No team") end)
+    addp("Utility", "playerdist", "Show how far away a player is", function(p) local r, t = getRoot(), rootOf(p) if r and t then info(p.DisplayName, ("%.0f studs away"):format((r.Position - t.Position).Magnitude)) end end)
+    addp("Utility", "playerhealth", "Show a player's health", function(p) local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid") if h then info(p.DisplayName, ("%d / %d health"):format(h.Health, h.MaxHealth)) end end)
+    addp("Utility", "playerspeed", "Show how fast a player is moving", function(p) local t = rootOf(p) if t then info(p.DisplayName, ("%.1f studs/second"):format(t.AssemblyLinearVelocity.Magnitude)) end end)
+    addp("Utility", "playertools", "Show what a player is carrying", function(p)
+        local names = {}
+        for _, c in ipairs(p.Character and p.Character:GetChildren() or {}) do if c:IsA("Tool") then names[#names + 1] = c.Name end end
+        for _, c in ipairs(p.Backpack and p.Backpack:GetChildren() or {}) do if c:IsA("Tool") then names[#names + 1] = c.Name end end
+        info(p.DisplayName, #names > 0 and table.concat(names, ", ") or "Not carrying anything")
+    end)
+    addp("Utility", "isfriend", "Check if a player is your Roblox friend", function(p) local ok, r = pcall(function() return LP:IsFriendsWith(p.UserId) end) info(p.DisplayName, ok and (r and "Yes, you're friends" or "Not friends") or "Couldn't check") end)
+
+    ---------------------------------------------------------------- SERVER
+    local function names(list) local t = {} for _, p in ipairs(list) do t[#t + 1] = p.DisplayName end return #t > 0 and table.concat(t, ", ") or "Nobody" end
+    add("Server", "listplayers", "List everyone in the server", function() info(#Players:GetPlayers() .. " players", names(Players:GetPlayers())) end)
+    add("Server", "oldestplayer", "Find the player with the oldest account", function() local b for _, p in ipairs(Players:GetPlayers()) do if not b or p.AccountAge > b.AccountAge then b = p end end info("Oldest account", b.DisplayName .. " · " .. b.AccountAge .. " days") end)
+    add("Server", "newestplayer", "Find the player with the newest account", function() local b for _, p in ipairs(Players:GetPlayers()) do if not b or p.AccountAge < b.AccountAge then b = p end end info("Newest account", b.DisplayName .. " · " .. b.AccountAge .. " days") end)
+    add("Server", "premiumlist", "List players who have Roblox Premium", function() local t = {} for _, p in ipairs(Players:GetPlayers()) do if p.MembershipType == Enum.MembershipType.Premium then t[#t + 1] = p end end info("Premium players", names(t)) end)
+    add("Server", "friendsonline", "List your friends who are in this server", function() local t = {} for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then local ok, f = pcall(function() return LP:IsFriendsWith(p.UserId) end) if ok and f then t[#t + 1] = p end end end info("Friends here", names(t)) end)
+    add("Server", "teamlist", "Show every team and how many players are on it", function()
+        local out = {}
+        for _, t in ipairs(game:GetService("Teams"):GetTeams()) do out[#out + 1] = t.Name .. " (" .. #t:GetPlayers() .. ")" end
+        info("Teams", #out > 0 and table.concat(out, " · ") or "This game has no teams")
+    end)
+    add("Server", "neutralplayers", "List players who aren't on a team", function() local t = {} for _, p in ipairs(Players:GetPlayers()) do if not p.Team then t[#t + 1] = p end end info("No team", names(t)) end)
+    addo("Server", "nearby", "studs", "List players within some distance of you", function(a)
+        local r, d = need(), N(a, 60)
+        if not r then return end
+        local t = {}
+        for _, p in ipairs(Players:GetPlayers()) do local x = rootOf(p) if p ~= LP and x and (x.Position - r.Position).Magnitude <= d then t[#t + 1] = p end end
+        info("Within " .. d .. " studs", names(t))
+    end)
+    add("Server", "highestplayer", "Find who is highest up", function() local b, by for _, p in ipairs(Players:GetPlayers()) do local x = rootOf(p) if x and (not by or x.Position.Y > by) then b, by = p, x.Position.Y end end if b then info("Highest", b.DisplayName .. (" · %.0f studs up"):format(by)) end end)
+    add("Server", "lowestplayer", "Find who is lowest down", function() local b, by for _, p in ipairs(Players:GetPlayers()) do local x = rootOf(p) if x and (not by or x.Position.Y < by) then b, by = p, x.Position.Y end end if b then info("Lowest", b.DisplayName .. (" · %.0f studs up"):format(by)) end end)
+    add("Server", "fastestplayer", "Find who is moving fastest right now", function() local b, bs for _, p in ipairs(Players:GetPlayers()) do local x = rootOf(p) if x and (not bs or x.AssemblyLinearVelocity.Magnitude > bs) then b, bs = p, x.AssemblyLinearVelocity.Magnitude end end if b then info("Fastest", b.DisplayName .. (" · %.0f studs/s"):format(bs)) end end)
+    add("Server", "randomplayer", "Pick a random player in the server", function() local l = Players:GetPlayers() info("Random player", l[math.random(#l)].DisplayName) end)
+    do
+        local idx = 0
+        local function others() local t = {} for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then t[#t + 1] = p end end return t end
+        add("Server", "spectatenext", "Spectate the next player", function() local t = others() if #t == 0 then toast("Nobody else is here") return end idx = idx % #t + 1 runNamed("spectate", t[idx].Name) end)
+        add("Server", "spectateprev", "Spectate the previous player", function() local t = others() if #t == 0 then toast("Nobody else is here") return end idx = (idx - 2) % #t + 1 runNamed("spectate", t[idx].Name) end)
+        add("Server", "spectaterandom", "Spectate a random player", function() local t = others() if #t == 0 then toast("Nobody else is here") return end runNamed("spectate", t[math.random(#t)].Name) end)
+    end
+
+    ---------------------------------------------------------------- VISUAL: highlights, glow, particles on yourself
+    local hl = {}
+    local function highlight(p, color)
+        if not p.Character then return end
+        local h = hl[p]
+        if not h or not h.Parent then h = new("Highlight", { Name = "HH_Hl", DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 0.6, OutlineTransparency = 0, Parent = WorldFolder }) hl[p] = h end
+        h.Adornee = p.Character
+        h.FillColor, h.OutlineColor = color, color
+    end
+    local function unhl(p) local h = hl[p] if h then hl[p] = nil pcall(function() h:Destroy() end) end end
+    addp("Visual", "highlight", "Outline a player so you can spot them anywhere (only you see it)", function(p) highlight(p, Theme.Accent) end)
+    addp("Visual", "unhighlight", "Remove a player's outline", function(p) unhl(p) end)
+    add("Visual", "highlightall", "Outline every player (only you see it)", function() for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then highlight(p, Theme.Accent) end end end)
+    add("Visual", "unhighlightall", "Remove every outline", function() for p in pairs(hl) do unhl(p) end end)
+    add("Visual", "highlightteam", "Outline players by team colour", function() for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then highlight(p, p.TeamColor and p.TeamColor.Color or Theme.Accent) end end end)
+    for _, c in ipairs(COLORS) do
+        add("Visual", "glow" .. c[1], "Give yourself a " .. c[1] .. " outline glow (only you see it)", function()
+            local ch = LP.Character
+            if not ch then return end
+            unhl(LP)
+            hl[LP] = new("Highlight", { Name = "HH_SelfGlow", Adornee = ch, FillColor = col(c), OutlineColor = col(c), FillTransparency = 0.7, DepthMode = Enum.HighlightDepthMode.Occluded, Parent = WorldFolder })
+        end)
+    end
+    add("Visual", "unglow", "Remove your glow", function() unhl(LP) end)
+    task.spawn(function() -- keep outlines on the right body after respawns
+        while Gui.Parent do
+            for p, h in pairs(hl) do
+                if not p.Parent then unhl(p) elseif p.Character and h.Adornee ~= p.Character then pcall(function() h.Adornee = p.Character end) end
+            end
+            task.wait(1)
+        end
+    end)
+    local function fxOn(kind, c)
+        local r = need()
+        if not r then return end
+        for _, d in ipairs(r:GetChildren()) do if d.Name == "HH_Body" then d:Destroy() end end
+        local i = Instance.new(kind)
+        i.Name = "HH_Body"
+        if kind == "Fire" then i.Color, i.SecondaryColor, i.Size, i.Heat = col(c), col(c):Lerp(Color3.new(1, 1, 1), 0.4), 6, 8
+        elseif kind == "Sparkles" then i.SparkleColor = col(c)
+        else i.Color, i.Opacity, i.Size, i.RiseVelocity = col(c), 0.4, 6, 4 end
+        i.Parent = r
+    end
+    for _, c in ipairs(COLORS) do
+        add("Visual", "flame" .. c[1], "Set yourself on " .. c[1] .. " fire (harmless, only you see it)", function() fxOn("Fire", c) end)
+        add("Visual", "glitter" .. c[1], "Sparkle with " .. c[1] .. " glitter (only you see it)", function() fxOn("Sparkles", c) end)
+        add("Visual", "puff" .. c[1], "Trail " .. c[1] .. " smoke puffs (only you see it)", function() fxOn("Smoke", c) end)
+    end
+    add("Visual", "stopfx", "Remove fire, sparkles or smoke from yourself", function() local r = getRoot() if r then for _, d in ipairs(r:GetChildren()) do if d.Name == "HH_Body" then d:Destroy() end end end end)
+    add("Visual", "boom", "A small harmless explosion where you stand (only you see it)", function()
+        local r = need()
+        if r then local e = Instance.new("Explosion") e.BlastPressure, e.BlastRadius, e.DestroyJointRadiusPercent, e.Position, e.Parent = 0, 8, 0, r.Position - Vector3.new(0, 2, 0), workspace end
+    end)
+    add("Visual", "bigboom", "A big harmless explosion effect (only you see it)", function()
+        local r = need()
+        if r then local e = Instance.new("Explosion") e.BlastPressure, e.BlastRadius, e.DestroyJointRadiusPercent, e.Position, e.Parent = 0, 25, 0, r.Position + r.CFrame.LookVector * 14, workspace end
+    end)
+    local function neckSpin(name, label, desc, f)
+        local n0, c0
+        loopCmd("Fun", name, label, desc, function()
+            if not n0 or not n0.Parent then n0 = LP.Character and LP.Character:FindFirstChild("Neck", true) c0 = n0 and n0.C0 end
+            if n0 then n0.C0 = c0 * f(tick()) end
+        end, function() if n0 and n0.Parent and c0 then n0.C0 = c0 end n0 = nil end)
+    end
+    neckSpin("headspin", "Head spin", "Spin your head around (others can see it)", function(t) return CFrame.Angles(0, (t * 6) % (math.pi * 2), 0) end)
+    neckSpin("headnod", "Head nod", "Nod your head yes", function(t) return CFrame.Angles(math.sin(t * 6) * 0.35, 0, 0) end)
+    neckSpin("headshake", "Head shake", "Shake your head no", function(t) return CFrame.Angles(0, math.sin(t * 7) * 0.5, 0) end)
+    neckSpin("headtilt", "Head tilt", "Tilt your head side to side, curious", function(t) return CFrame.Angles(0, 0, math.sin(t * 2.5) * 0.4) end)
+
+    ---------------------------------------------------------------- CHAT: quick phrases (sent through your normal chat, or as a bubble if you're chatting as someone)
+    local PHRASES = { gg = "gg", gl = "good luck!", hi = "hi!", hello = "hello everyone!", bye = "bye!", lol = "lol", brb = "brb", thanks = "thank you!", sorry = "sorry!", nice = "nice!", wow = "wow", oof = "oof",
+        nt = "nice try!", wp = "well played!", gj = "good job!", ty = "ty", np = "no problem", idk = "idk", omg = "omg", haha = "hahaha", yes = "yes!", no = "no", please = "please?", congrats = "congratulations!", lets_go = "let's go!", gn = "good night!", gm = "good morning!" }
+    for name, text in pairs(PHRASES) do add("Chat", "s" .. name:gsub("_", ""), "Say \"" .. text .. "\" in chat", function() chatSend(text) end) end
+    addv("Chat", "shout", "message", "Say something in CAPITALS", function(a) chatSend(a:upper()) end)
+    addv("Chat", "whisper", "message", "Say something in lowercase", function(a) chatSend(a:lower()) end)
+    addv("Chat", "sayrev", "message", "Say a message backwards", function(a) chatSend(a:reverse()) end)
+    addv("Chat", "sayspaced", "message", "S a y   l i k e   t h i s", function(a) chatSend((a:gsub(".", "%0 "):gsub("%s+$", ""))) end)
+    addv("Chat", "saymock", "message", "sAy LiKe ThIs", function(a) local o, up = {}, false for ch in a:gmatch(".") do if ch:match("%a") then up = not up o[#o + 1] = up and ch:upper() or ch:lower() else o[#o + 1] = ch end end chatSend(table.concat(o)) end)
+    addv("Chat", "sayrepeat", "message", "Say a message 3 times in one line", function(a) chatSend(a .. " " .. a .. " " .. a) end)
+
+    ---------------------------------------------------------------- UTILITY: text + maths (answers pop up as a notification and are copied)
+    local function ans(t, v) v = tostring(v) copy(v) toast(t, v .. "  (copied)", 6) end
+    addv("Utility", "echo", "text", "Show a message on screen", function(a) toast("Echo", a, 6) end)
+    addv("Utility", "upper", "text", "Turn text into CAPITALS", function(a) ans("Upper", a:upper()) end)
+    addv("Utility", "lower", "text", "Turn text into lowercase", function(a) ans("Lower", a:lower()) end)
+    addv("Utility", "reverse", "text", "Reverse some text", function(a) ans("Reversed", a:reverse()) end)
+    addv("Utility", "len", "text", "Count the characters in some text", function(a) ans("Length", #a) end)
+    addv("Utility", "words", "text", "Count the words in some text", function(a) local n = 0 for _ in a:gmatch("%S+") do n = n + 1 end ans("Words", n) end)
+    addv("Utility", "title", "text", "Capitalise Each Word", function(a) ans("Title case", (a:lower():gsub("(%a)([%w']*)", function(f, r) return f:upper() .. r end))) end)
+    addv("Utility", "pick", "a, b, c", "Pick one option from a comma list", function(a) local o = {} for x in a:gmatch("[^,]+") do o[#o + 1] = x:match("^%s*(.-)%s*$") end if #o == 0 then return end ans("I pick", o[math.random(#o)]) end)
+    addv("Utility", "rand", "min max", "Random number between two numbers", function(a) local n = nums(a) local lo, hi = n[1] or 1, n[2] or 100 if lo > hi then lo, hi = hi, lo end ans("Random", math.random(math.floor(lo), math.floor(hi))) end)
+    addo("Utility", "password", "length", "Make a strong random password and copy it", function(a)
+        local chars, out = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%", {}
+        for i = 1, math.clamp(math.floor(N(a, 16)), 6, 64) do local k = math.random(#chars) out[i] = chars:sub(k, k) end
+        ans("Password", table.concat(out))
+    end)
+    add("Utility", "uuid", "Make a random unique id and copy it", function() ans("Unique id", HttpService:GenerateGUID(false)) end)
+    addv("Utility", "hex", "r g b", "Turn red green blue (0-255) into a hex colour", function(a) local n = nums(a) ans("Hex", ("#%02X%02X%02X"):format(math.clamp(n[1] or 0, 0, 255), math.clamp(n[2] or 0, 0, 255), math.clamp(n[3] or 0, 0, 255))) end)
+    addv("Utility", "rgb", "hex", "Turn a hex colour into red green blue", function(a) local h = a:gsub("#", "") local r, g, b = tonumber(h:sub(1, 2), 16), tonumber(h:sub(3, 4), 16), tonumber(h:sub(5, 6), 16) if r and g and b then ans("RGB", r .. ", " .. g .. ", " .. b) else toast("Not a hex colour", "Try ff8800") end end)
+    addv("Utility", "sqrt", "number", "Square root", function(a) ans("Square root", math.sqrt(N(a, 0))) end)
+    addv("Utility", "square", "number", "Square a number", function(a) local n = N(a, 0) ans("Squared", n * n) end)
+    addv("Utility", "cube", "number", "Cube a number", function(a) local n = N(a, 0) ans("Cubed", n * n * n) end)
+    addv("Utility", "pow", "base exponent", "Raise one number to the power of another", function(a) local n = nums(a) ans("Power", (n[1] or 0) ^ (n[2] or 2)) end)
+    addv("Utility", "pct", "part total", "What percent is part of total", function(a) local n = nums(a) if (n[2] or 0) == 0 then toast("Total can't be 0") return end ans("Percent", ("%.2f%%"):format((n[1] or 0) / n[2] * 100)) end)
+    addv("Utility", "sum", "numbers", "Add up numbers", function(a) local s = 0 for _, v in ipairs(nums(a)) do s = s + v end ans("Sum", s) end)
+    addv("Utility", "avg", "numbers", "Average of numbers", function(a) local n = nums(a) local s = 0 for _, v in ipairs(n) do s = s + v end if #n > 0 then ans("Average", s / #n) end end)
+    addv("Utility", "maxof", "numbers", "Biggest of some numbers", function(a) local n = nums(a) if #n > 0 then ans("Biggest", math.max(table.unpack(n))) end end)
+    addv("Utility", "minof", "numbers", "Smallest of some numbers", function(a) local n = nums(a) if #n > 0 then ans("Smallest", math.min(table.unpack(n))) end end)
+    addv("Utility", "factorial", "number", "Factorial (up to 20)", function(a) local n = math.clamp(math.floor(N(a, 5)), 0, 20) local f = 1 for i = 2, n do f = f * i end ans(n .. "!", string.format("%.0f", f)) end)
+    addv("Utility", "isprime", "number", "Check if a number is prime", function(a)
+        local n = math.floor(N(a, 2))
+        local p = n >= 2
+        for i = 2, math.floor(math.sqrt(math.max(n, 0))) do if n % i == 0 then p = false break end end
+        toast(n .. (p and " is prime" or " is not prime"))
+    end)
+    addv("Utility", "fib", "n", "The nth Fibonacci number (up to 70)", function(a) local n = math.clamp(math.floor(N(a, 10)), 1, 70) local x, y = 0, 1 for _ = 2, n do x, y = y, x + y end ans("Fibonacci " .. n, string.format("%.0f", n == 1 and 0 or y)) end)
+    addv("Utility", "gcd", "a b", "Greatest common divisor", function(a) local n = nums(a) local x, y = math.abs(n[1] or 0), math.abs(n[2] or 0) while y ~= 0 do x, y = y, x % y end ans("GCD", x) end)
+    addv("Utility", "tobinary", "number", "Number to binary", function(a) local n = math.floor(N(a, 0)) local o = "" if n == 0 then o = "0" end while n > 0 do o = (n % 2) .. o n = n // 2 end ans("Binary", o) end)
+    addv("Utility", "frombinary", "binary", "Binary to number", function(a) ans("Number", tonumber((a:gsub("%s", "")), 2) or "not binary") end)
+    addv("Utility", "tohex", "number", "Number to hexadecimal", function(a) ans("Hex", ("%X"):format(math.floor(N(a, 0)))) end)
+    addv("Utility", "fromhex", "hex", "Hexadecimal to number", function(a) ans("Number", tonumber((a:gsub("^0[xX]", "")), 16) or "not hex") end)
+    addv("Utility", "c2f", "celsius", "Celsius to Fahrenheit", function(a) ans("Fahrenheit", ("%.1f"):format(N(a, 0) * 9 / 5 + 32)) end)
+    addv("Utility", "f2c", "fahrenheit", "Fahrenheit to Celsius", function(a) ans("Celsius", ("%.1f"):format((N(a, 32) - 32) * 5 / 9)) end)
+    addv("Utility", "km2mi", "km", "Kilometres to miles", function(a) ans("Miles", ("%.2f"):format(N(a, 0) * 0.621371)) end)
+    addv("Utility", "mi2km", "miles", "Miles to kilometres", function(a) ans("Kilometres", ("%.2f"):format(N(a, 0) * 1.609344)) end)
+    addv("Utility", "kg2lb", "kg", "Kilograms to pounds", function(a) ans("Pounds", ("%.2f"):format(N(a, 0) * 2.204623)) end)
+    addv("Utility", "lb2kg", "pounds", "Pounds to kilograms", function(a) ans("Kilograms", ("%.2f"):format(N(a, 0) / 2.204623)) end)
+    addv("Utility", "studs2m", "studs", "Roblox studs to metres (1 stud = 0.28 m)", function(a) ans("Metres", ("%.2f"):format(N(a, 0) * 0.28)) end)
+    addv("Utility", "m2studs", "metres", "Metres to Roblox studs", function(a) ans("Studs", ("%.2f"):format(N(a, 0) / 0.28)) end)
+    addv("Utility", "secs", "seconds", "Turn seconds into hours, minutes and seconds", function(a) local s = math.floor(N(a, 0)) ans("Time", ("%dh %dm %ds"):format(s // 3600, s % 3600 // 60, s % 60)) end)
+    add("Utility", "date", "Show today's date", function() ans("Date", os.date("%A, %B %d, %Y")) end)
+    add("Utility", "utc", "Show the current time in UTC", function() ans("UTC", os.date("!%H:%M:%S on %Y-%m-%d")) end)
+    add("Utility", "epoch", "Show the current unix time", function() ans("Unix time", os.time()) end)
+    addv("Utility", "dayof", "YYYY-MM-DD", "Which weekday a date falls on", function(a) local y, m, d = a:match("(%d+)%D+(%d+)%D+(%d+)") if y then ans("Weekday", os.date("%A", os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }))) else toast("Use YYYY-MM-DD") end end)
+
+    ---------------------------------------------------------------- FUN: jokes, facts, quotes, games
+    local JOKES = { "Why don't skeletons fight each other? They don't have the guts.", "What do you call a fake noodle? An impasta.", "Why did the scarecrow win an award? He was outstanding in his field.",
+        "I told my computer I needed a break. Now it won't stop sending me vacation ads.", "Why can't you trust stairs? They're always up to something.", "What do you call cheese that isn't yours? Nacho cheese.",
+        "Why did the bike fall over? It was two tired.", "What's orange and sounds like a parrot? A carrot.", "I only know 25 letters of the alphabet. I don't know y.", "Why did the cookie go to the doctor? It felt crumby.",
+        "How does a penguin build its house? Igloos it together.", "What do you call a bear with no teeth? A gummy bear." }
+    local FACTS = { "Honey never spoils. Archaeologists found edible honey in ancient tombs.", "Octopuses have three hearts.", "A day on Venus is longer than its year.", "Bananas are berries, but strawberries aren't.",
+        "Sharks existed before trees.", "Wombat poop is cube-shaped.", "There are more stars in the universe than grains of sand on Earth.", "A group of flamingos is called a flamboyance.", "Lightning is hotter than the surface of the sun.",
+        "Your nose can remember 50,000 different scents.", "The Eiffel Tower grows about 15 cm taller in summer.", "Sea otters hold hands when they sleep so they don't drift apart." }
+    local QUOTES = { "The best way out is always through. - Robert Frost", "Well done is better than well said. - Benjamin Franklin", "It always seems impossible until it's done. - Nelson Mandela",
+        "Do what you can, with what you have, where you are. - Theodore Roosevelt", "Whether you think you can or you think you can't, you're right. - Henry Ford", "Fall seven times, stand up eight. - Japanese proverb",
+        "Action is the foundational key to all success. - Pablo Picasso", "Stay hungry, stay foolish. - Steve Jobs", "Everything you can imagine is real. - Pablo Picasso", "Start where you are. Use what you have. Do what you can. - Arthur Ashe" }
+    local FORTUNES = { "A surprise is waiting for you around the corner.", "Today you will meet someone who makes you smile.", "Great things come to those who keep playing.", "Your next game will be your best one.",
+        "A small risk will bring a big reward.", "Someone is thinking about you right now.", "Patience will open a door you didn't see.", "You are about to find something you lost." }
+    add("Fun", "joke", "Tell a joke", function() info("Joke", JOKES[math.random(#JOKES)]) end)
+    add("Fun", "fact", "Tell a random fun fact", function() info("Did you know?", FACTS[math.random(#FACTS)]) end)
+    add("Fun", "quote", "Show an inspiring quote", function() info("Quote", QUOTES[math.random(#QUOTES)]) end)
+    add("Fun", "fortune", "Get your fortune", function() info("Your fortune", FORTUNES[math.random(#FORTUNES)]) end)
+    add("Fun", "yesno", "Ask the universe a yes or no question", function() info("The universe says", math.random() < 0.5 and "Yes" or "No") end)
+    addv("Fun", "rps", "rock / paper / scissors", "Play rock paper scissors", function(a)
+        local m = a:lower():sub(1, 1)
+        local map = { r = "rock", p = "paper", s = "scissors" }
+        if not map[m] then toast("Pick one", "rock, paper or scissors") return end
+        local cpu = ({ "rock", "paper", "scissors" })[math.random(3)]
+        local me = map[m]
+        local res = me == cpu and "It's a tie" or (((me == "rock" and cpu == "scissors") or (me == "paper" and cpu == "rock") or (me == "scissors" and cpu == "paper")) and "You win!" or "You lose!")
+        info("You: " .. me .. " · Me: " .. cpu, res)
+    end)
+    addv("Fun", "rate", "anything", "Rate anything out of 10", function(a) info("Rating for " .. a, math.random(0, 10) .. " / 10") end)
+    addv("Fun", "ship", "name and name", "How well do two names match", function(a)
+        local x, y = a:match("^(.-)%s+and%s+(.+)$")
+        if not x then x, y = a:match("^(%S+)%s+(.+)$") end
+        if not x then toast("Use: !ship name and name") return end
+        local s = 0
+        for ch in (x:lower() .. y:lower()):gmatch(".") do s = (s * 31 + ch:byte()) % 101 end
+        info(x .. " + " .. y, s .. "% match")
+    end)
+    addv("Fun", "magic", "your question", "Shake the magic ball", function(a) local r = { "Definitely", "Ask again later", "Very doubtful", "Absolutely yes", "Don't count on it", "Signs point to yes", "Without a doubt", "My sources say no" } info(a, r[math.random(#r)]) end)
+    addv("Fun", "spinwheel", "a, b, c", "Spin a wheel of options", function(a) local o = {} for x in a:gmatch("[^,]+") do o[#o + 1] = x:match("^%s*(.-)%s*$") end if #o > 0 then info("The wheel lands on", o[math.random(#o)]) end end)
+    add("Fun", "dice2", "Roll two dice", function() local x, y = math.random(6), math.random(6) info("Two dice", x .. " + " .. y .. " = " .. (x + y)) end)
+    add("Fun", "d20", "Roll a 20-sided die", function() info("d20", tostring(math.random(20))) end)
+    add("Fun", "lottery", "Draw six lucky numbers", function() local t, used = {}, {} while #t < 6 do local n = math.random(49) if not used[n] then used[n] = true t[#t + 1] = n end end table.sort(t) info("Lucky numbers", table.concat(t, " · ")) end)
+    add("Fun", "luck", "Check how lucky you are today", function() info("Luck today", math.random(1, 100) .. "%") end)
+    add("Fun", "mood", "Get a random mood", function() local m = { "Happy", "Sleepy", "Excited", "Chill", "Hyper", "Curious", "Brave", "Silly" } info("Your mood", m[math.random(#m)]) end)
+    add("Fun", "superpower", "Get a random superpower", function() local m = { "Flying", "Invisibility", "Super speed", "Talking to animals", "Time freeze", "Teleporting", "Mind reading", "Super strength" } info("Your superpower", m[math.random(#m)]) end)
+    add("Fun", "nickname", "Get a random silly nickname", function() local a = { "Captain", "Sir", "Professor", "Lord", "Mega", "Turbo", "Sneaky", "Cosmic" } local b = { "Noodle", "Waffle", "Pickle", "Muffin", "Potato", "Banana", "Taco", "Penguin" } info("Your nickname", a[math.random(#a)] .. " " .. b[math.random(#b)]) end)
+    add("Fun", "pickcolor", "Pick a random colour", function() local c = COLORS[math.random(#COLORS)] info("Colour", c[1]) end)
+    loopCmd("Fun", "pulsefov", "Zoom pulse", "Gently zoom the view in and out", function()
+        workspace.CurrentCamera.FieldOfView = (State.FOV or 70) + math.sin(tick() * 2) * 6
+    end, function() workspace.CurrentCamera.FieldOfView = State.FOV or 70 end)
+
+    ---------------------------------------------------------------- housekeeping
+    add("Utility", "resetall", "Undo every command-pack effect (lighting, avatar look, camera, glow, loops)", function()
+        for n in pairs(loops) do setLoop(n, n, false) end
+        for n in pairs(camMods) do camMods[n] = nil Active.remove("cam_" .. n) end
+        camBind()
+        runNamed("resetlighting") runNamed("resetlook") runNamed("unglow") runNamed("stopfx") runNamed("zoomreset") runNamed("camreset") runNamed("resetfov")
+        toast("Everything reset", "All pack effects are off")
+    end)
+    onCleanup(function()
+        for n in pairs(loops) do setLoop(n, n, false) end
+        for n in pairs(camMods) do camMods[n] = nil end
+        camBind()
+        for p in pairs(hl) do unhl(p) end
+        pcall(function() clearFx() end)
+    end)
+    State.PackAdded = added
+
+    ---------------------------------------------------------------- categories for the Commands tab (everything that isn't already tagged)
+    local GROUPS = {
+        Movement = "fly unfly noclip clip speed jumppower sprint infjump doublejump glide jetpack tpwalk untpwalk dash float hipheight gravity normal bounce airwalk antivoid freeze unfreeze spin unspin sit stand lay jumpnow movement hover zoomies superjump moongravity moonwalk levitate rocket",
+        Teleport = "to tp tppos tpup tpdown tpforward back savepos loadpos spawn tprandom walkto follow orbit headsit piggyback unattach stare unstare tpanyone tpclosest tpfar clicktp ctrltp nearest setwp wp waypoint lookat spectate unspectate",
+        Visual = "esp xray fullbright shaders hide unhide hideall unhideall hidenames shownames nametag trail untrail effects theme fov aesthetic cinematic cartoony realistic vibe noshaders shadows noshadows nofog",
+        World = "day night sunset time brightness rain snowstorm earthquake newyear",
+        Character = "char unchar headless nohats refresh reset invisible",
+        Troll = "phase unphase headphase unheadphase copymoves stopcopy sayas stopsay stoptroll troll ragdoll bobblehead vibrate fakelag waddle",
+        Camera = "freecam maxzoom resetcam nocamclip",
+        Server = "rejoin serverhop smallserver fullserver hubusers friends friend friendall pinghub leave joinplace",
+        Utility = "cmds settings open quickbar copyid copyjobid copyname copyplaceid copypos coords note notes clearnotes info gameinfo profile fps ping uptime sync status stopwatch timer clock calc roll coinflip 8ball age distance count tools equipall unequip say music stopmusic uisounds streak hidehub unload afk unafk antiafk boostfps fpscap noparticles aimbot unaim",
+        Fun = "confetti fireworks combo puffs bounce previewdrop card emotes",
+    }
+    local bucket = {}
+    for cat, list in pairs(GROUPS) do for n in list:gmatch("%S+") do bucket[n] = cat end end
+    for _, c in ipairs(Commands) do if not c.cat then c.cat = bucket[c.name] or "General" end end
+end) if not packOk then warn("[Headless Hub] command pack stopped early: " .. tostring(packErr)) for _, c in ipairs(Commands) do c.cat = c.cat or "General" end end end)()
 
 local function findCommand(c)
     if c == "" then return nil end
@@ -4279,8 +5174,11 @@ end)
     local noMatch = emptyLabel(listView, "No commands match that.")
 
     local cards = {}
-    for i, cmd in ipairs(Commands) do
-        local c = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Theme.Card, LayoutOrder = i,
+    local LIMIT = 30 -- how many cards are on show; more are built a few per frame as you scroll (see the stream loop), never a 'show more' button
+    local function ensure(e)
+        if e.card then return e end
+        local cmd = e.cmd
+        local c = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Theme.Card, LayoutOrder = e.i,
             ClipsDescendants = true, Parent = listView }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
         hoverable(c)
         local nm = label(c, "!" .. cmd.name, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -100, 0, 18), RichText = true })
@@ -4293,7 +5191,55 @@ end)
         arrow.Position = UDim2.new(1, -20, 0.5, 0)
         c.MouseEnter:Connect(function() tw(arrow, 0.2, { Position = UDim2.new(1, -16, 0.5, 0) }) end)
         c.MouseLeave:Connect(function() tw(arrow, 0.2, { Position = UDim2.new(1, -20, 0.5, 0) }) end)
-        cards[i] = { card = c, cmd = cmd, enter = enter }
+        e.card, e.enter = c, enter
+        c.MouseButton1Click:Connect(function()
+            play("click")
+            press(c)
+            local m = UIS:GetMouseLocation()
+            ripple(c, m.X, m.Y)
+            if cmd.arg and not cmd.optional then
+                tb.Text = "!" .. cmd.name .. " "
+                if not UIS.TouchEnabled then tb:CaptureFocus() tb.CursorPosition = #tb.Text + 1 end
+            else
+                startCommand(cmd, "")
+                tb.Text = ""
+            end
+        end)
+        return e
+    end
+    for i, cmd in ipairs(Commands) do cards[i] = { cmd = cmd, i = i } end
+    local filter, catSel, lastKey = nil, "All", nil
+    do -- category chips
+        local counts = {}
+        for _, cmd in ipairs(Commands) do local k = cmd.cat or "General" counts[k] = (counts[k] or 0) + 1 end
+        local row = new("ScrollingFrame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = nextO(), Parent = page }, {
+            new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
+            new("UIPadding", { PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 2) }) })
+        local chips = {}
+        local function paintChips()
+            for name, ch in pairs(chips) do
+                local on = name == catSel
+                tw(ch, 0.2, { BackgroundColor3 = on and Theme.Accent or Theme.Card })
+                ch.TextColor3 = on and Color3.new(1, 1, 1) or Theme.Sub
+            end
+        end
+        local order = 0
+        for _, name in ipairs({ "All", "Movement", "Teleport", "Character", "Camera", "World", "Visual", "Fun", "Troll", "Utility", "Server", "Chat", "Emotes", "General" }) do
+            if name == "All" or counts[name] then
+                order = order + 1
+                local ch = new("TextButton", { Text = name .. (name == "All" and "" or ("  " .. counts[name])), AutoButtonColor = false, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X,
+                    BackgroundColor3 = Theme.Card, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.GothamBold, LayoutOrder = order, Parent = row },
+                    { corner(14), new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
+                local sc = new("UIScale", { Parent = ch })
+                ch.MouseEnter:Connect(function() play("hover") tw(sc, 0.15, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
+                ch.MouseLeave:Connect(function() tw(sc, 0.2, { Scale = 1 }) end)
+                ch.MouseButton1Click:Connect(function() play("click") catSel = name LIMIT = 30 paintChips() filter(true) end)
+                chips[name] = ch
+            end
+        end
+        paintChips()
+        onAccent(function() paintChips() end)
     end
 
     local pickCmd
@@ -4310,30 +5256,44 @@ end)
     back.MouseLeave:Connect(function() tw(back, 0.2, { BackgroundColor3 = Theme.Card }) end)
 
     local visibleCards = {}
-    local function filter(animate)
+    filter = function(animate)
         local q = parse(tb.Text)
+        local key = q .. "|" .. catSel
+        if key ~= lastKey then lastKey = key LIMIT = 30 end
         visibleCards = {}
         for _, e in ipairs(cards) do
-            local n = e.cmd.name
-            local show = q == "" or n:sub(1, #q) == q or n:find(q, 1, true) ~= nil
-            if not show then
-                for _, a in ipairs(e.cmd.alias or {}) do if a:sub(1, #q) == q then show = true end end
+            local cmd = e.cmd
+            local n = cmd.name
+            local show = catSel == "All" or cmd.cat == catSel
+            if show and q ~= "" then
+                show = n:sub(1, #q) == q or n:find(q, 1, true) ~= nil
+                if not show then
+                    for _, a in ipairs(cmd.alias or {}) do if a:sub(1, #q) == q then show = true end end
+                end
+                if not show and #q >= 3 and cmd.desc and cmd.desc:lower():find(q, 1, true) then show = true end -- also match the description
             end
             if show then
                 visibleCards[#visibleCards + 1] = e
-                if not e.card.Visible then
-                    e.card.Visible = true
-                    if animate ~= false then
-                        e.card.Size = UDim2.new(1, 0, 0, 0)
-                        tw(e.card, 0.3, { Size = UDim2.new(1, 0, 0, 50) })
+                if #visibleCards <= LIMIT then
+                    ensure(e)
+                    if not e.card.Visible then
+                        e.card.Visible = true
+                        if animate ~= false and #visibleCards <= 14 then
+                            e.card.Size = UDim2.new(1, 0, 0, 0)
+                            tw(e.card, 0.3, { Size = UDim2.new(1, 0, 0, 50) })
+                        else
+                            e.card.Size = UDim2.new(1, 0, 0, 50)
+                        end
                     end
+                elseif e.card then
+                    e.card.Visible = false
                 end
-            else
+            elseif e.card then
                 e.card.Visible = false
             end
-            e.enter.Visible = false
+            if e.enter then e.enter.Visible = false end
         end
-        if q ~= "" and visibleCards[1] then visibleCards[1].enter.Visible = true end
+        if q ~= "" and visibleCards[1] and visibleCards[1].enter then visibleCards[1].enter.Visible = true end
         noMatch.Visible = #visibleCards == 0
     end
 
@@ -4399,22 +5359,6 @@ end)
         end
     end)
 
-    for _, e in ipairs(cards) do
-        e.card.MouseButton1Click:Connect(function()
-            play("click")
-            press(e.card)
-            local m = UIS:GetMouseLocation()
-            ripple(e.card, m.X, m.Y)
-            if e.cmd.arg and not e.cmd.optional then
-                tb.Text = "!" .. e.cmd.name .. " "
-                if not UIS.TouchEnabled then tb:CaptureFocus() tb.CursorPosition = #tb.Text + 1 end
-            else
-                startCommand(e.cmd, "")
-                tb.Text = ""
-            end
-        end)
-    end
-
     tb.FocusLost:Connect(function(enter)
         if not enter then return end
         local c, rest = parse(tb.Text)
@@ -4436,6 +5380,17 @@ end)
     end)
     bind(Players.PlayerAdded, function() if pickCmd then buildPick(select(2, parse(tb.Text))) end end)
     bind(Players.PlayerRemoving, function() task.defer(function() if pickCmd then buildPick(select(2, parse(tb.Text))) end end) end)
+    bind(RunService.RenderStepped, function() -- endless smooth list: top up a few cards per frame just ahead of where you are scrolling
+        if not page.Visible or pickCmd or LIMIT >= #visibleCards then return end
+        local need = page.CanvasPosition.Y + page.AbsoluteWindowSize.Y + 1800 > LIMIT * 56 + 150
+        for _ = 1, need and 5 or 1 do
+            if LIMIT >= #visibleCards then break end
+            LIMIT = LIMIT + 1
+            local e = ensure(visibleCards[LIMIT])
+            e.card.Size = UDim2.new(1, 0, 0, 50)
+            e.card.Visible = true
+        end
+    end)
     PageHooks.Commands = function() if not pickCmd then filter(true) end end
     filter(false)
     hint.Text = #Commands .. " commands · tap one or press Enter · works in chat too"
@@ -4764,6 +5719,16 @@ end)()
     local function on() return Saved.trollOn ~= false end
     local regN = #Registry -- these controls must not show up in the Search tab
     local tiles, refreshAll = {}, nil
+    local dots = {}
+    local function sec(parent, text) -- section header: accent bar + spaced caps
+        local f = new("Frame", { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = parent })
+        local bar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 2), Size = UDim2.fromOffset(3, 12), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = f }, { corner(2) })
+        onAccent(function(a) bar.BackgroundColor3 = a end)
+        label(f, text, 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 14) })
+        new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.new(1, -92, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
+        return f
+    end
+    State.WinUI = { sec = sec }
 
     local vp = function() return Gui.AbsoluteSize end
     local function sizeNow()
@@ -4774,6 +5739,14 @@ end)()
         ZIndex = 38, Active = true, Parent = Gui }, { corner(18) })
     new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.45, Parent = win })
     onAccent(function(a) local st = win:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
+    local blobs = {}
+    for i = 1, 2 do -- slow drifting glow behind everything (liquid glass)
+        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(240, 240), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.93, BorderSizePixel = 0, Parent = win },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        onAccent(function(a) b.BackgroundColor3 = a end)
+        blobs[i] = b
+    end
+    State.WinUI = State.WinUI or {}
     -- soft accent glow behind the title
     local tint = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = win },
         { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.8, 1) }) })
@@ -4839,6 +5812,10 @@ end)()
         onAccent(function(a) paint(ic, a, 0) end)
         label(c, o.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 11), Size = UDim2.new(1, -58, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
         local subL = label(c, o.get and "Off" or (o.sub or "Tap"), 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        local dot = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Accent, Visible = false, Parent = c },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        onAccent(function(a) dot.BackgroundColor3 = a end)
+        dots[#dots + 1] = dot
         local t = { c = c }
         local shown
         function t.refresh(instant)
@@ -4850,6 +5827,7 @@ end)()
             tw(c, d, { BackgroundColor3 = v and Theme.Card2 or Theme.Card })
             tw(st, d, { Color = v and Theme.Accent or Theme.Stroke, Transparency = v and 0.05 or 0.35 })
             tw(ib, d, { BackgroundTransparency = v and 0.45 or 0.82 })
+            dot.Visible = v
             subL.Text = v and "ON" or "Off"
             subL.TextColor3 = v and Theme.Accent or Theme.Sub
         end
@@ -4877,7 +5855,7 @@ end)()
     end
 
     ---------------------------------------------------------------- target picker
-    section(body, "WHO")
+    sec(body, "WHO")
     local tb = inputBox(body, "Player name (display name, a few letters is fine)")
     local tgtRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
     local tgtL = label(tgtRow, "No one picked yet", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), RichText = true })
@@ -4903,7 +5881,7 @@ end)()
     tile(gWho, { icon = "globe", name = "Teleport To", sub = "Pop up next to them", tip = "Teleport right next to the target", run = withTarget(function(p) runCmd("to", p) end) })
 
     ---------------------------------------------------------------- switches
-    section(body, "SWITCHES")
+    sec(body, "SWITCHES")
     local gSw = grid()
     tile(gSw, { icon = "gear", name = "Troll Tools", free = true, tip = "Master switch for everything in this window and the troll commands",
         get = on, run = function() Saved.trollOn = not on() save() if not on() then T.panic() end notify("Troll tools", on() and "On" or "Off · everything was stopped", 3) end })
@@ -4911,7 +5889,7 @@ end)()
         get = function() return Saved.trollChat ~= false end, run = function() Saved.trollChat = not (Saved.trollChat ~= false) save() T.refreshChat() end })
 
     ---------------------------------------------------------------- body swaps
-    section(body, "BODY SWAPS")
+    sec(body, "BODY SWAPS")
     local gSw2 = grid()
     local function swap(get, start, stop) return function() if get() then stop() else local p = target() if p then start(p) end end end end
     tile(gSw2, { icon = "user", name = "Phase Into Them", get = function() return T.ph ~= nil end, tip = "Slide inside their body and copy every move (others see you overlapping them)",
@@ -4933,7 +5911,7 @@ end)()
     end)
 
     ---------------------------------------------------------------- on them
-    section(body, "ON THEM")
+    sec(body, "ON THEM")
     local gOn = grid()
     tile(gOn, { icon = "up", name = "Headsit", sub = "Sit on their head", tip = "Sit on the target's head", run = withTarget(function(p) runCmd("headsit", p) end) })
     tile(gOn, { icon = "up2", name = "Piggyback", sub = "Ride their back", tip = "Hop on the target's back", run = withTarget(function(p) runCmd("piggyback", p) end) })
@@ -4943,7 +5921,7 @@ end)()
     tile(gOn, { icon = "close", name = "Let Go", sub = "Stop sit / follow", tip = "Stop headsit, piggyback, orbit, follow and stare", run = function() runCmd("unattach") runCmd("unstare") end })
 
     ---------------------------------------------------------------- movement
-    section(body, "MOVEMENT")
+    sec(body, "MOVEMENT")
     local gMv = grid()
     local function fxTile(g, icon, name, key, tip)
         return tile(g, { icon = icon, name = name, tip = tip, get = function() return T.fxOn(key) end, run = function() T.fx(key, not T.fxOn(key)) end })
@@ -4956,11 +5934,10 @@ end)()
     fxTile(gMv, "sun", "Moon Gravity", "moongrav", "Float down slowly like on the moon")
     fxTile(gMv, "up", "Super Jump", "superjump", "Jump way higher")
     fxTile(gMv, "up2", "Float", "float", "Hover a little above the ground and bob gently")
-    fxTile(gMv, "updown", "Bunny Hop", "bunny", "Hop automatically every step you take")
     fxTile(gMv, "chev", "Moonwalk", "moonwalk", "Face backwards while you walk forwards")
 
     ---------------------------------------------------------------- silly body
-    section(body, "SILLY BODY")
+    sec(body, "SILLY BODY")
     local gSb = grid()
     fxTile(gSb, "target", "Spin", "spin", "Twirl around like a top (speed slider below)")
     fxTile(gSb, "updown", "Ragdoll", "ragdoll", "Go limp and flop around")
@@ -4974,10 +5951,9 @@ end)()
     local _ = { sSpin, sVib, sLag }
 
     ---------------------------------------------------------------- one-shot stunts
-    section(body, "STUNTS")
+    sec(body, "STUNTS")
     local gSt = grid()
     tile(gSt, { icon = "up2", name = "Rocket", sub = "Up and away", tip = "Launch high in the air, then float back down softly", run = function() T.rocket() end })
-    tile(gSt, { icon = "updown", name = "Backflip", sub = "Flip!", tip = "Do a backflip and land on your feet", run = function() T.backflip() end })
     tile(gSt, { icon = "play", name = "Dash", sub = "Burst forward", tip = "Quick burst forward", run = function() runCmd("dash") end })
     tile(gSt, { icon = "layers", name = "Lie Down", sub = "Flop flat", tip = "Flop flat on the ground", run = function() runCmd("lay") end })
     tile(gSt, { icon = "user", name = "Sit", sub = "Sit anywhere", tip = "Sit down wherever you are", run = function() runCmd("sit") end })
@@ -5012,7 +5988,7 @@ end)()
             t.refresh()
         end
         if T.ph then n = n + 1 end if T.hd then n = n + 1 end if T.cm then n = n + 1 end if T.say then n = n + 1 end
-        for _, k in ipairs({ "spin", "ragdoll", "bobble", "vibrate", "lag", "waddle", "moonwalk", "moongrav", "superjump", "float", "bunny", "zoom" }) do if T.fxOn(k) then n = n + 1 end end
+        for _, k in ipairs({ "spin", "ragdoll", "bobble", "vibrate", "lag", "waddle", "moonwalk", "moongrav", "superjump", "float", "zoom" }) do if T.fxOn(k) then n = n + 1 end end
         sub.Text = n == 0 and "Nothing running" or (n .. (n == 1 and " thing" or " things") .. " running")
         sub.TextColor3 = n == 0 and Theme.Sub or Theme.Accent
     end
@@ -5054,6 +6030,13 @@ end)()
             win.GroupTransparency = 1
             win.Visible = true
             refreshAll()
+            for k, t in ipairs(tiles) do -- tiles pop in one after another
+                local sc = t.c:FindFirstChild("Hov")
+                if sc then
+                    sc.Scale = 0.88
+                    task.delay(0.05 + math.min(k, 14) * 0.025, function() tw(sc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
+                end
+            end
             local x, y = basePos()
             tw(win, 0.4, { Position = UDim2.fromOffset(x, y), GroupTransparency = 0 }, Enum.EasingStyle.Quint)
             play("open")
@@ -5089,7 +6072,437 @@ end)()
             task.wait(0.4)
         end
     end)
+    bind(RunService.RenderStepped, function()
+        if not win.Visible then return end
+        local t = tick() * 0.25
+        blobs[1].Position = UDim2.new(0.2 + math.sin(t) * 0.15, 0, 0.2 + math.cos(t * 0.8) * 0.1, 0)
+        blobs[2].Position = UDim2.new(0.85 + math.cos(t * 0.7) * 0.12, 0, 0.6 + math.sin(t * 1.1) * 0.15, 0)
+        local pulse = (math.sin(tick() * 4) + 1) / 2
+        for _, d in ipairs(dots) do if d.Visible then d.BackgroundTransparency = pulse * 0.6 end end
+    end)
     onCleanup(function() win:Destroy() end)
+end)()
+
+------------------------------------------------------------------ AIMLOCK (!aimbot) -- draggable control window + camera aim assist
+;(function()
+    local D = { on = false, part = 1, fov = 150, showFov = true, smooth = 4, pred = 0, team = true, wall = true, friends = false, mode = 1, act = 1,
+        bind = "MouseButton2", sticky = true, maxDist = 800, center = 1, showTarget = true }
+    Saved.aim = type(Saved.aim) == "table" and Saved.aim or {}
+    local A = Saved.aim
+    for k, v in pairs(D) do if A[k] == nil then A[k] = v end end
+    A.on = false -- never starts on by itself
+    local PARTS = { "Head", "Torso", "Root", "Nearest" }
+    local MODES = { "Crosshair", "Distance", "Health" }
+    local ACTS = { "Hold", "Toggle", "Always" }
+    local CENTERS = { "Mouse", "Screen" }
+    local WIN_W, WIN_H, HEAD_H, FOOT_H = 380, 600, 58, 32
+    local regN = #Registry
+    local S = { held = false, toggled = false, target = nil, capturing = false, friendCache = {} }
+    local sec = State.WinUI and State.WinUI.sec or section
+
+    ---------------------------------------------------------------- window
+    local function vp() return Gui.AbsoluteSize end
+    local win = new("CanvasGroup", { Name = "AimWin", Size = UDim2.fromOffset(WIN_W, WIN_H), BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false,
+        ZIndex = 39, Active = true, Parent = Gui }, { corner(18) })
+    new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.45, Parent = win })
+    onAccent(function(a) local st = win:FindFirstChildOfClass("UIStroke") if st then st.Color = a end end)
+    local blob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(260, 260), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.93, BorderSizePixel = 0, Parent = win },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    onAccent(function(a) blob.BackgroundColor3 = a end)
+    local tint = new("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = win },
+        { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.8, 1) }) })
+    onAccent(function(a) tint.BackgroundColor3 = a end)
+    local head = new("Frame", { Size = UDim2.new(1, 0, 0, HEAD_H), BackgroundTransparency = 1, Active = true, Parent = win })
+    local badge = new("Frame", { Position = UDim2.fromOffset(14, 13), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Accent, Parent = head }, {
+        corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
+    onAccent(function(a) badge.BackgroundColor3 = a end)
+    local bic = makeIcon("target", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
+    label(head, "Aimlock", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
+    local sub = label(head, "Off", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
+    local function hbtn(xo, iconName)
+        local b = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(30, 30),
+            BackgroundColor3 = Theme.Card2, BackgroundTransparency = 0.35, Parent = head }, { corner(9) })
+        local sc = new("UIScale", { Parent = b })
+        local ic = makeIcon(iconName, b, 13, Theme.Sub) ic.Position = UDim2.fromScale(0.5, 0.5)
+        b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0 }) tw(sc, 0.2, { Scale = 1.07 }, Enum.EasingStyle.Back) end)
+        b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundTransparency = 0.35 }) tw(sc, 0.2, { Scale = 1 }) end)
+        b.MouseButton1Down:Connect(function() tw(sc, 0.08, { Scale = 0.92 }) end)
+        return b, ic
+    end
+    local bClose = hbtn(-12, "close")
+    local bMin, minHolder = hbtn(-48, "chev")
+    minHolder.Rotation = 90
+    new("Frame", { Position = UDim2.new(0, 14, 0, HEAD_H - 1), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = win },
+        { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }) })
+    local body = new("ScrollingFrame", { Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H - FOOT_H), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Stroke, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y, Parent = win }, {
+        new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }) })
+    local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.2,
+        BorderSizePixel = 0, Parent = win })
+    new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
+    local DEF_HINT = "Hover a setting to see what it does"
+    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local function hint(obj, text)
+        obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
+        obj.MouseLeave:Connect(function() hintL.Text = DEF_HINT hintL.TextColor3 = Theme.Sub end)
+    end
+    local function lastCard() -- the most recently added control in the body
+        local best, bo = nil, -1
+        for _, c in ipairs(body:GetChildren()) do if c:IsA("GuiObject") and c.LayoutOrder > bo then best, bo = c, c.LayoutOrder end end
+        return best
+    end
+    local function tip(text) local c = lastCard() if c then hint(c, text) end end
+
+    ---------------------------------------------------------------- controls
+    local function segment(title, opts, get, set, tipText)
+        local c = card(body, 68)
+        label(c, title, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 18) })
+        local row = new("Frame", { Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 26), BackgroundTransparency = 1, Parent = c })
+        local btns = {}
+        local n = #opts
+        local function paintAll()
+            for i, b in ipairs(btns) do
+                local sel = get() == i
+                tw(b, 0.2, { BackgroundColor3 = sel and Theme.Accent or Theme.Card2 })
+                b.TextColor3 = sel and Color3.new(1, 1, 1) or Theme.Sub
+            end
+        end
+        for i, name in ipairs(opts) do
+            local b = new("TextButton", { Text = name, AutoButtonColor = false, Position = UDim2.new((i - 1) / n, 2, 0, 0), Size = UDim2.new(1 / n, -4, 1, 0),
+                BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.GothamBold, Parent = row }, { corner(8) })
+            local sc = new("UIScale", { Parent = b })
+            b.MouseEnter:Connect(function() play("hover") tw(sc, 0.15, { Scale = 1.04 }) end)
+            b.MouseLeave:Connect(function() tw(sc, 0.2, { Scale = 1 }) end)
+            b.MouseButton1Click:Connect(function() play("click") set(i) paintAll() end)
+            btns[i] = b
+        end
+        paintAll()
+        hint(c, tipText)
+        onAccent(function() paintAll() end)
+    end
+    local function flag(key, text, desc, tipText, cb)
+        toggle({ parent = body, text = text, desc = desc, default = A[key], silentDefault = true, cb = function(v) A[key] = v save() if cb then cb(v) end end })
+        tip(tipText)
+    end
+
+    -- master switch
+    do
+        local c = card(body, 70)
+        c.ClipsDescendants = true
+        local ib = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.8, Parent = c }, { corner(12) })
+        onAccent(function(a) ib.BackgroundColor3 = a end)
+        local ic = makeIcon("target", ib, 22) ic.Position = UDim2.fromScale(0.5, 0.5)
+        onAccent(function(a) paint(ic, a, 0) end)
+        label(c, "Aimlock", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(68, 14), Size = UDim2.new(1, -150, 0, 22) })
+        local t2 = label(c, "Tap to turn on", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(68, 38), Size = UDim2.new(1, -150, 0, 16) })
+        local pill = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Theme.Card2, Parent = c }, { corner(14) })
+        local pl = label(pill, "OFF", 12, Theme.Sub, Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+        function S.paintMaster()
+            tw(pill, 0.25, { BackgroundColor3 = A.on and Theme.Accent or Theme.Card2 })
+            tw(ib, 0.25, { BackgroundTransparency = A.on and 0.45 or 0.8 })
+            pl.Text, pl.TextColor3 = A.on and "ON" or "OFF", A.on and Color3.new(1, 1, 1) or Theme.Sub
+            t2.Text = A.on and "Running · aim with your key below" or "Tap to turn on"
+        end
+        hoverable(c)
+        c.MouseButton1Click:Connect(function()
+            play(A.on and "off" or "on") press(c)
+            local m = UIS:GetMouseLocation() pcall(ripple, c, m.X, m.Y)
+            S.setOn(not A.on)
+        end)
+        hint(c, "Master switch. Nothing aims until this is on")
+    end
+
+    sec(body, "AIM")
+    segment("Aim At", PARTS, function() return A.part end, function(i) A.part = i save() end, "Which body part to aim at. Nearest picks whichever is closest to your crosshair")
+    segment("Pick Target By", MODES, function() return A.mode end, function(i) A.mode = i save() end, "Crosshair: nearest to your cursor · Distance: nearest to you · Health: weakest")
+    segment("Aim When", ACTS, function() return A.act end, function(i) A.act = i S.toggled = false save() end, "Hold: aim while the key is held · Toggle: press once to lock · Always: aim whenever it's on")
+    do -- keybind
+        local c = card(body, 50)
+        label(c, "Aim Key", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 1, 0) })
+        local bindBtn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(116, 28),
+            BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Accent, TextSize = 12, Font = Enum.Font.GothamBold, Parent = c }, { corner(9) })
+        onAccent(function(a) bindBtn.TextColor3 = a end)
+        function S.showBind()
+            local nice = A.bind == "MouseButton2" and "Right Mouse" or A.bind == "MouseButton1" and "Left Mouse" or A.bind == "MouseButton3" and "Middle Mouse" or A.bind
+            bindBtn.Text = S.capturing and "Press a key..." or nice
+        end
+        S.showBind()
+        bindBtn.MouseEnter:Connect(function() play("hover") tw(bindBtn, 0.15, { BackgroundColor3 = Theme.Stroke }) end)
+        bindBtn.MouseLeave:Connect(function() tw(bindBtn, 0.2, { BackgroundColor3 = Theme.Card2 }) end)
+        bindBtn.MouseButton1Click:Connect(function() play("click") S.capturing = true S.showBind() notify("Press the aim key", "Any key or mouse button · Escape cancels", 4) end)
+        hint(c, "Click, then press the key or mouse button you want to aim with")
+    end
+
+    sec(body, "TARGETING")
+    slider(body, "FOV Size", 30, 600, A.fov, 5, " px", function(v) A.fov = v save() end) tip("How far from the crosshair a player can be and still get locked")
+    slider(body, "Smoothness", 1, 30, A.smooth, 1, "", function(v) A.smooth = v save() end) tip("1 snaps instantly · higher = slower, more human-looking aim")
+    slider(body, "Prediction", 0, 30, math.floor(A.pred * 100 + 0.5), 1, "", function(v) A.pred = v / 100 save() end) tip("Leads moving players. 0 = off")
+    slider(body, "Max Distance", 50, 2000, A.maxDist, 10, " studs", function(v) A.maxDist = v save() end) tip("Ignore players further away than this")
+    segment("Circle Centre", CENTERS, function() return A.center end, function(i) A.center = i save() end, "Where the FOV circle sits: on your cursor or the middle of the screen")
+
+    sec(body, "FILTERS")
+    flag("team", "Team Check", "Skip your teammates", "Never aim at players on your team")
+    flag("wall", "Wall Check", "Skip players behind walls", "Only lock players you can actually see")
+    flag("friends", "Skip Friends", "Never aim at your Roblox friends", "Friends are ignored", function() S.friendCache = {} end)
+    flag("sticky", "Sticky Target", "Stay on one player until they leave range", "Keeps the same target instead of switching to whoever is closest each moment")
+
+    sec(body, "VISUALS")
+    flag("showFov", "Show FOV Circle", "Draws the circle on screen", "Shows the circle that limits who can be locked")
+    flag("showTarget", "Show Target Marker", "A ring and name on the locked player", "Marks who you're locked on to")
+    new("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
+    for i = #Registry, regN + 1, -1 do Registry[i] = nil end
+
+    ---------------------------------------------------------------- on-screen bits (FOV circle + target marker)
+    local fovC = new("Frame", { Name = "HH_AimFov", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 5, Parent = Gui },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 0.35 }) })
+    onAccent(function(a) fovC.UIStroke.Color = a end)
+    local mark = new("Frame", { Name = "HH_AimMark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, Visible = false, ZIndex = 6, Parent = Gui },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Color3.fromRGB(255, 80, 90), Thickness = 2, Transparency = 0.1 }) })
+    local markT = label(mark, "", 12, Color3.new(1, 1, 1), Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(160, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
+    markT.TextStrokeTransparency = 0.4
+
+    ---------------------------------------------------------------- targeting
+    local function isFriend(p)
+        local v = S.friendCache[p.UserId]
+        if v == nil then
+            local ok, r = pcall(function() return LP:IsFriendsWith(p.UserId) end)
+            v = ok and r or false
+            S.friendCache[p.UserId] = v
+        end
+        return v
+    end
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    local function visible(cam, part)
+        local ignore = { LP.Character, part.Parent }
+        local origin = cam.CFrame.Position
+        for _ = 1, 4 do
+            rp.FilterDescendantsInstances = ignore
+            local res = workspace:Raycast(origin, part.Position - origin, rp)
+            if not res then return true end
+            local h = res.Instance
+            if h.CanCollide == false or h.Transparency > 0.9 then ignore[#ignore + 1] = h else return false end -- see-through things don't block
+        end
+        return false
+    end
+    local function pickPart(ch, cam, center)
+        local which = A.part
+        local hd, tr = ch:FindFirstChild("Head"), ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
+        local rt = ch:FindFirstChild("HumanoidRootPart")
+        if which == 1 then return hd or rt end
+        if which == 2 then return tr or rt end
+        if which == 3 then return rt or tr end
+        local best, bd
+        for _, c in ipairs({ hd, tr, rt }) do
+            if c then
+                local v, on = cam:WorldToViewportPoint(c.Position)
+                local d = on and (Vector2.new(v.X, v.Y) - center).Magnitude or math.huge
+                if not bd or d < bd then best, bd = c, d end
+            end
+        end
+        return best
+    end
+    -- returns part, score (nil if this player can't be locked right now)
+    local function evaluate(p, cam, center)
+        if p == LP then return nil end
+        local ch = p.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        if not ch or not hum or hum.Health <= 0 then return nil end
+        if A.team and p.Team ~= nil and p.Team == LP.Team then return nil end
+        if A.friends and isFriend(p) then return nil end
+        if ch:FindFirstChildOfClass("ForceField") then return nil end
+        local part = pickPart(ch, cam, center)
+        if not part then return nil end
+        local dist = (part.Position - cam.CFrame.Position).Magnitude
+        if dist > A.maxDist then return nil end
+        local v, on = cam:WorldToViewportPoint(part.Position)
+        if not on then return nil end
+        local d2 = (Vector2.new(v.X, v.Y) - center).Magnitude
+        if d2 > A.fov then return nil end
+        if A.wall and not visible(cam, part) then return nil end
+        local score = A.mode == 1 and d2 or (A.mode == 2 and dist or hum.Health)
+        return part, score
+    end
+    local function findTarget(cam, center)
+        if A.sticky and S.target and S.target.Parent then
+            local part = evaluate(S.target, cam, center)
+            if part then return S.target, part end
+        end
+        local bp, bpart, bs
+        for _, p in ipairs(Players:GetPlayers()) do
+            local part, score = evaluate(p, cam, center)
+            if part and (not bs or score < bs) then bp, bpart, bs = p, part, score end
+        end
+        return bp, bpart
+    end
+    local function engaged()
+        if UIS:GetFocusedTextBox() then return false end
+        if A.act == 3 then return true end
+        if A.act == 1 then return S.held end
+        return S.toggled
+    end
+
+    ---------------------------------------------------------------- the aim loop (runs right after Roblox moves the camera)
+    local statusT = 0
+    local function step(dt)
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local vps = cam.ViewportSize
+        local center = (A.center == 1) and UIS:GetMouseLocation() or Vector2.new(vps.X / 2, vps.Y / 2)
+        fovC.Visible = A.on and A.showFov
+        if fovC.Visible then
+            fovC.Position = UDim2.fromOffset(center.X, center.Y)
+            fovC.Size = UDim2.fromOffset(A.fov * 2, A.fov * 2)
+        end
+        if not A.on or cam.CameraType == Enum.CameraType.Scriptable or not engaged() then
+            S.target = nil
+            mark.Visible = false
+            return
+        end
+        local p, part = findTarget(cam, center)
+        S.target = p
+        if not (p and part) then mark.Visible = false return end
+        local aimPos = part.Position
+        if A.pred > 0 then aimPos = aimPos + part.AssemblyLinearVelocity * A.pred end
+        local desired = CFrame.lookAt(cam.CFrame.Position, aimPos)
+        local alpha = 1 - (1 - 1 / math.max(A.smooth, 1)) ^ (dt * 60)
+        cam.CFrame = cam.CFrame:Lerp(desired, math.clamp(alpha, 0, 1))
+        if A.showTarget then
+            local v, on = cam:WorldToViewportPoint(part.Position)
+            mark.Visible = on
+            if on then mark.Position = UDim2.fromOffset(v.X, v.Y) markT.Text = p.DisplayName end
+        else
+            mark.Visible = false
+        end
+    end
+    pcall(function() RunService:UnbindFromRenderStep("HH_Aim") end)
+    RunService:BindToRenderStep("HH_Aim", Enum.RenderPriority.Camera.Value + 2, function(dt) pcall(step, dt) end)
+    onCleanup(function() pcall(function() RunService:UnbindFromRenderStep("HH_Aim") end) pcall(function() fovC:Destroy() mark:Destroy() win:Destroy() end) end)
+
+    ---------------------------------------------------------------- input (aim key + capturing a new key)
+    local function matches(i)
+        if i.UserInputType == Enum.UserInputType.Keyboard then return i.KeyCode.Name == A.bind end
+        return i.UserInputType.Name == A.bind
+    end
+    bind(UIS.InputBegan, function(i, gp)
+        if S.capturing then
+            local t = i.UserInputType
+            if t == Enum.UserInputType.Keyboard or t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.MouseButton2 or t == Enum.UserInputType.MouseButton3 then
+                S.capturing = false
+                if i.KeyCode ~= Enum.KeyCode.Escape then
+                    A.bind = t == Enum.UserInputType.Keyboard and i.KeyCode.Name or t.Name
+                    save()
+                    notify("Aim key set", A.bind == "MouseButton2" and "Right Mouse" or A.bind, 3)
+                end
+                S.showBind()
+            end
+            return
+        end
+        if A.on and matches(i) and not UIS:GetFocusedTextBox() then
+            if i.UserInputType == Enum.UserInputType.Keyboard and gp then return end
+            S.held = true
+            if A.act == 2 then S.toggled = not S.toggled end
+        end
+    end)
+    bind(UIS.InputEnded, function(i) if matches(i) then S.held = false end end)
+
+    ---------------------------------------------------------------- on / off, status, open / close, dragging
+    function S.setOn(v)
+        A.on = v and true or false
+        S.held, S.toggled, S.target = false, false, nil
+        if A.on then
+            Active.add("aimlock", "Aimlock", function() S.setOn(false) end)
+            notify("Aimlock on", A.act == 3 and "Always aiming at the closest target" or ("Aim with: " .. (A.bind == "MouseButton2" and "Right Mouse" or A.bind)), 4)
+        else
+            Active.remove("aimlock")
+            mark.Visible = false fovC.Visible = false
+        end
+        S.paintMaster()
+    end
+    local open, minimized, openId = false, false, 0
+    local function sizeNow() local v = vp() return math.min(WIN_W, v.X - 16), math.min(WIN_H, v.Y - 70) end
+    local function clampPos(x, y)
+        local v = vp()
+        local w = win.AbsoluteSize.X > 0 and win.AbsoluteSize.X or WIN_W
+        return math.clamp(x, 8, math.max(8, v.X - w - 8)), math.clamp(y, 8, math.max(8, v.Y - HEAD_H - 8))
+    end
+    local function basePos()
+        local p = Saved.aimWin
+        if type(p) ~= "table" then p = { x = 24, y = 90 } end
+        return clampPos(tonumber(p.x) or 24, tonumber(p.y) or 90)
+    end
+    local function fit() local w, h = sizeNow() win.Size = UDim2.fromOffset(w, minimized and HEAD_H or h) end
+    local dragging, dStart, dPos
+    head.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, dStart = true, i.Position
+            dPos = Vector2.new(win.Position.X.Offset, win.Position.Y.Offset)
+            tw(win, 0.15, { GroupTransparency = 0.08 })
+        end
+    end)
+    bind(UIS.InputChanged, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - dStart
+            local x, y = clampPos(dPos.X + d.X, dPos.Y + d.Y)
+            win.Position = UDim2.fromOffset(x, y)
+        end
+    end)
+    bind(UIS.InputEnded, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            Saved.aimWin = { x = win.Position.X.Offset, y = win.Position.Y.Offset }
+            save()
+            tw(win, 0.2, { GroupTransparency = 0 })
+        end
+    end)
+    local function setOpen(v)
+        if v == open then return end
+        open = v
+        openId = openId + 1
+        local my = openId
+        local x, y = basePos()
+        if v then
+            fit()
+            win.Position = UDim2.fromOffset(x, y + 18)
+            win.GroupTransparency = 1
+            win.Visible = true
+            S.paintMaster()
+            tw(win, 0.4, { Position = UDim2.fromOffset(x, y), GroupTransparency = 0 }, Enum.EasingStyle.Quint)
+            play("open")
+        else
+            tw(win, 0.2, { Position = UDim2.fromOffset(x, y + 14), GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            play("close")
+            task.delay(0.22, function() if openId == my and not open then win.Visible = false end end)
+        end
+    end
+    bClose.MouseButton1Click:Connect(function() play("click") setOpen(false) end)
+    bMin.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        local w, h = sizeNow()
+        tw(win, 0.3, { Size = UDim2.fromOffset(w, minimized and HEAD_H or h) }, Enum.EasingStyle.Quint)
+        tw(minHolder, 0.25, { Rotation = minimized and -90 or 90 })
+        play("click")
+    end)
+    hint(bMin, "Shrink to just the title bar")
+    hint(bClose, "Close this window (aimlock keeps running if it's on)")
+    function State.aimCmd(a)
+        if a == "on" then S.setOn(true) elseif a == "off" then S.setOn(false) else setOpen(not open) end
+    end
+    bind(RunService.RenderStepped, function()
+        if not win.Visible then return end
+        local t = tick() * 0.25
+        blob.Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.12, 0, 0.35 + math.sin(t * 1.1) * 0.2, 0)
+        statusT = statusT + 1
+        if statusT % 8 == 0 then
+            if not A.on then sub.Text, sub.TextColor3 = "Off", Theme.Sub
+            elseif S.target then sub.Text, sub.TextColor3 = "Locked on " .. S.target.DisplayName, Theme.Accent
+            else sub.Text, sub.TextColor3 = (engaged() and "Searching..." or "Ready · waiting for your aim key"), Theme.Text end
+        end
+    end)
+    bind(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), function() if open then fit() local x, y = basePos() win.Position = UDim2.fromOffset(x, y) end end)
+    S.paintMaster()
 end)()
 
 ------------------------------------------------------------------ SERVER PAGE
@@ -8130,6 +9543,7 @@ local StatsPill
         cb = function(v) Saved.loader = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
+    slider(page, "Top Bar Size", 50, 110, math.floor((tonumber(Saved.dockSize) or 0.82) * 100 + 0.5), 1, "%", function(v) Saved.dockSize = v / 100 save() if State.fitDock then State.fitDock() end end)
     toggle({ parent = page, text = "Troll Tools", desc = "Turns the Troll window and the troll commands on or off", default = Saved.trollOn ~= false, silentDefault = true,
         cb = function(v) Saved.trollOn = v save() if not v and State.Troll then State.Troll.panic() end end })
 
