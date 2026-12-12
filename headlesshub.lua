@@ -2078,6 +2078,7 @@ local function glowBorder(target, r, z)
         NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 0.15) }) })
     onAccent(function(a) local e = ACCENTS[Saved.accent] or ACCENTS[1] grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.66, e[3] or Color3.fromRGB(90, 90, 100)), ColorSequenceKeypoint.new(1, a) }) end)
     local ts = target:FindFirstChildOfClass("UIScale")
+    local gacc = 0
     bind(RunService.RenderStepped, function(dt)
         g.Visible = target.Visible
         if not g.Visible then return end
@@ -2087,11 +2088,14 @@ local function glowBorder(target, r, z)
         g.Position = target.Position + UDim2.fromOffset((ap.X * 2 - 1) * 2, (ap.Y * 2 - 1) * 2)
         if ts then gs.Scale = ts.Scale end
         g.BackgroundTransparency = target:IsA("CanvasGroup") and target.GroupTransparency or 0
-        grad.Rotation = (grad.Rotation + dt * 70) % 360
+        gacc = gacc + dt
+        if gacc >= 0.033 then grad.Rotation = (grad.Rotation + gacc * 70) % 360 gacc = 0 end -- 30 Hz is plenty for a slow spin
     end)
 end
 local function addMotes(parent, height, count)
     local motes = {}
+    count = math.min(count, 8)
+    local macc = 0
     for i = 1, count do
         local m = new("Frame", { Size = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = parent },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
@@ -2099,6 +2103,9 @@ local function addMotes(parent, height, count)
     end
     bind(RunService.RenderStepped, function(dt)
         if not parent.Visible then return end
+        macc = macc + dt
+        if macc < 0.033 then return end
+        dt, macc = macc, 0
         local t0 = tick()
         for _, m in ipairs(motes) do
             m.y = m.y + m.s * dt
@@ -2113,7 +2120,17 @@ end
 -- panel
 local Panel = new("Frame", { ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
     Visible = false, Parent = Gui }, { corner(18) })
-innerBorder(Panel, 18, 0.1)
+do -- liquid glass: soft top sheen, a faint diagonal specular streak and a thin gradient rim (all static, no per-frame cost)
+    local KP = NumberSequenceKeypoint.new
+    local sheen = new("Frame", { Name = "GlassSheen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = Panel },
+        { corner(18), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ KP(0, 0.9), KP(0.3, 0.96), KP(1, 1) }) }) })
+    local streak = new("Frame", { Name = "GlassStreak", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = Panel },
+        { corner(18), new("UIGradient", { Rotation = 28, Transparency = NumberSequence.new({ KP(0, 1), KP(0.36, 1), KP(0.46, 0.955), KP(0.56, 1), KP(1, 1) }) }) })
+    local ib = innerBorder(Panel, 18, 0)
+    local ibs = ib:FindFirstChildOfClass("UIStroke")
+    ibs.Color = Color3.new(1, 1, 1)
+    new("UIGradient", { Rotation = 55, Transparency = NumberSequence.new({ KP(0, 0.3), KP(0.45, 0.86), KP(0.7, 0.9), KP(1, 0.55) }), Parent = ibs })
+end
 local PanelScale = new("UIScale", { Parent = Panel })
 ;(function() -- slow drifting aurora blobs behind everything
     local blobs = {}
@@ -2123,8 +2140,12 @@ local PanelScale = new("UIScale", { Parent = Panel })
         if i ~= 2 then onAccent(function(a) b.BackgroundColor3 = a end) end
         blobs[i] = b
     end
-    bind(RunService.RenderStepped, function()
+    local bacc = 0
+    bind(RunService.RenderStepped, function(dt)
         if not Panel.Visible then return end
+        bacc = bacc + dt
+        if bacc < 0.04 then return end
+        bacc = 0
         local t = tick() * 0.25
         blobs[1].Position = UDim2.new(0.2 + math.sin(t) * 0.15, 0, 0.25 + math.cos(t * 0.8) * 0.12, 0)
         blobs[2].Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.15, 0, 0.55 + math.sin(t * 1.1) * 0.15, 0)
@@ -2253,10 +2274,10 @@ local function openTab(id)
         for _, ch in ipairs(pg:GetChildren()) do if ch:IsA("GuiObject") then items[#items + 1] = ch end end
         table.sort(items, function(p, q) return p.LayoutOrder < q.LayoutOrder end)
         for k, ch in ipairs(items) do
-            if k > 16 then break end
+            if k > 7 then break end
             local sc = ch:FindFirstChild("PressScale") or new("UIScale", { Name = "PressScale", Parent = ch })
-            sc.Scale = 0.9
-            task.delay(0.04 + k * 0.03, function() tw(sc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
+            sc.Scale = 0.95
+            task.delay(0.03 + k * 0.025, function() tw(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Quint) end)
         end
     end
     fitPanel()
@@ -2428,6 +2449,12 @@ local ExpIc = ExpBtn
 local _unused = ExpIc
 
 -- every frame: lay the icons out left to right so nothing overlaps (no zooming, so they never shimmer)
+do -- thin glass rim on the dock: bright at the top edge, fading toward the bottom
+    local ds = Side:FindFirstChildOfClass("UIStroke")
+    if ds and not ds:FindFirstChildOfClass("UIGradient") then
+        new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0.8) }), Parent = ds })
+    end
+end
 local lastH = tick()
 bind(RunService.RenderStepped, function()
     local nowH = tick()
@@ -5383,7 +5410,8 @@ end)
     bind(RunService.RenderStepped, function() -- endless smooth list: top up a few cards per frame just ahead of where you are scrolling
         if not page.Visible or pickCmd or LIMIT >= #visibleCards then return end
         local need = page.CanvasPosition.Y + page.AbsoluteWindowSize.Y + 1800 > LIMIT * 56 + 150
-        for _ = 1, need and 5 or 1 do
+        if not need and LIMIT >= 120 then return end -- idle prefetch stops at 120 cards; the rest only load when you scroll toward them
+        for _ = 1, need and 4 or 1 do
             if LIMIT >= #visibleCards then break end
             LIMIT = LIMIT + 1
             local e = ensure(visibleCards[LIMIT])
@@ -5391,7 +5419,7 @@ end)
             e.card.Visible = true
         end
     end)
-    PageHooks.Commands = function() if not pickCmd then filter(true) end end
+    PageHooks.Commands = function() if not pickCmd then filter(false) end end -- no per-card size tweens: each one re-laid-out the whole 750-row list every frame
     filter(false)
     hint.Text = #Commands .. " commands · tap one or press Enter · works in chat too"
 end)()
@@ -8333,7 +8361,14 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         local cs = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.7, Color3.fromRGB(60, 60, 70)), ColorSequenceKeypoint.new(1, a) })
         for _, g in ipairs(flows) do g.Color = cs end
     end
-    bind(RunService.RenderStepped, function(dt) for _, g in ipairs(flows) do g.Rotation = (g.Rotation + dt * 45) % 360 end end)
+    local facc = 0
+    bind(RunService.RenderStepped, function(dt)
+        facc = facc + dt
+        if facc < 0.05 then return end -- 20 Hz: these are slow rim spins, no need to touch every gradient every frame
+        local d = facc
+        facc = 0
+        for _, g in ipairs(flows) do if g.Parent and g.Parent.Parent and g.Parent.Parent.Parent then g.Rotation = (g.Rotation + d * 45) % 360 end end
+    end)
     -- one window style shared by every menu here
     local function mkWin(title, icon, w, h, pos, anchor)
         local o = { pos = pos }
@@ -9865,7 +9900,7 @@ end
     end)
     bind(RunService.RenderStepped, function(dt)
         local now = tick()
-        for c in pairs(Cards) do
+        for c in pairs(Panel.Visible and Cards or {}) do -- only animate the style cards while the hub panel is actually open
             c.tagG.Offset = Vector2.new(math.sin(now * 1.6) * 0.6, 0)
             c.fbg.Rotation = (now * 70) % 360
             if c.full.Visible then
