@@ -1341,7 +1341,7 @@ local thumbCache = {}
 headshot = function(img, userId)
     if thumbCache[userId] then img.Image = thumbCache[userId] return end
     task.spawn(function()
-        local ok, res = pcall(function() return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100) end)
+        local ok, res = pcall(function() return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
         if ok then thumbCache[userId] = res if img.Parent then img.Image = res end end
     end)
 end
@@ -10579,7 +10579,10 @@ end
     end
     local function urlPic(url, img, onFail)
         if not url or not img then return end
-        local function put(id) if img.Parent then img.Image = id img.ScaleType = Enum.ScaleType.Crop end end
+        local function put(id) if img.Parent then
+            img.Image = id img.ScaleType = Enum.ScaleType.Crop img.ImageTransparency = 0 img.ImageRectOffset = Vector2.zero img.ImageRectSize = Vector2.zero
+            pcall(function() img.ResampleMode = Enum.ResamplerMode.Default end)
+        end end
         local c = picCache[url]
         if c then put(c) return end
         if c == false then if onFail then onFail() end return end
@@ -10635,8 +10638,8 @@ end
     -- the tag card (world tags + studio preview)
     local function makeCard(parent, theme, name, role, userId, picUrl)
         local S = THEMES[theme] or THEMES.classic
-        local c = { alive = true, parts = {}, fx = S.fx, slow = S.slow }
-        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(210, 56),
+        local c = { alive = true, parts = {}, fx = S.fx, slow = S.slow, world = parent:IsA("BillboardGui") }
+        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(270, 78),
             BackgroundColor3 = S.bg, Parent = parent }, { corner(16) })
         new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = full },
             { corner(16), new("UIGradient", { Color = S.grad, Rotation = S.rot or 20, Transparency = NumberSequence.new(S.ovl or 0.8, S.ovl2 or 0.95) }) })
@@ -10644,19 +10647,19 @@ end
         local fbs = new("UIStroke", { Color = WHITE, Thickness = 1.5, Parent = fb })
         c.fbg = new("UIGradient", { Color = S.grad, Rotation = S.rot or 0, Parent = fbs })
         c.fsc = new("UIScale", { Parent = full })
-        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 10), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = C3(40, 40, 48), ZIndex = 3, Parent = full },
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = C3(40, 40, 48), ScaleType = Enum.ScaleType.Crop, ZIndex = 3, Parent = full },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local avs = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = av })
+        local avs = new("UIStroke", { Color = WHITE, Thickness = 2.2, Parent = av })
         new("UIGradient", { Color = S.grad, Rotation = S.rot or 0, Parent = avs })
         if userId then headshot(av, userId) end
         local pu = picUrl
         if pu == nil then pu = picFor(userId) end
         if pu ~= "" then urlPic(pu, av) end
-        c.nameL = label(full, name, 14, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -84, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
-        local roleL = label(full, "", 12, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -62, 0, 16), ZIndex = 3 })
+        c.nameL = label(full, name, 16, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(78, 15), Size = UDim2.new(1, -112, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+        local roleL = label(full, "", 13, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(78, 39), Size = UDim2.new(1, -86, 0, 18), ZIndex = 3 })
         c.tagG = new("UIGradient", { Color = S.tag or S.grad, Parent = roleL })
         if S.emoji then
-            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 7), Size = UDim2.fromOffset(20, 18),
+            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 9), Size = UDim2.fromOffset(22, 20),
                 TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
         end
         -- particles: snow falls, leaves tumble, bubbles rise
@@ -10709,22 +10712,22 @@ end
     local function build(plr, head, hum, theme, name, role)
         local S = THEMES[theme]
         local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") .. (theme == "user" and ("|" .. tostring(Saved.accent) .. tostring(seasonOn())) or "") }
-        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(240, 72), StudsOffsetWorldSpace = Vector3.new(0, 2.9, 0),
+        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(290, 104), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
             AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
         t.bb = bb
         t.card = makeCard(bb, theme, name, role, plr.UserId)
-        local bub = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(68, 68), BackgroundTransparency = 1,
+        local bub = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(100, 100), BackgroundTransparency = 1,
             GroupTransparency = 1, Visible = false, Parent = bb })
         local bsc = new("UIScale", { Parent = bub })
-        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(66, 66), BackgroundColor3 = WHITE, Parent = bub },
+        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(98, 98), BackgroundColor3 = WHITE, Parent = bub },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         t.ringG = new("UIGradient", { Color = S.grad, Parent = ring })
-        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = C3(30, 30, 36),
+        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(88, 88), BackgroundColor3 = C3(30, 30, 36), ScaleType = Enum.ScaleType.Crop,
             AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         headshot(pic, plr.UserId)
         urlPic(picFor(plr.UserId), pic)
         local cap = label(bb, name, 14, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4),
-            Size = UDim2.fromOffset(180, 18), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
+            Size = UDim2.fromOffset(220, 20), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
         t.bub, t.bsc, t.cap = bub, bsc, cap
         if plr ~= LP then
             pic.MouseEnter:Connect(function() play("hover") tw(bsc, 0.25, { Scale = 1.15 }, Enum.EasingStyle.Back) end)
@@ -10801,7 +10804,11 @@ end
     end)
     bind(RunService.RenderStepped, function(dt)
         local now = tick()
-        for c in pairs(Panel.Visible and Cards or {}) do -- only animate the style cards while the hub panel is actually open
+        local panelOpen = Panel.Visible
+        for c in pairs(Cards) do
+            -- world nametags ALWAYS animate (they used to freeze whenever the hub panel was hidden: opening/closing tabs, windows, Shaders...);
+            -- only the Nametag Studio preview card waits for the panel to be open
+            if not c.world and not panelOpen then continue end
             c.tagG.Offset = Vector2.new(math.sin(now * 1.6) * 0.6, 0)
             c.fbg.Rotation = (now * 70) % 360
             if c.full.Visible then
@@ -11335,8 +11342,8 @@ end
         addMotes(stage, 150, 14)
         label(stage, "LIVE PREVIEW", 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(120, 12) })
         local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(220, 12), TextXAlignment = Enum.TextXAlignment.Right })
-        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(240, 72), BackgroundTransparency = 1, Parent = stage })
-        new("UIScale", { Scale = 1.2, Parent = holder })
+        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(270, 78), BackgroundTransparency = 1, Parent = stage })
+        new("UIScale", { Scale = 1.05, Parent = holder })
         bind(RunService.RenderStepped, function()
             if not win.Visible then return end
             spot.BackgroundTransparency = 0.94 + math.sin(tick() * 1.5) * 0.015
