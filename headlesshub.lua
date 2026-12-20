@@ -2468,7 +2468,7 @@ do -- liquid glass: soft top sheen, a faint diagonal specular streak and a thin 
     ibs.Color = Color3.new(1, 1, 1)
 end
 local PanelScale = new("UIScale", { Parent = Panel })
-;(function() -- slow drifting aurora blobs behind everything
+;(function() -- slow drifting glow blobs behind everything
     do return end -- LEAN: removed
     local blobs = {}
     for i = 1, 3 do
@@ -6420,7 +6420,7 @@ end)()
         local sg = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
             { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
         local SHOW = { { "flex", "user", "Flex Card" }, { "cinema", "eye", "Cinema" }, { "matrix", "terminal", "Matrix" },
-            { "aurora", "sun", "Aurora" }, { "glitch", "target", "Glitch" }, { "notifs", "list", "Inbox" } }
+            { "trailer", "play", "Trailer" }, { "intro", "sun", "Intro" }, { "notifs", "list", "Inbox" } }
         for i, sw in ipairs(SHOW) do
             local b = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = sg }, { corner(14), stroke(Theme.Stroke, 1, 0.35) })
             local ic = makeIcon(sw[2], b, 20, Theme.Icon)
@@ -9430,7 +9430,7 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
                 end
             end
             for _, n in ipairs(Saved.recent or {}) do if #items < 4 then suggest(n, "recent · ") end end
-            for _, n in ipairs({ "flex", "cinema", "matrix", "aurora", "notifs", "theme", "intro" }) do suggest(n, "try · ") end
+            for _, n in ipairs({ "flex", "cinema", "matrix", "trailer", "notifs", "theme", "intro" }) do suggest(n, "try · ") end
         end
         setSel(1)
     end
@@ -14034,7 +14034,7 @@ do
     end }
 end
 
------------------------------------------------------------------- v15 extras: Notification Center, !flex card, !matrix, !glitch, !aurora, !dnd, command memory
+------------------------------------------------------------------ v15 extras: Notification Center, !flex card, !matrix, !trailer, !dnd, command memory
 -- Everything lives in this one do-block so it adds no top-level locals. Every effect is tween-driven (no per-frame Lua) to keep FPS cost near zero.
 ;(function() local v15ok, v15err = pcall(function()
     local KP = NumberSequenceKeypoint.new
@@ -14282,115 +14282,431 @@ end
     Cleanups[#Cleanups + 1] = mxOff
     addCmd({ name = "matrix", desc = "Falling green code over your whole screen. Run again to stop", alias = { "digitalrain", "code" }, run = function() if mx.f then mxOff() else mxOn() end end })
 
-    ---------------------------------------------------------------- !glitch: 1.4 second screen glitch with RGB split (one-shot, great in clips)
-    local glitching = false
-    addCmd({ name = "glitch", desc = "A quick screen glitch with RGB split and flicker bars", alias = { "glitchscreen" }, run = function()
-        if glitching then return end
-        glitching = true
-        play("warn")
-        local f = new("Frame", { Name = "HH_Glitch", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 59, Parent = Gui })
-        local function tint(c) return new("Frame", { Size = UDim2.new(1, 60, 1, 0), BackgroundColor3 = c, BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 59, Parent = f }) end
-        local tc, tm = tint(Color3.fromRGB(0, 255, 255)), tint(Color3.fromRGB(255, 0, 200))
-        local cols = { Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 0, 200), Color3.new(1, 1, 1), Color3.new(0, 0, 0) }
-        local bars = {}
-        for i = 1, 16 do bars[i] = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 60, Parent = f }) end
-        task.spawn(function()
-            local N = 26
-            for step = 1, N do
-                if not f.Parent then break end
-                local k = step / N
-                tc.Position = UDim2.fromOffset(math.random(-30, 0), 0)
-                tm.Position = UDim2.fromOffset(math.random(-30, 0), 0)
-                tc.BackgroundTransparency = 0.8 + math.random() * 0.12
-                tm.BackgroundTransparency = 0.8 + math.random() * 0.12
-                for _, b in ipairs(bars) do
-                    local on = math.random() < 0.55 * (1 - k * 0.6)
-                    b.Visible = on
-                    if on then
-                        b.BackgroundColor3 = cols[math.random(#cols)]
-                        b.BackgroundTransparency = 0.25 + math.random() * 0.5
-                        b.Position = UDim2.new(0, math.random(-40, 40), math.random(), 0)
-                        b.Size = UDim2.new(math.random(30, 100) / 100, 0, 0, math.random(2, 46))
+    ---------------------------------------------------------------- !trailer: a ~35 second cinematic movie trailer (Esc or click skips)
+    -- Plays in its own high-order ScreenGui. The hub GUI and Roblox UI are hidden while it plays and restored after.
+    -- Everything is tween / scheduled-event driven (no per-frame loop); the few short loops (shake, counter, riser) run at 20-30 Hz for under a second at a time.
+    ;(function()
+        local TL = { on = false }
+        local WHITE = Color3.new(1, 1, 1)
+        local GRAY = Color3.fromRGB(150, 154, 168)
+        local Debris = game:GetService("Debris")
+        local TStarterGui = game:GetService("StarterGui")
+        local CORE = { "PlayerList", "Health", "Backpack", "EmotesMenu", "Chat" }
+        local EQ, ED = Enum.EasingStyle, Enum.EasingDirection
+
+        local function trailerStop(fast) if TL.stop then TL.stop(fast) end end
+        bind(UIS.InputBegan, function(i)
+            if not TL.on then return end
+            if i.KeyCode == Enum.KeyCode.Escape or i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then trailerStop(true) end
+        end)
+        Cleanups[#Cleanups + 1] = function() trailerStop(true) end
+
+        local function trailerPlay()
+            local runId = {}
+            TL.on, TL.id = true, runId
+            local function alive() return TL.on and TL.id == runId end
+            local cam = workspace.CurrentCamera
+            local fov0 = cam and cam.FieldOfView or 70
+            local vp = vpSize()
+            local W, H = vp.X, vp.Y
+            local S = math.clamp(H / 720, 0.55, 1.8) -- text / element scale for any screen
+            local BH = math.clamp((H - W / 2.39) / 2, H * 0.1, H * 0.16) -- cinemascope letterbox bar height
+
+            ---------------------------------------------------------------- hide everything else, remember how to put it back
+            local guiWas, coreWas = Gui.Enabled, {}
+            local function hideOthers()
+                Gui.Enabled = false
+                for _, n in ipairs(CORE) do
+                    pcall(function()
+                        local t = Enum.CoreGuiType[n]
+                        coreWas[n] = TStarterGui:GetCoreGuiEnabled(t)
+                        TStarterGui:SetCoreGuiEnabled(t, false)
+                    end)
+                end
+            end
+
+            ---------------------------------------------------------------- overlay layers
+            local sg = new("ScreenGui", { Name = "HH_Trailer", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1500, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+            pcall(function() if syn and syn.protect_gui then syn.protect_gui(sg) end end)
+            sg.Parent = Gui.Parent
+            local back = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1, Parent = sg })
+            local stage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Parent = sg })
+            local fx = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50, Parent = sg })
+            local function bar(ay)
+                return new("Frame", { AnchorPoint = Vector2.new(0, ay), Position = UDim2.fromScale(0, ay), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+                    BorderSizePixel = 0, ZIndex = 60, Parent = sg })
+            end
+            local top, bot = bar(0), bar(1)
+            local cover = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 80, Parent = sg })
+            local hint = label(bot, "ESC OR CLICK TO SKIP", 11, GRAY, Enum.Font.Code, { Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+                TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, ZIndex = 61 })
+
+            ---------------------------------------------------------------- tiny toolkit
+            local function at(t, fn) -- run fn at t seconds after the start (skipped if the trailer was stopped)
+                task.delay(t, function()
+                    if not alive() then return end
+                    local ok, e = pcall(fn)
+                    if not ok then warn("[Headless Hub] trailer: " .. tostring(e)) end
+                end)
+            end
+            local function clear() for _, c in ipairs(stage:GetChildren()) do c:Destroy() end end
+            local function flash(a, t) fx.BackgroundTransparency = 1 - a tw(fx, t, { BackgroundTransparency = 1 }, EQ.Quad) end
+            local function backTo(a, t) tw(back, t or 0.25, { BackgroundTransparency = a }, EQ.Sine) end
+            local function fov(delta, t, style) if cam then tw(cam, t, { FieldOfView = fov0 + delta }, style or EQ.Sine, ED.InOut) end end
+            local function fovPunch(d) if cam then cam.FieldOfView = fov0 - d tw(cam, 0.7, { FieldOfView = fov0 }, EQ.Quint) end end
+            local shaking = 0
+            local function shake(amp, dur)
+                shaking = shaking + 1
+                local my = shaking
+                task.spawn(function()
+                    local n = math.max(2, math.floor(dur / 0.03))
+                    for k = 1, n do
+                        if not alive() or shaking ~= my then break end
+                        local f = 1 - k / n
+                        stage.Position = UDim2.fromOffset(math.random(-amp, amp) * f, math.random(-amp, amp) * f)
+                        stage.Rotation = (math.random() - 0.5) * amp * 0.05 * f
+                        task.wait(0.03)
+                    end
+                    if shaking == my then stage.Position = UDim2.new() stage.Rotation = 0 end
+                end)
+            end
+
+            ---------------------------------------------------------------- sound (built-in rbxasset sounds only; missing ones fall back to the click)
+            local TICK, PING = "rbxasset://sounds/clickfast.wav", "rbxasset://sounds/electronicpingshort.wav"
+            local pick = {}
+            task.spawn(function() -- find which extra stock sounds this client has
+                local CP = game:GetService("ContentProvider")
+                local function probe(list)
+                    for _, p in ipairs(list) do
+                        local good = false
+                        pcall(function()
+                            local t = Instance.new("Sound")
+                            t.SoundId = p
+                            t.Volume = 0
+                            t.Parent = SoundService
+                            CP:PreloadAsync({ t })
+                            good = t.TimeLength > 0
+                            t:Destroy()
+                        end)
+                        if good then return p end
+                    end
+                    return nil
+                end
+                pick.boom = probe({ "rbxasset://sounds/impact_water.mp3", "rbxasset://sounds/bass.wav", "rbxasset://sounds/kickhit.wav" })
+                pick.whoosh = probe({ "rbxasset://sounds/swoosh.wav", "rbxasset://sounds/Rocket whoosh 01.mp3", "rbxasset://sounds/Rocket whoosh 02.wav" })
+            end)
+            local function sfx(id, vol, speed)
+                if not alive() then return end
+                pcall(function()
+                    local s = new("Sound", { SoundId = id, Volume = vol, PlaybackSpeed = speed or 1, Parent = SoundService })
+                    s:Play()
+                    Debris:AddItem(s, 4)
+                end)
+            end
+            local function hit(p) -- impact: p = 1 small, 2 medium, 3 huge
+                sfx(pick.boom or TICK, 1.4 * p, pick.boom and 1 or 0.4)
+                sfx(TICK, 2.2 * p, 0.3)
+                sfx(TICK, 1.5 * p, 0.55)
+                if p >= 2 then sfx(PING, 0.5 * p, 0.5) end
+                if p >= 3 then sfx(PING, 0.7, 0.3) end
+            end
+            local function whoosh(sp) sfx(pick.whoosh or PING, 1.1, sp or 1) end
+            local function riser(dur, gap0, gap1, v0, v1, p0, p1) -- accelerating, rising-pitch ping train
+                task.spawn(function()
+                    local t0 = tick()
+                    while alive() do
+                        local k = (tick() - t0) / dur
+                        if k >= 1 then break end
+                        sfx(PING, v0 + (v1 - v0) * k, p0 + (p1 - p0) * k)
+                        task.wait(gap0 + (gap1 - gap0) * k)
+                    end
+                end)
+            end
+            local function heart(v) sfx(TICK, v, 0.28) task.delay(0.2, function() sfx(TICK, v * 0.6, 0.24) end) end
+
+            ---------------------------------------------------------------- element builders
+            local function txt(text, size, props) -- one centred line; TextScaled so it always fits the screen width
+                local l = new("TextLabel", { BackgroundTransparency = 1, Text = text, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextScaled = true,
+                    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W * 0.92, math.floor(size * S)),
+                    ZIndex = 10, Parent = stage })
+                for k, v in pairs(props or {}) do l[k] = v end
+                return l
+            end
+            local function glowy(l) return new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.78, Parent = l }) end
+            local function slam(l, from, t) -- text punches in: big and transparent to normal size
+                local us = new("UIScale", { Scale = from or 1.8, Parent = l })
+                l.TextTransparency = 1
+                local gs = l:FindFirstChildOfClass("UIStroke")
+                if gs then gs.Transparency = 1 tw(gs, 0.2, { Transparency = 0.78 }) end
+                tw(us, t or 0.26, { Scale = 1 }, EQ.Quint, ED.Out)
+                tw(l, 0.1, { TextTransparency = 0 })
+                return us
+            end
+            local function fadeIn(l, to, t) l.TextTransparency = 1 tw(l, t or 0.6, { TextTransparency = to or 0 }, EQ.Sine) end
+            local function ring(endSize, dur, thick, pos) -- shockwave ring expanding from pos (default screen centre)
+                local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1,
+                    BorderSizePixel = 0, ZIndex = 5, Parent = stage }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = thick or 4, Transparency = 0.1 }) })
+                local st = r:FindFirstChildOfClass("UIStroke")
+                tw(r, dur, { Size = UDim2.fromOffset(endSize, endSize) }, EQ.Quint, ED.Out)
+                tw(st, dur, { Thickness = 0.5, Transparency = 1 }, EQ.Quad, ED.Out)
+                Debris:AddItem(r, dur + 0.1)
+            end
+            local function mkIcon(parent, size, pos) -- crystal terminal icon with soft halo discs. Returns the holder (resize the holder to scale everything)
+                local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
+                    BorderSizePixel = 0, ZIndex = 6, Parent = parent })
+                for i, a in ipairs({ 0.93, 0.88 }) do
+                    new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.9 - i * 0.4, 1.9 - i * 0.4), BackgroundColor3 = WHITE,
+                        BackgroundTransparency = a, BorderSizePixel = 0, ZIndex = 5, Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                end
+                if State.logoAsset then
+                    new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BorderSizePixel = 0, Image = State.logoAsset, ScaleType = Enum.ScaleType.Crop, ZIndex = 7,
+                        Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.45 }) })
+                else -- executor can't load custom images: draw a crystal terminal instead
+                    new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BorderSizePixel = 0, Text = ">_", TextColor3 = WHITE, TextScaled = true,
+                        Font = Enum.Font.Code, ZIndex = 7, Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.45 }) })
+                end
+                return holder
+            end
+
+            local function finish(fast)
+                if TL.id ~= runId then return end
+                TL.on, TL.id, TL.stop = false, nil, nil
+                shaking = shaking + 1
+                Gui.Enabled = guiWas
+                for n, was in pairs(coreWas) do pcall(function() TStarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], was) end) end
+                if cam then pcall(function() tw(cam, 0.6, { FieldOfView = fov0 }, EQ.Sine) end) end
+                clear()
+                stage.Position, stage.Rotation = UDim2.new(), 0
+                local d = fast and 0.3 or 0.8
+                tw(back, d, { BackgroundTransparency = 1 }, EQ.Sine)
+                tw(cover, d, { BackgroundTransparency = 1 }, EQ.Sine)
+                tw(top, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
+                tw(bot, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
+                tw(hint, 0.2, { TextTransparency = 1 })
+                task.delay(d + 0.15, function() sg:Destroy() end)
+                if not fast then task.delay(0.4, function() notify("Headless Hub", "Trailer finished. Run !trailer to watch it again.", 3) end) end
+            end
+            TL.stop = finish
+            hideOthers()
+            local MAXD = math.max(W, H)
+            local ic -- the big icon in scene 2
+
+            -- SCENE 1 (0.0 - 4.6): cold open. Black, letterbox slides in, two quiet lines, a heartbeat that speeds up
+            backTo(0, 0.8)
+            at(0.2, function() tw(top, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut) tw(bot, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut) end)
+            at(0.9, function() tw(hint, 0.5, { TextTransparency = 0.4 }) end)
+            at(5.8, function() tw(hint, 0.6, { TextTransparency = 1 }) end)
+            local l1, l2
+            at(0.9, function() l1 = txt("EVERY GAME HAS RULES.", 26, { Font = Enum.Font.Code }) fadeIn(l1, 0.1, 0.8) end)
+            at(2.3, function() if l1 then tw(l1, 0.4, { TextTransparency = 1 }) end end)
+            at(2.8, function() l2 = txt("SOMEONE HAS TO BREAK THEM.", 26, { Font = Enum.Font.Code }) fadeIn(l2, 0.1, 0.8) end)
+            at(4.2, function() if l2 then tw(l2, 0.3, { TextTransparency = 1 }) end end)
+            for _, hb in ipairs({ { 1.3, 0.4 }, { 2.3, 0.5 }, { 3.1, 0.6 }, { 3.7, 0.7 }, { 4.15, 0.8 } }) do at(hb[1], function() heart(hb[2]) end) end
+
+            -- SCENE 2 (4.6 - 9.2): a tiny glowing dot becomes the crystal icon, swells, then explodes to fill the whole screen
+            at(4.6, function()
+                clear()
+                ic = mkIcon(stage, 6)
+                tw(ic, 3.0, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quad, ED.In)
+                riser(3.0, 0.5, 0.12, 0.5, 1.4, 0.8, 1.9)
+            end)
+            at(5.3, function() ring(120 * S, 1.1, 2) end)
+            at(6.0, function() ring(170 * S, 1.1, 2) end)
+            at(6.6, function() ring(230 * S, 1.0, 3) end)
+            at(7.1, function() ring(300 * S, 0.9, 3) end)
+            at(7.6, function() -- the expansion: exponential growth until the icon covers the screen
+                if ic then tw(ic, 1.6, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end
+                riser(1.6, 0.1, 0.035, 1.4, 2.4, 2.0, 3.2)
+                fov(-14, 1.6, EQ.Quad)
+            end)
+            for _, sk in ipairs({ { 7.7, 3 }, { 8.1, 5 }, { 8.45, 7 }, { 8.75, 10 }, { 8.95, 14 } }) do at(sk[1], function() shake(sk[2], 0.25) end) end
+
+            -- SCENE 3 (9.2 - 12.9): impact, shockwave, then the two kinetic title cards
+            at(9.2, function()
+                clear()
+                ic = nil
+                fovPunch(12)
+                flash(1, 0.9)
+                hit(3)
+                shake(40, 0.6)
+                ring(MAXD * 1.8, 1.0, 6)
+            end)
+            at(9.32, function() ring(MAXD * 1.4, 0.9, 4) end)
+            at(9.46, function() ring(MAXD * 1.0, 0.8, 3) end)
+            local ts1, ts2
+            at(9.35, function() local t1 = txt("ONE HUB.", 170, { Position = UDim2.fromScale(0.5, 0.4) }) glowy(t1) ts1 = slam(t1, 2.2, 0.3) whoosh(0.9) end)
+            at(10.75, function()
+                local t2 = txt("ZERO LIMITS.", 170, { Position = UDim2.fromScale(0.5, 0.6) })
+                glowy(t2)
+                ts2 = slam(t2, 2.2, 0.3)
+                hit(2)
+                shake(24, 0.4)
+                flash(0.35, 0.4)
+            end)
+            at(11.0, function()
+                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
+                    BorderSizePixel = 0, ZIndex = 9, Parent = stage })
+                tw(ln, 0.8, { Size = UDim2.fromOffset(math.min(W * 0.5, 700 * S), 2) }, EQ.Quint)
+                if ts1 then tw(ts1, 1.8, { Scale = 1.07 }, EQ.Sine) end
+                if ts2 then tw(ts2, 1.8, { Scale = 1.07 }, EQ.Sine) end
+            end)
+            at(12.9, function() clear() hit(1) end) -- hard cut to black
+
+            -- SCENE 4 (13.2 - 17.7): fast cuts of feature names. Cuts get faster; the camera pushes in; the last cards strobe
+            local FEATS = {
+                { "FLY", "Smooth flight at any speed" }, { "ESP", "See every player through walls" }, { "AIMBOT", "Locked on" }, { "FREECAM", "Cinematic camera control" },
+                { "SHADERS", "A full visual overhaul" }, { "NOCLIP", "Walk through anything" }, { "MUSIC", "A built in player" }, { "TROLL", "Chaos on demand" },
+            }
+            local STARTS = { 13.2, 14.0, 14.75, 15.4, 15.95, 16.45, 16.85, 17.2 }
+            at(13.1, function() backTo(0.38, 0.2) fov(-16, 4.6, EQ.Quad) end)
+            for i, f in ipairs(FEATS) do
+                at(STARTS[i], function()
+                    clear()
+                    hit(1)
+                    shake(4 + i * 2, 0.2)
+                    flash(0.1 + i * 0.03, 0.2)
+                    local l = txt(f[1], 150, { Position = UDim2.fromScale(0.5, 0.46) })
+                    glowy(l)
+                    slam(l, i % 2 == 1 and 1.6 or 0.6, 0.2)
+                    local s = txt(f[2], 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 105 * S) })
+                    fadeIn(s, 0, 0.25)
+                    txt(("%02d / %02d"):format(i, #FEATS), 16, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0, BH + 30 * S) })
+                    if i >= 6 then whoosh(1 + (i - 6) * 0.2) flash(0.5, 0.14) end
+                end)
+            end
+
+            -- SCENE 5 (17.7 - 20.1): the big number, counted up live from the real command list
+            at(17.7, function()
+                clear()
+                backTo(0.15, 0.2)
+                fov(-4, 0.5)
+                hit(2)
+                flash(0.4, 0.3)
+                local N = math.max(10, math.floor(#Commands / 10) * 10)
+                local num = txt("0", 230, { Position = UDim2.fromScale(0.5, 0.44) })
+                glowy(num)
+                local sb = txt("COMMANDS.  AND COUNTING.", 28, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.44, 150 * S) })
+                fadeIn(sb, 0, 0.5)
+                task.spawn(function()
+                    local steps = 26
+                    for k = 1, steps do
+                        if not alive() or not num.Parent then return end
+                        local e = 1 - (1 - k / steps) ^ 3
+                        num.Text = tostring(math.floor(N * e))
+                        if k % 2 == 0 then sfx(TICK, 0.5, 0.8 + e * 1.2) end
+                        task.wait(0.045)
+                    end
+                    if not num.Parent then return end
+                    num.Text = N .. "+"
+                    hit(2)
+                    shake(14, 0.3)
+                    flash(0.3, 0.3)
+                end)
+            end)
+
+            -- SCENE 6 (20.2 - 23.6): three slower cards, wipe in with a soft zoom
+            local EXTRAS = { { "LIVE NAMETAGS", "See who else runs the hub" }, { "CRYSTAL GLASS UI", "Black and white. Built for clips." }, { "COMMAND PALETTE", "Press ; and type anything" } }
+            local ESTARTS = { 20.2, 21.35, 22.5 }
+            at(20.1, function() backTo(0.3, 0.2) fov(-10, 3.4, EQ.Sine) end)
+            for i, f in ipairs(EXTRAS) do
+                at(ESTARTS[i], function()
+                    clear()
+                    hit(1)
+                    whoosh(0.8)
+                    local l = txt(f[1], 120, { Position = UDim2.fromScale(0.5, 0.46) })
+                    glowy(l)
+                    slam(l, 1.3, 0.5)
+                    local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.46, 78 * S), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
+                        BorderSizePixel = 0, ZIndex = 9, Parent = stage })
+                    tw(ln, 0.7, { Size = UDim2.fromOffset(math.min(W * 0.3, 360 * S), 2) }, EQ.Quint)
+                    local s = txt(f[2], 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 112 * S) })
+                    fadeIn(s, 0, 0.4)
+                end)
+            end
+
+            -- SCENE 7 (23.6 - 27.0): darkness, one deep thud, a line of text, a long riser into the finale
+            at(23.6, function() clear() backTo(0, 0.25) fov(0, 0.7) end)
+            at(24.0, function() sfx(TICK, 2.6, 0.22) end)
+            at(24.6, function() riser(2.4, 0.4, 0.05, 0.4, 1.6, 0.7, 2.4) end)
+            local l3
+            at(24.7, function() l3 = txt("THE WAIT IS OVER.", 28, { Font = Enum.Font.Code }) fadeIn(l3, 0.05, 0.7) end)
+            at(26.5, function() if l3 then tw(l3, 0.3, { TextTransparency = 1 }) end end)
+            for _, hb in ipairs({ { 25.1, 0.5 }, { 25.8, 0.6 }, { 26.3, 0.7 }, { 26.65, 0.8 } }) do at(hb[1], function() heart(hb[2]) end) end
+
+            -- SCENE 8 (27.0 - 34.6): the icon slams back in with a shockwave, HEADLESS HUB letters hit one by one, tagline, fade to black
+            local TS = math.clamp(math.floor(96 * S), 30, 100)
+            local IP = UDim2.fromScale(0.5, 0.33)
+            at(27.0, function()
+                clear()
+                flash(1, 1.0)
+                hit(3)
+                shake(36, 0.7)
+                ring(MAXD * 1.6, 1.1, 6, IP)
+                local h = mkIcon(stage, 280 * S, IP)
+                tw(h, 0.55, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quint, ED.Out)
+            end)
+            at(27.14, function() ring(MAXD * 1.2, 1.0, 4, IP) end)
+            at(27.3, function() ring(MAXD * 0.8, 0.9, 3, IP) end)
+            at(27.2, function()
+                local row = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.new(1, 0, 0, TS * 1.3), BackgroundTransparency = 1, ZIndex = 10, Parent = stage },
+                    { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center,
+                        Padding = UDim.new(0, math.floor(6 * S)), SortOrder = Enum.SortOrder.LayoutOrder }) })
+                local word = "HEADLESS HUB"
+                for i = 1, #word do
+                    local ch = word:sub(i, i)
+                    if ch == " " then
+                        new("Frame", { Size = UDim2.fromOffset(math.floor(28 * S), 2), BackgroundTransparency = 1, LayoutOrder = i, Parent = row })
+                    else
+                        local lt = new("TextLabel", { Text = ch, Font = Enum.Font.GothamBlack, TextSize = TS, TextColor3 = WHITE, TextTransparency = 1, BackgroundTransparency = 1,
+                            AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = i, ZIndex = 10, Parent = row })
+                        local us = new("UIScale", { Scale = 2.6, Parent = lt })
+                        local gs = glowy(lt)
+                        gs.Transparency = 1
+                        task.delay((i - 1) * 0.055, function()
+                            if not alive() or not lt.Parent then return end
+                            tw(gs, 0.2, { Transparency = 0.78 })
+                            tw(us, 0.32, { Scale = 1 }, EQ.Quint, ED.Out)
+                            tw(lt, 0.15, { TextTransparency = 0 })
+                            sfx(TICK, 0.9, 0.7 + i * 0.05)
+                        end)
                     end
                 end
-                task.wait(0.055)
-            end
-            f:Destroy()
-            glitching = false
-        end)
-    end })
-
-    ---------------------------------------------------------------- !aurora: soft glowing screen edges in your theme colour (slow breathing, no per-frame work)
-    local au = {}
-    local function auOff()
-        if not au.f then return end
-        local f = au.f
-        if au.breath then for _, t in ipairs(au.breath) do pcall(function() t:Cancel() end) end end
-        au = {}
-        Active.remove("aurora")
-        for _, s in ipairs(f:GetChildren()) do if s:IsA("Frame") then tw(s, 0.5, { BackgroundTransparency = 1 }) end end
-        task.delay(0.6, function() f:Destroy() end)
-    end
-    onAccent(function(a) if au.f then for _, s in ipairs(au.f:GetChildren()) do if s:IsA("Frame") then s.BackgroundColor3 = a end end end end)
-    local function auOn()
-        if au.f then return end
-        local f = new("Frame", { Name = "HH_Aurora", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = Gui })
-        au = { f = f, breath = {} }
-        local E = 160
-        local defs = { -- anchor, position, size, gradient rotation (offset 0 is always the screen edge)
-            { Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, E), 90 },
-            { Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.new(1, 0, 0, E), 270 },
-            { Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(0, E, 1, 0), 0 },
-            { Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, E, 1, 0), 180 },
-        }
-        for _, d in ipairs(defs) do
-            local s = new("Frame", { AnchorPoint = d[1], Position = d[2], Size = d[3], BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Parent = f },
-                { new("UIGradient", { Rotation = d[4], Transparency = NumberSequence.new({ KP(0, 0.45), KP(0.4, 0.8), KP(1, 1) }) }) })
-            tw(s, 0.9, { BackgroundTransparency = 0 })
-            task.delay(1, function()
-                if au.f ~= f then return end
-                local t = TweenService:Create(s, TweenInfo.new(3.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.45 })
-                au.breath[#au.breath + 1] = t
-                t:Play()
             end)
+            at(27.95, function()
+                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.6, TS * 0.8), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
+                    BorderSizePixel = 0, ZIndex = 9, Parent = stage })
+                tw(ln, 0.9, { Size = UDim2.fromOffset(math.min(W * 0.46, 640 * S), 2) }, EQ.Quint)
+                hit(1)
+            end)
+            at(28.4, function()
+                local tg = txt("ONE HUB.   ZERO LIMITS.", 26, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2) })
+                fadeIn(tg, 0, 0.8)
+            end)
+            at(29.1, function()
+                local v = txt("CRYSTAL  EDITION", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S) })
+                fadeIn(v, 0.35, 0.8)
+            end)
+            at(30.0, function()
+                local go = txt("TYPE  ;  TO BEGIN", 20, { Font = Enum.Font.Code, Position = UDim2.new(0.5, 0, 1, -(BH + 34 * S)) })
+                fadeIn(go, 0.1, 0.6)
+                task.delay(0.7, function()
+                    if alive() and go.Parent then TweenService:Create(go, TweenInfo.new(0.9, EQ.Sine, ED.InOut, -1, true), { TextTransparency = 0.75 }):Play() end
+                end)
+            end)
+            at(33.3, function() tw(cover, 1.3, { BackgroundTransparency = 0 }, EQ.Sine) end)
+            at(34.7, function() finish(false) end)
         end
-        Active.add("aurora", "Aurora glow", auOff)
-    end
-    Cleanups[#Cleanups + 1] = auOff
-    addCmd({ name = "aurora", desc = "Soft breathing glow around your screen edges in your theme colour. Run again to stop", alias = { "glow", "edgeglow" }, run = function() if au.f then auOff() else auOn() end end })
 
-    ---------------------------------------------------------------- !trailer: a self-playing 17 second showcase (start your screen recorder first, Esc stops it)
-    local trailer = false
-    local function trailerStop()
-        if not trailer then return end
-        trailer = false
-        if au.f then auOff() end
-        if mx.f then mxOff() end
-        if flex then flexClose() end
-    end
-    bind(UIS.InputBegan, function(i) if trailer and i.KeyCode == Enum.KeyCode.Escape then trailerStop() notify("Trailer stopped", nil, 2) end end)
-    addCmd({ name = "trailer", desc = "Auto-plays a 17 second showcase (aurora, glitch, matrix, flex card). Start your recorder first. Esc stops it", alias = { "showcase", "demo" }, run = function()
-        if trailer then trailerStop() return end
-        trailer = true
-        task.spawn(function()
-            local function wait(t) local t0 = tick() while trailer and tick() - t0 < t do task.wait(0.1) end return trailer end
-            notify("Trailer in 3...", "Start recording now. Press Esc to stop.", 3)
-            if not wait(3.2) then return end
-            if not au.f then auOn() end
-            if not wait(2.2) then return end
-            local g = findCommand("glitch")
-            if g then startCommand(g, "") end
-            if not wait(1.8) then return end
-            if not mx.f then mxOn() end
-            if not wait(5) then return end
-            flexOpen()
-            if not wait(5.5) then return end
-            if mx.f then mxOff() end
-            if flex then flexClose() end
-            if not wait(2) then return end
-            trailerStop()
-        end)
-    end })
+        addCmd({ name = "trailer", desc = "Plays a 35 second cinematic movie trailer of the hub (letterbox, title cards, hits). Esc or click skips", alias = { "showcase", "demo", "movie" }, run = function()
+            if TL.on then trailerStop(true) return end
+            local ok, e = pcall(trailerPlay)
+            if not ok then
+                warn("[Headless Hub] trailer failed: " .. tostring(e))
+                if TL.stop then trailerStop(true) else TL.on = false end
+            end
+        end })
+    end)()
+
 end) if not v15ok then warn("[Headless Hub] v15 extras stopped early: " .. tostring(v15err)) end end)()
 
 ------------------------------------------------------------------ intro
@@ -14887,7 +15203,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("Headless Hub v15 loaded", "Press " .. Saved.key .. " to hide · ; opens the command palette · try !flex, !matrix, !aurora, !cinema", 7)
+notify("Headless Hub v15 loaded", "Press " .. Saved.key .. " to hide · ; opens the command palette · try !flex, !matrix, !trailer, !cinema", 7)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
