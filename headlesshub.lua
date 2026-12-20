@@ -596,6 +596,79 @@ local function findPlayer(q, allowSelf)
 end
 
 local State = { FlySpeed = 70 }
+do -- OPENING TRAILER memory, decided BEFORE anything loads: on a FIRST run (this account + this device has never seen it) the trailer replaces the loading screen
+    local VER = "v2" -- bump to show a new trailer to everybody once more
+    local SEEN_FILE, DEVICE_FILE = "HeadlessHub_trailerseen.json", "HeadlessHub_deviceid"
+    local function h32(str) local h = 5381 for i = 1, #str do h = (h * 33 + str:byte(i)) % 4294967296 end return string.format("%08x", h) end
+    local devKey
+    -- device id, best first: executor HWID (gethwid / get_hwid ...) > Roblox's own client id > a random id saved in HeadlessHub_deviceid. Only a hash is stored, nothing is sent anywhere.
+    local function deviceKey()
+        if devKey then return devKey end
+        local raw
+        for _, f in ipairs({ gethwid or false, get_hwid or false, getHWID or false, GetHWID or false, (syn and syn.get_hwid) or false, (Fluxus and Fluxus.get_hwid) or false, identifyhwid or false }) do
+            if type(f) == "function" then
+                local ok, v = pcall(f)
+                if ok and type(v) == "string" and #v >= 6 then raw = v break end
+            end
+        end
+        if not raw then
+            local ok, v = pcall(function() return game:GetService("RbxAnalyticsService"):GetClientId() end)
+            if ok and type(v) == "string" and #v >= 6 then raw = v end
+        end
+        if not raw then
+            pcall(function() if isfile and readfile and isfile(DEVICE_FILE) then local v = readfile(DEVICE_FILE) if #v >= 8 then raw = v end end end)
+            if not raw then
+                local t = {}
+                for _ = 1, 24 do t[#t + 1] = string.char(math.random(97, 122)) end
+                raw = table.concat(t) .. os.time()
+                pcall(function() if writefile then writefile(DEVICE_FILE, raw) end end)
+            end
+        end
+        devKey = h32(raw) .. h32(raw .. "hh")
+        return devKey
+    end
+    local function seenKey() return VER .. ":" .. tostring(LP.UserId) .. ":" .. deviceKey() end
+    local function readSeenFile()
+        local t = {}
+        pcall(function()
+            if isfile and readfile and isfile(SEEN_FILE) then
+                local d = HttpService:JSONDecode(readfile(SEEN_FILE))
+                if type(d) == "table" then t = d end
+            end
+        end)
+        return t
+    end
+    State.TS = {
+        seen = function()
+            local k = seenKey()
+            if type(Saved.trailerSeen) == "table" and Saved.trailerSeen[k] then return true end
+            return readSeenFile()[k] == true
+        end,
+        mark = function()
+            local k = seenKey()
+            pcall(function()
+                if type(Saved.trailerSeen) ~= "table" then Saved.trailerSeen = {} end
+                Saved.trailerSeen[k] = true
+                save()
+            end)
+            pcall(function()
+                local t = readSeenFile()
+                t[k] = true
+                if writefile then writefile(SEEN_FILE, HttpService:JSONEncode(t)) end
+            end)
+        end,
+        reset = function()
+            pcall(function() Saved.trailerSeen = nil save() if writefile then writefile(SEEN_FILE, "{}") end end)
+        end,
+    }
+    local okF, first = pcall(function()
+        if ENV.HH_ForceTrailer then return true end
+        if ENV.HH_NoAutoTrailer then return false end
+        if ENV.HH_TrailerLast and os.time() - ENV.HH_TrailerLast < 150 then return false end -- a quick re-run right after a trailer
+        return not State.TS.seen()
+    end)
+    State.trailerFirst = okF and first == true
+end
 ------------------------------------------------------------------ admins + ban check (runs before the hub builds anything)
 local ADMINS = { [9755612419] = "Owner", [7379437318] = "Co-Owner" }
 State.ADMINS = ADMINS
@@ -879,6 +952,16 @@ pcall(function()
     Gui.Parent = GuiParent
 end)
 if not Gui.Parent then GuiParent = LP:WaitForChild("PlayerGui") Gui.Parent = GuiParent end
+if State.trailerFirst then -- first run: solid black from the very first moment (no game flash, no loading screen); the trailer takes over from it and removes it
+    pcall(function()
+        local pre = new("ScreenGui", { Name = "HH_TrailerPre", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1499, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+        new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = pre })
+        pcall(function() if syn and syn.protect_gui then syn.protect_gui(pre) end end)
+        pre.Parent = GuiParent
+        State.trailerPre = pre
+        task.delay(30, function() pcall(function() pre:Destroy() end) end) -- failsafe: the black cover can never stay forever
+    end)
+end
 -- 3D nametags (BillboardGuis) only show if they are NOT inside a ScreenGui. Many executors' gethui()
 -- is a ScreenGui (or lives inside one), which silently hides every nametag. So nametags get their own spot.
 local function canShow3D(p)
@@ -12683,8 +12766,7 @@ Saved.maxFps = nil
 -- !antivcban: runs the user-supplied rscripts analytics block, then the anti-vcb script (third-party URLs). Only on command, never at load.
 -- Each step reports its own failure (download vs compile vs run) in a toast and the console; the two parts are independent.
 do
-    
-    local ANTI_URL = "https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"
+
     local function antiFetch(url) -- body | nil, reason
         local errs = {}
         local function try(label, f)
@@ -12740,8 +12822,7 @@ do
     Commands[#Commands + 1] = { name = "antivcban", desc = "Run the Anti-VCB script (loads it from GitHub)", run = function()
         notify("Anti", "Running anti-vcb...")
         print("[Headless Hub] !antivcban fired")
-
-            local clonereference = cloneref or function(...) return ... end
+       local clonereference = cloneref or function(...) return ... end
 local clonefunction = clonefunction or function(...) return ... end
 
 local voicechatservice = clonereference(game:GetService("VoiceChatService"))
@@ -12833,8 +12914,11 @@ if micmutebutton and unibarcontainer then
         end
     end)
 end
-            
-        
+        task.spawn(function()
+            if antiRun("anti-vcb", ANTI_URL) then notify("Anti", "anti-vcb loaded") end
+        end)
+    end }
+end
 
 -- SOLO MODE (!solo): hides every other player for you only (characters, accessories, their sounds/voice, overhead names, hub nametags and chat bubbles); players who join or respawn stay hidden. Run again to restore.
 do
@@ -14442,7 +14526,7 @@ end
     Cleanups[#Cleanups + 1] = mxOff
     addCmd({ name = "matrix", desc = "Falling green code over your whole screen. Run again to stop", alias = { "digitalrain", "code" }, run = function() if mx.f then mxOff() else mxOn() end end })
 
-    ---------------------------------------------------------------- !trailer: 40 second cinematic movie trailer
+    ---------------------------------------------------------------- !trailer: 30 second cinematic movie trailer (as long as the song preview, 76 beats at 156 BPM)
     -- Auto-plays once after the hub finishes loading (State.trailerAuto, started from the end of the file) and cannot be skipped then.
     -- !trailer replays it (Esc or click skips a replay). Plays in its own high-order ScreenGui; the hub GUI and Roblox UI are hidden while it plays.
     -- SAFETY: every restore step runs in its own pcall inside finish(); finish() is also called by a watchdog (DUR + 6 s) and by the hub's unload cleanup.
@@ -14463,7 +14547,7 @@ end
         local BPM, BEAT0, LOOP_BEATS = 156.0, 0.302, 76
         local SPB = 60 / BPM
         local LOOP_END, LOOP_LEN = BEAT0 + LOOP_BEATS * SPB, LOOP_BEATS * SPB
-        local DUR = BEAT0 + 104 * SPB -- 104 beats = 26 bars = 40.3 s
+        local DUR = BEAT0 + 76 * SPB + 0.45 -- the trailer is exactly as long as the song preview: 76 beats = 19 bars, ends 29.98 s (the preview is 29.99 s long). No loop.
         local function B(n) return BEAT0 + n * SPB end -- time of beat n (4 beats = 1 bar)
         local SONG_ID, SONG_VOL = "e7ex9owrUpo", 0.32 -- Ken Carson - Hardcore; turned down to 0.32 so the typing clicks can be heard on top of it
         local GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&@$"
@@ -14599,6 +14683,7 @@ end
         end
         Cleanups[#Cleanups + 1] = function()
             TL.dead = true
+            pcall(function() if State.trailerPre then State.trailerPre:Destroy() State.trailerPre = nil end end)
             trailerStop(true)
             if MUS.snd then pcall(function() MUS.snd:Destroy() end) MUS.snd = nil end
         end
@@ -14609,7 +14694,7 @@ end
             pcall(function() -- give the song up to 6 s to finish loading so it can start exactly at 0:00 and stay on the beat grid
                 if MUS.state == "idle" then musicPrefetch() end
                 local w0 = tick()
-                while MUS.state == "loading" and tick() - w0 < 6 and not TL.dead do task.wait(0.1) end
+                while MUS.state == "loading" and tick() - w0 < (auto and 5 or 1.5) and not TL.dead do task.wait(0.1) end -- (a song that is still loading just joins in at the matching spot)
             end)
             TL.starting = false
             if TL.on or TL.dead then return end
@@ -14639,6 +14724,7 @@ end
             local sg = new("ScreenGui", { Name = "HH_Trailer", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1500, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
             pcall(function() if syn and syn.protect_gui then syn.protect_gui(sg) end end)
             sg.Parent = Gui.Parent
+            task.delay(0.9, function() pcall(function() if State.trailerPre then State.trailerPre:Destroy() State.trailerPre = nil end end) end) -- the early black cover hands over to the trailer's own
             local function layer(z, extra)
                 local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = z, Parent = sg })
                 for k, v in pairs(extra or {}) do f[k] = v end
@@ -14665,6 +14751,7 @@ end
                 finished = true
                 local function try(f) pcall(f) end
                 try(function() Gui.Enabled = guiWas end)
+                try(function() if State.trailerPre then State.trailerPre:Destroy() State.trailerPre = nil end end)
                 for n, was in pairs(coreWas) do try(function() TStarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], was) end) end
                 try(function() RunService:UnbindFromRenderStep(CAMN) end)
                 try(function() if conn then conn:Disconnect() end end)
@@ -14706,7 +14793,7 @@ end
             end
 
             ---------------------------------------------------------------- toolkit
-            local WARP = { { 0, 0 }, { 5.0, B(12) }, { 9.2, B(24) }, { 13.0, B(32) }, { 17.5, B(44) }, { 20.5, B(52) }, { 24.25, B(64) }, { 27.5, B(72) }, { 40, DUR } }
+            local WARP = { { 0, 0 }, { 5.0, B(8) }, { 9.2, B(16) }, { 13.0, B(24) }, { 17.5, B(42) }, { 20.5, B(46) }, { 24.25, B(46) }, { 27.5, B(50) }, { 40, DUR } }
             local function warp(t) -- maps the scene times written below onto the beat grid (scene boundaries land on bar lines)
                 for i = 2, #WARP do
                     local a, b = WARP[i - 1], WARP[i]
@@ -14745,7 +14832,7 @@ end
             local function beat(a) bp = math.max(bp, a or 1) end
             local function dolly(v, t, style) tw(dollyV, t, { Value = v }, style or EQ.Sine, ED.InOut) end -- slow push-in / pull-back of the whole picture
             local function zoomKick(a) dk = math.max(dk, a) end -- quick punch-in that settles by itself
-            local function grade(c, t) tw(back, t or 0.6, { BackgroundColor3 = c }, EQ.Sine) end -- colour-grade the black backdrop per scene
+            local function grade(c, t) local v = (c.R + c.G + c.B) / 3 tw(back, t or 0.6, { BackgroundColor3 = Color3.new(v, v, v) }, EQ.Sine) end -- v4: neutral black/grey only, no colour tint -- colour-grade the black backdrop per scene
 
             ---------------------------------------------------------------- sound design: layered, pitched, processed built-in sounds
             local TICK, PING = "rbxasset://sounds/clickfast.wav", "rbxasset://sounds/electronicpingshort.wav"
@@ -15011,7 +15098,7 @@ end
             local KP, NS = NumberSequenceKeypoint.new, NumberSequence.new
             local function leak(col, dir, dur, a) -- soft coloured light leak drifting slowly across the frame (low alpha, slow: it never flickers)
                 a = a or 0.88
-                local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(dir > 0 and -0.3 or 1.3, 0, 0.5, 0), Size = UDim2.new(0.55, 0, 1.7, 0), BackgroundColor3 = col,
+                local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(dir > 0 and -0.3 or 1.3, 0, 0.5, 0), Size = UDim2.new(0.55, 0, 1.7, 0), BackgroundColor3 = Color3.fromRGB(236, 240, 248), -- v4: light leaks are always soft white
                     BackgroundTransparency = 0, BorderSizePixel = 0, Rotation = 14 * dir, ZIndex = 1, Parent = lite },
                     { new("UIGradient", { Transparency = NS({ KP(0, 1), KP(0.5, a), KP(1, 1) }) }) })
                 tw(f, dur, { Position = UDim2.new(dir > 0 and 1.3 or -0.3, 0, 0.5, 0) }, EQ.Sine, ED.InOut)
@@ -15020,7 +15107,7 @@ end
             local function flare(pos, scale, col) -- anamorphic lens flare: horizontal streak, hot core, three ghost discs along the line to the screen centre
                 pos = pos or C
                 scale = scale or 1
-                col = col or Color3.fromRGB(190, 230, 255)
+                col = Color3.fromRGB(240, 244, 252) -- v4: flares are white
                 local px, py = pos.X.Scale * W + pos.X.Offset, pos.Y.Scale * H + pos.Y.Offset
                 local len = W * 1.1 * scale
                 local st = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = UDim2.fromOffset(len * 0.12, math.max(2, math.floor(4 * S))), BackgroundColor3 = col,
@@ -15033,7 +15120,7 @@ end
                 tw(core, 0.8, { Size = UDim2.fromOffset(cd, cd), BackgroundTransparency = 1 }, EQ.Quint, ED.Out)
                 Debris:AddItem(st, 1.1)
                 Debris:AddItem(core, 1.1)
-                for k, g in ipairs({ { 0.55, 34, Color3.fromRGB(120, 220, 255) }, { 1.0, 70, Color3.fromRGB(255, 200, 130) }, { 1.7, 22, WHITE } }) do
+                for k, g in ipairs({}) do -- v4: no coloured ghost discs
                     local gx, gy = px + (W * 0.5 - px) * g[1], py + (H * 0.5 - py) * g[1]
                     local d = math.floor(g[2] * S * scale)
                     local o = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(gx, gy), Size = UDim2.fromOffset(d * 0.6, d * 0.6), BackgroundColor3 = g[3],
@@ -15090,7 +15177,13 @@ end
                         TextScaled = true, Font = Enum.Font.Code, ZIndex = 9, Parent = f })
                     return f
                 end
-                local base = drawIcon()
+                local base
+                if State.logoAsset then -- the original crystal terminal picture (the dock logo); no ghost / tint copies of it any more
+                    base = new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BorderSizePixel = 0, Image = State.logoAsset, ScaleType = Enum.ScaleType.Crop, ZIndex = 7, Parent = body },
+                        { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.5 }) })
+                else
+                    base = drawIcon()
+                end
                 local function arcRing(scale, th, tr)
                     local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(scale, scale), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5, Parent = body },
                         { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
@@ -15141,7 +15234,7 @@ end
                     g2.Rotation = (-ph * 45 * ctl.ringSpin) % 360
                     r1.Visible, r2.Visible = ctl.ringSpin ~= 0, ctl.ringSpin ~= 0
                     for _, d in ipairs(dots) do
-                        if ctl.orbit then
+                        if false then -- v4: the orbiting dots are gone
                             d.a = d.a + d.sp * dt
                             local R = sz * 0.5 * d.r * 1.35
                             local x, y = math.cos(d.a) * R, math.sin(d.a) * R * d.tilt
@@ -15183,11 +15276,11 @@ end
                 end)
             end
             field(bgFar, 16, 12, 28, 1, 2, 0.55)
-            field(bgNear, 12, 40, 90, 2, 4, 0.35)
-            field(bgMid, 14, 25, 55, 1, 3, 0.4, Color3.fromRGB(255, 190, 120)) -- warm embers drifting upward (middle parallax layer)
+            field(bgNear, 14, 40, 90, 1, 2, 0.3) -- little white specks only
+            field(bgMid, 18, 25, 55, 1, 2, 0.45) -- white specks drifting upward (middle parallax layer)
             do -- middle parallax layer: big soft bokeh discs drifting slowly + faint vertical grid lines
                 local discs = {}
-                for i = 1, 9 do
+                for i = 1, 0 do -- v4: no floating bokeh balls any more
                     local d = math.floor(rnd(40, 140) * S)
                     local f = new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = rnd(0.925, 0.96), BorderSizePixel = 0, Size = UDim2.fromOffset(d, d), Parent = bgMid },
                         { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.85 }) })
@@ -15195,7 +15288,7 @@ end
                 end
                 local lines = {}
                 for i = 1, 9 do
-                    lines[i] = { x = (i - 1) / 9 * W, f = new("Frame", { Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = bgMid },
+                    lines[i] = { x = (i - 1) / 9 * W, f = new("Frame", { Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.92, BorderSizePixel = 0, Parent = bgMid },
                         { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) }) }
                 end
                 addAnim(function(t, dt)
@@ -15220,7 +15313,7 @@ end
             local hl2 = hudText("00:00:00", 1, UDim2.new(1, -28, 0, BH * 0.5), 13)
             local hl3 = hudText("CRYSTAL EDITION  ·  v15", 0, UDim2.new(0, 28, 1, -BH * 0.5), 12)
             local hl4 = hudText(TL.locked and "NOW PLAYING" or "ESC OR CLICK TO SKIP", 1, UDim2.new(1, -28, 1, -BH * 0.5), 12)
-            local recDot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0, BH * 0.5), Size = UDim2.fromOffset(math.floor(8 * S), math.floor(8 * S)), BackgroundColor3 = RED, BackgroundTransparency = 1,
+            local recDot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0, BH * 0.5), Size = UDim2.fromOffset(math.floor(8 * S), math.floor(8 * S)), BackgroundColor3 = WHITE, BackgroundTransparency = 1,
                 BorderSizePixel = 0, ZIndex = 56, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
             local function corner(ax, ay)
                 local len, th, ix, iy = math.floor(30 * S), 2, 20, BH + 16
@@ -15245,7 +15338,6 @@ end
                 end
                 local sPos, sn = t, MUS.snd
                 if MUS.beats and sn and sn.IsPlaying and sn.TimeLength > 0 then -- the song itself drives the beat pulse (and its loop point)
-                    if sn.TimePosition >= LOOP_END then pcall(function() sn.TimePosition = sn.TimePosition - LOOP_LEN end) end
                     sPos = sn.TimePosition
                 end
                 local bi = math.floor((sPos - BEAT0) / SPB)
@@ -15304,7 +15396,7 @@ end
                     local pos = 0
                     if MUS.beats then
                         pos = tick() - T0 -- if the song starts late, jump in at the matching spot so the beats stay in sync with the scenes
-                        if pos >= LOOP_END then pos = BEAT0 + ((pos - BEAT0) % LOOP_LEN) end
+                        if pos >= s.TimeLength - 1 then return end
                     else
                         s.Looped = s.TimeLength > 0 and s.TimeLength < 45
                     end
@@ -15321,7 +15413,7 @@ end
                     if alive() and MUS.state == "ready" then startSong() end
                 end)
             end, true)
-            at(DUR - 3.2, function() pcall(function() if MUS.snd then tw(MUS.snd, 2.8, { Volume = 0 }, EQ.Sine) end end) end, true)
+            at(DUR - 2.6, function() pcall(function() if MUS.snd then tw(MUS.snd, 2.3, { Volume = 0 }, EQ.Sine) end end) end, true) -- fade-out that ends as the song does
 
             ---------------------------------------------------------------- SCENE 1 (0.0 - 5.0): cold open. Black, letterbox + HUD fade in, a sub drone, an eyebrow and two lines that decode themselves, a heartbeat that speeds up, a slow push-in
             backTo(0, 0.5)
@@ -15372,11 +15464,11 @@ end
             at(6.7, function() ring(240 * S, 1.0, 3) boom(1) streaks(10, 0.6, 160) aberration(0.7, 0.35) end)
             at(7.2, function() ring(310 * S, 0.9, 3) streaks(14, 0.55, 220) speedLines(8, 0.4, 1) end)
             at(7.6, function() -- the expansion: exponential growth until the icon covers the whole screen
-                if ic then tw(ic, 1.75, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end -- 1.75 s: the growth ends right on the impact downbeat
-                if ictl then ramp(ictl, "spin", 1100, 1.75) end
-                riser(1.75, 1.4)
-                fov(-16, 1.75, EQ.Quad)
-                dolly(0.12, 1.75, EQ.Quad)
+                if ic then tw(ic, 1.15, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end -- ends right on the impact downbeat
+                if ictl then ramp(ictl, "spin", 1100, 1.15) end
+                riser(1.15, 1.4)
+                fov(-16, 1.15, EQ.Quad)
+                dolly(0.12, 1.15, EQ.Quad)
                 flare(C, 0.9)
                 speedLines(10, 0.4, -1)
                 if st then st:Destroy() st = nil end
@@ -15407,7 +15499,7 @@ end
             at(9.32, function() ring(MAXD * 1.4, 0.9, 4) end)
             at(9.46, function() ring(MAXD * 1.0, 0.8, 3) end)
             at(9.4, function() bgWord("NO LIMITS", 0.5, 0.7, 1, 3.6, 0.93) end)
-            for k, ln in ipairs({ { B(24) + 0.1, "ONE HUB.", 0.27, "left", 2 }, { B(27), "ZERO LIMITS.", 0.5, "right", 2 }, { B(30), "NO RULES.", 0.73, "zoom", 3 } }) do
+            for k, ln in ipairs({ { B(16) + 0.1, "ONE HUB.", 0.27, "left", 2 }, { B(18), "ZERO LIMITS.", 0.5, "right", 2 }, { B(20), "NO RULES.", 0.73, "zoom", 3 } }) do
                 at(ln[1], function()
                     local l = txt(ln[2], 125, { Position = UDim2.fromScale(0.5, ln[3]) })
                     glowy(l)
@@ -15428,21 +15520,20 @@ end
             end
             at(12.0, function() boom(1) glitchSfx() shake(22) aberration(1, 0.4) end)
             at(12.4, function() flash(0.6, 0.3) boom(2) shake(26) riser(0.45, 0.6) flare(UDim2.fromScale(0.5, 0.73), 1.1) end)
-            at(B(32) - 0.04, function() clear() boom(1) end, true) -- hard cut on the downbeat
+            at(B(24) - 0.04, function() clear() boom(1) end, true) -- hard cut on the downbeat
 
             ---------------------------------------------------------------- SCENE 4 (13.0 - 17.5): ten feature words, cuts speeding up on a 120 bpm grid. Each slams in from a new direction with RGB split, a lower-third caption, camera tilt + punch
             local FEATS = {
-                { "FLY", "MOVEMENT", "Smooth flight at any speed" }, { "ESP", "VISION", "See every player through walls" }, { "AIMBOT", "COMBAT", "Locked on" }, { "FREECAM", "CAMERA", "Cinematic camera control" },
-                { "SHADERS", "VISUALS", "A full visual overhaul" }, { "NOCLIP", "MOVEMENT", "Walk through anything" }, { "MUSIC", "AUDIO", "A built in player" }, { "TROLL", "CHAOS", "Chaos on demand" },
-                { "CINEMA", "DIRECTOR", "Letterbox any moment" }, { "MATRIX", "SHOWCASE", "Wake up" },
-            }
-            local STARTS = { B(32), B(34), B(36), B(37), B(38), B(39), B(40), B(41), B(42), B(43) } -- 12 beats, cuts speed up from every 2 beats to every beat
+                { "FLY", "MOVEMENT", "Smooth flight at any speed" }, { "ESP", "VISION", "See every player through walls" }, { "AIMBOT", "COMBAT", "Locked on" },
+                { "FREECAM", "CAMERA", "Cinematic camera control" }, { "SHADERS", "VISUALS", "A full visual overhaul" },
+            } -- five big words (beats 24-30), then the card wall (beats 30-42)
+            local STARTS = { B(24), B(26), B(27), B(28), B(29) } -- cuts speed up from every 2 beats to every beat
             local ENTRY = { "left", "right", "up", "zoom", "down", "spin", "left", "zin", "right", "up" }
             at(12.95, function() beatOn = false backTo(0.3, 0.2) fov(-14, 4.6, EQ.Quad) grade(Color3.fromRGB(3, 8, 14), 0.5) dolly(0.07, 4.5, EQ.Sine) end)
             for i, f in ipairs(FEATS) do
                 at(STARTS[i], function()
                     clear()
-                    local span = (STARTS[i + 1] or B(44)) - STARTS[i]
+                    local span = (STARTS[i + 1] or B(30)) - STARTS[i]
                     bgWord(f[1], 0.5, 0.8, i % 2 == 0 and 1 or -1, span + 0.4, 0.9)
                     local l = txt(f[1], 160, { Position = UDim2.fromScale(0.5, 0.46) })
                     glowy(l)
@@ -15464,6 +15555,119 @@ end
                     if i >= 6 then glitchSfx() end
                 end, true)
             end
+
+            ---------------------------------------------------------------- SCENE 4b (beats 39 - 44): the card wall. Mock hub cards fly in, flip around (width squash + face swap), settle, and their toggles switch on, one every half beat
+            -- The cards are the hub's REAL ones: toggle() / slider() / button() / section() build them with the real Theme, fonts, icons, sizes and animations.
+            -- (Their search-index entries are removed again right away so the hub's search never lists trailer cards.)
+            local function hubCard(spec, ox, oy, fx, fy, cs, k, delay)
+                local w = 380
+                local h = spec.kind == "slider" and 60 or (spec.kind == "button" and 54 or 58)
+                local wrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, ox + fx, 0.5, oy + fy), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
+                    Rotation = (k % 2 == 0 and 1 or -1) * rnd(24, 40), ZIndex = 12, Parent = stage })
+                local ws = new("UIScale", { Scale = cs * 0.25, Parent = wrap })
+                local glow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w + 24, h + 24), BackgroundColor3 = WHITE, BackgroundTransparency = 1,
+                    BorderSizePixel = 0, ZIndex = 11, Parent = wrap }, { corner(18) })
+                local holder = new("Frame", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 12, Parent = wrap })
+                local n0 = #Registry
+                local obj, c
+                if spec.kind == "toggle" then obj = toggle({ parent = holder, text = spec.title, desc = spec.desc }) c = obj.Card
+                elseif spec.kind == "slider" then obj = slider(holder, spec.title, spec.min, spec.max, spec.v0, 1, "") c = holder:FindFirstChildOfClass("TextButton")
+                else c = button(holder, spec.title, spec.desc, nil, spec.icon) end
+                for i = #Registry, n0 + 1, -1 do Registry[i] = nil end
+                if c then c.Visible = false end
+                local back = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Card2, BorderSizePixel = 0, ZIndex = 12, Parent = holder }, { corner(12), stroke(Theme.Stroke, 1, 0.2) })
+                if State.logoAsset then
+                    new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(h - 14, h - 14), BackgroundTransparency = 1, Image = State.logoAsset, ZIndex = 13, Parent = back }, { corner(10) })
+                end
+                new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, AutoButtonColor = false, Parent = holder }) -- soaks up clicks so nobody can poke a trailer card
+                local settled, ph = false, rnd(0, 6)
+                addAnim(function(t) -- landed: a slow float + a little mouse parallax
+                    if not wrap.Parent then return true end
+                    if settled then wrap.Position = UDim2.new(0.5, ox - mx * (8 + k * 1.5) * S, 0.5, oy + math.sin(t * 1.3 + ph) * 3.5 * cs - my * (6 + k * 1.5) * S) end
+                end)
+                local function seg(dt, fn) task.delay(dt, function() if alive() and wrap.Parent then local ok, e = pcall(fn) if not ok then warn("[Headless Hub] trailer card: " .. tostring(e)) end end end) end
+                seg(delay, function()
+                    whoosh(1, 0.3)
+                    tw(wrap, 0.5, { Position = UDim2.new(0.5, ox, 0.5, oy), Rotation = 0 }, EQ.Quint, ED.Out)
+                    tw(ws, 0.5, { Scale = cs }, EQ.Back, ED.Out)
+                end)
+                seg(delay + 0.46, function() -- the flip: squash to a thin edge (a white line flashes), swap faces, spring back out with a little hop
+                    tw(holder, 0.1, { Size = UDim2.fromOffset(0, h), Position = UDim2.fromOffset(w / 2, 0) }, EQ.Sine, ED.In)
+                    tw(wrap, 0.1, { Position = UDim2.new(0.5, ox, 0.5, oy - 12 * cs) }, EQ.Sine, ED.Out)
+                end)
+                seg(delay + 0.56, function()
+                    back.Visible = false
+                    if c then c.Visible = true end
+                    local edge = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3, h + 8), BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 14, Parent = wrap })
+                    tw(edge, 0.22, { BackgroundTransparency = 1, Size = UDim2.fromOffset(1, h + 8) }, EQ.Quad, ED.Out)
+                    Debris:AddItem(edge, 0.3)
+                    tw(holder, 0.3, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(0, 0) }, EQ.Back, ED.Out)
+                    tw(wrap, 0.3, { Position = UDim2.new(0.5, ox, 0.5, oy) }, EQ.Back, ED.Out)
+                    tick1(0.9, 1.1)
+                    zoomKick(0.006)
+                    seg(0.32, function() settled = true end)
+                end)
+                return { obj = obj, card = c, glow = glow, wrap = wrap, spec = spec }
+            end
+            local function powerOn(r) -- the punchy part: the real toggle / slider / button animates, a glow blooms behind the card, sparks fly
+                local spec = r.spec
+                if spec.kind == "toggle" and r.obj then pcall(function() r.obj:Set(true, true) end)
+                elseif spec.kind == "slider" and r.obj then
+                    task.spawn(function()
+                        for n = 1, 16 do
+                            if not alive() or not r.wrap.Parent then return end
+                            local e = 1 - (1 - n / 16) ^ 3
+                            pcall(function() r.obj:Set(spec.v0 + (spec.v1 - spec.v0) * e) end)
+                            task.wait(0.05)
+                        end
+                    end)
+                elseif r.card then pcall(press, r.card) end
+                r.glow.BackgroundTransparency = 0.8
+                r.glow.Size = UDim2.fromOffset(380 + 24, (r.spec.kind == "slider" and 60 or 58) + 24)
+                tw(r.glow, 0.7, { BackgroundTransparency = 1, Size = UDim2.fromOffset(380 + 90, 58 + 70) }, EQ.Quint, ED.Out)
+                local ap = r.wrap.AbsolutePosition
+                tick1(0.8, 1.4)
+                zoomKick(0.008)
+                pcall(function() burst(8, UDim2.fromOffset(ap.X + r.wrap.AbsoluteSize.X * 0.5, ap.Y + r.wrap.AbsoluteSize.Y * 0.5), 130 * S, 0.6) end)
+            end
+            at(B(30), function()
+                clear()
+                grade(Color3.fromRGB(4, 4, 4), 0.4)
+                dolly(0.06, SPB * 12, EQ.Sine)
+                bgWord("EVERY TAB", 0.5, 0.7, 1, SPB * 12 + 0.4, 0.95)
+                local cs = math.min(S, (W * 0.94) / 1176)
+                local pitchY = math.floor(70 * cs)
+                local hdr = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, -math.floor(pitchY * 2.25)) })
+                decode(hdr, "EVERY TAB.  EVERY TOGGLE.", SPB * 3)
+                local SECS = { "MOVEMENT", "LOOK", "CHARACTER" }
+                for col = 1, 3 do -- the real section() header of each tab column
+                    local sh = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (col - 2) * math.floor(392 * cs), 0.5, -math.floor(pitchY * 1.62)), Size = UDim2.fromOffset(380, 22), BackgroundTransparency = 1, ZIndex = 12, Parent = stage })
+                    new("UIScale", { Scale = cs, Parent = sh })
+                    local lb = section(sh, SECS[col])
+                    lb.TextTransparency = 1
+                    task.delay((col - 1) * SPB * 1.5, function() if lb.Parent then tw(lb, 0.5, { TextTransparency = 0 }) end end)
+                end
+                local GRID = { -- [row][col]
+                    { { kind = "toggle", title = "Fly", desc = "Opens the fly menu · speed and controls are in there" }, { kind = "toggle", title = "Player ESP", desc = "See players through walls (client-side)" }, { kind = "slider", title = "Walk Speed", min = 0, max = 250, v0 = 16, v1 = 140 } },
+                    { { kind = "toggle", title = "Noclip", desc = "Opens Ghost Mode · walk through walls" }, { kind = "toggle", title = "Fullbright", desc = "Light up everything, remove fog" }, { kind = "slider", title = "Jump Power", min = 0, max = 350, v0 = 50, v1 = 220 } },
+                    { { kind = "toggle", title = "Click TP", desc = "Gives a tool — click anywhere to teleport" }, { kind = "button", title = "Shaders", desc = "Open the shaders window", icon = "sun" }, { kind = "button", title = "Reset to defaults", desc = "Speed 16 · Jump 50 · normal gravity", icon = "user" } },
+                }
+                local made, k = {}, 0
+                for row = 1, 3 do
+                    for col = 1, 3 do
+                        k = k + 1
+                        local a = (k - 1) / 9 * math.pi * 2 + 0.4
+                        local r = hubCard(GRID[row][col], (col - 2) * math.floor(392 * cs), (row - 2) * pitchY + math.floor(pitchY * 0.15), math.cos(a) * W * 0.75, math.sin(a) * H * 0.85, cs, k, (k - 1) * SPB * 0.5)
+                        made[k] = r
+                    end
+                end
+                for kk = 1, 9 do -- power-on pass, on the beat: one card every half beat from beat 36
+                    task.delay(B(36) - B(30) + (kk - 1) * SPB * 0.5, function() if alive() and made[kk] then local ok, e = pcall(powerOn, made[kk]) if not ok then warn("[Headless Hub] trailer card: " .. tostring(e)) end end end)
+                end
+                task.delay(B(41) - B(30), function() if alive() then flash(0.25, 0.3) shake(6) boom(2) for _, r in ipairs(made) do pcall(function() tw(r.glow, 0.5, { BackgroundTransparency = 0.86 }) end) end end end)
+                boom(1)
+                flash(0.12, 0.25)
+            end, true)
 
             ---------------------------------------------------------------- SCENE 5 (17.5 - 20.5): the big number counted up live from the real command list, ends with a burst and a flare
             at(17.5, function()
@@ -15509,35 +15713,6 @@ end
             end)
             at(19.3, function() lowerThird("LIVE COUNT", "Pulled from the real command list", 1.0) end)
 
-            ---------------------------------------------------------------- SCENE 6 (20.5 - 24.25): three cards, each with a light sweep, flare, kinetic letters and the animated icon (with rays) floating above with parallax
-            local EXTRAS = { { "LIVE NAMETAGS", "See who else runs the hub" }, { "CRYSTAL GLASS UI", "Black and white. Built for clips." }, { "COMMAND PALETTE", "Press ; and type anything" } }
-            local ESTARTS = { B(52), B(56), B(60) } -- one card per bar
-            at(20.4, function() backTo(0.3, 0.2) fov(-9, 3.6, EQ.Sine) dolly(0.02, 3.6, EQ.Sine) grade(Color3.fromRGB(6, 6, 14), 0.8) beatOn, nextBeat = true, tick() - T0 end)
-            for i, f in ipairs(EXTRAS) do
-                at(ESTARTS[i], function()
-                    clear()
-                    wipe(i % 2 == 1 and 1 or -1)
-                    boom(1)
-                    whoosh(0.8, 0.5)
-                    roll(i % 2 == 1 and 1.6 or -1.6, 0.5)
-                    bgWord(f[1], 0.5, 0.55, i % 2 == 1 and 1 or -1, 1.6, 0.93)
-                    local mini, mc = mkIcon(stage, 96 * S, UDim2.new(0.5, 0, 0.46, -112 * S))
-                    mc.float, mc.sway, mc.par, mc.pulse, mc.glitch, mc.orbit, mc.ringSpin, mc.spin, mc.rays = 4, 6, 22, 0.1, true, true, 1, 30, 0.8
-                    mc.whip(540)
-                    letters(f[1], UDim2.fromScale(0.5, 0.46), 84, { stagger = 0.03, wave = 2.2, rot = 14, from = 2 })
-                    local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.46, 78 * S), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 9, Parent = stage })
-                    tw(ln, 0.7, { Size = UDim2.fromOffset(math.min(W * 0.3, 360 * S), 2) }, EQ.Quint)
-                    local s = txt("", 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 112 * S) })
-                    decode(s, f[2], 0.6)
-                    shake(8)
-                    fovPunch(4)
-                    zoomKick(0.04)
-                    aberration(0.7, 0.3)
-                    flare(UDim2.new(0.5, 0, 0.46, -112 * S), 0.6)
-                    leak(i == 2 and CYAN or Color3.fromRGB(255, 190, 120), i % 2 == 1 and 1 or -1, 1.8, 0.93)
-                end, true)
-            end
-
             ---------------------------------------------------------------- SCENE 7 (24.25 - 27.5): darkness, a sub drop, one line, a slow push-in and a long riser into the finale
             at(24.25, function()
                 clear()
@@ -15559,7 +15734,7 @@ end
             ---------------------------------------------------------------- SCENE 8 (27.5 - 40.0): icon slam with shockwaves, rays and a whip-spin, HEADLESS HUB letters hit, tagline, glitch pulses, flares, light leaks, a second and a bigger third hit, slow push-in, fade
             local TS = math.clamp(math.floor(96 * S), 30, 100)
             local IP = UDim2.fromScale(0.5, 0.3)
-            at(B(72), function()
+            at(B(50), function()
                 clear()
                 backTo(0.1, 0.2)
                 beatOn, nextBeat = true, tick() - T0
@@ -15610,7 +15785,7 @@ end
                     if alive() and go.Parent then TweenService:Create(go, TweenInfo.new(0.9, EQ.Sine, ED.InOut, -1, true), { TextTransparency = 0.75 }):Play() end
                 end)
             end)
-            at(B(84), function() -- second hit (bar 22 downbeat): the icon whips around again
+            at(B(60), function() -- second hit (bar 15 downbeat): the icon whips around again
                 flash(0.35, 0.4)
                 boom(2)
                 shake(18)
@@ -15624,7 +15799,7 @@ end
                 if ictl then ictl.whip(720) ictl.glitchNow(0.3) end
                 glitchSfx()
             end, true)
-            at(B(92), function() -- third hit (bar 24 downbeat): the biggest. Triple shockwave, long flare, hard whip, rays flare up
+            at(B(68), function() -- third hit (bar 17 downbeat): the biggest. Triple shockwave, long flare, hard whip, rays flare up
                 flash(0.6, 0.55)
                 boom(3)
                 shake(30)
@@ -15638,82 +15813,23 @@ end
                 flare(IP, 1.8)
                 if ictl then ictl.whip(1200) ictl.glitchNow(0.35) ramp(ictl, "rays", 1, 0.8) end
             end, true)
-            at(B(92) + 0.12, function() ring(MAXD * 1.5, 1.0, 5, IP) end, true)
-            at(B(92) + 0.3, function() ring(MAXD * 1.0, 0.9, 4, IP) end, true)
-            at(B(92) + 0.5, function() ring(MAXD * 0.6, 0.8, 3, IP) end, true)
+            at(B(68) + 0.12, function() ring(MAXD * 1.5, 1.0, 5, IP) end, true)
+            at(B(68) + 0.3, function() ring(MAXD * 1.0, 0.9, 4, IP) end, true)
+            at(B(68) + 0.5, function() ring(MAXD * 0.6, 0.8, 3, IP) end, true)
             at(35.2, function() leak(Color3.fromRGB(255, 200, 140), 1, 3.4, 0.92) end)
             at(36.0, function() dolly(0.11, 3.6, EQ.Sine) glitchSfx() aberration(0.6, 0.4) if ictl then ictl.glitchNow(0.2) end end)
             at(37.0, function() heart(0.6) flare(IP, 0.6) end)
-            at(DUR - 2.8, function() tw(cover, 1.5, { BackgroundTransparency = 0 }, EQ.Sine) end, true)
+            at(DUR - 2.0, function() tw(cover, 1.7, { BackgroundTransparency = 0 }, EQ.Sine) end, true)
             at(DUR, function() finish(false) end, true)
         end
 
         ---------------------------------------------------------------- entry points
         State.trailerPrefetch = musicPrefetch
 
-        ---------------------------------------------------------------- PLAY ONCE: the opening trailer auto-plays only the first time per account AND per device
-        -- Remembered as "<UserId>:<device id>" in two places that are both written on the first play: the hub's saved settings (Saved.trailerSeen) and its own
-        -- file HeadlessHub_trailerseen.json. A different account OR a different device has a different key, so it sees the trailer once there too. !trailer always replays.
-        -- Device id, best first: executor HWID (gethwid / get_hwid / ...) > Roblox's own client id (RbxAnalyticsService:GetClientId) > a random id saved in HeadlessHub_deviceid.
-        -- Only a hash of it is ever stored, and it is never sent anywhere.
-        local SEEN_FILE, DEVICE_FILE = "HeadlessHub_trailerseen.json", "HeadlessHub_deviceid"
-        local function h32(str) local h = 5381 for i = 1, #str do h = (h * 33 + str:byte(i)) % 4294967296 end return string.format("%08x", h) end
-        local devKey, devKind
-        local function deviceKey()
-            if devKey then return devKey end
-            local raw
-            for _, f in ipairs({ gethwid or false, get_hwid or false, getHWID or false, GetHWID or false, (syn and syn.get_hwid) or false, (Fluxus and Fluxus.get_hwid) or false, (identifyhwid) or false }) do
-                if type(f) == "function" then
-                    local ok, v = pcall(f)
-                    if ok and type(v) == "string" and #v >= 6 then raw, devKind = v, "hwid" break end
-                end
-            end
-            if not raw then
-                local ok, v = pcall(function() return game:GetService("RbxAnalyticsService"):GetClientId() end)
-                if ok and type(v) == "string" and #v >= 6 then raw, devKind = v, "clientid" end
-            end
-            if not raw then
-                pcall(function() if isfile and readfile and isfile(DEVICE_FILE) then local v = readfile(DEVICE_FILE) if #v >= 8 then raw, devKind = v, "install" end end end)
-                if not raw then
-                    local t = {}
-                    for _ = 1, 24 do t[#t + 1] = string.char(math.random(97, 122)) end
-                    raw, devKind = table.concat(t) .. os.time(), "install"
-                    pcall(function() if writefile then writefile(DEVICE_FILE, raw) end end)
-                end
-            end
-            devKey = h32(raw) .. h32(raw .. "hh")
-            return devKey
-        end
-        local function seenKey() return tostring(LP.UserId) .. ":" .. deviceKey() end
-        local function readSeenFile()
-            local t = {}
-            pcall(function()
-                if isfile and readfile and isfile(SEEN_FILE) then
-                    local d = HttpService:JSONDecode(readfile(SEEN_FILE))
-                    if type(d) == "table" then t = d end
-                end
-            end)
-            return t
-        end
-        local function trailerSeen()
-            local k = seenKey()
-            if type(Saved.trailerSeen) == "table" and Saved.trailerSeen[k] then return true end
-            return readSeenFile()[k] == true
-        end
-        local function markTrailerSeen()
-            local k = seenKey()
-            pcall(function()
-                if type(Saved.trailerSeen) ~= "table" then Saved.trailerSeen = {} end
-                Saved.trailerSeen[k] = true
-                save()
-            end)
-            pcall(function()
-                local t = readSeenFile()
-                t[k] = true
-                if writefile then writefile(SEEN_FILE, HttpService:JSONEncode(t)) end
-            end)
-        end
-        State.trailerSeen = trailerSeen
+        ---------------------------------------------------------------- PLAY ONCE (the seen-list lives at the top of the file, State.TS, because a first run replaces the loading screen)
+        local function trailerSeen() return State.TS and State.TS.seen() end
+        local function markTrailerSeen() if State.TS then State.TS.mark() end end
+        local function dropPre() pcall(function() if State.trailerPre then State.trailerPre:Destroy() State.trailerPre = nil end end) end
 
         local function startTrailer(auto) -- shared by auto-play, !trailer and the owner broadcast; returns true if it started
             local ok, e = pcall(trailerPlay, auto)
@@ -15724,12 +15840,16 @@ end
             end
             return TL.on
         end
-        State.trailerAuto = function() -- called ~8 s after the hub finished loading
-            if ENV.HH_NoAutoTrailer or TL.on or TL.starting or TL.dead then return end
-            if ENV.HH_TrailerLast and os.time() - ENV.HH_TrailerLast < 150 then return end -- the hub was reloaded mid-trailer (or just replayed): do not start it again
-            if trailerSeen() then return end -- already shown to this account on this device
-            markTrailerSeen() -- marked BEFORE it plays, so a crash or a quick rejoin can never loop it
-            startTrailer(true)
+        State.trailerAuto = function() -- first run: right after the hub is built (it is the intro). Every decision is printed to the console.
+            local function why(m) print("[Headless Hub] opening trailer: " .. m) end
+            if TL.on or TL.starting then why("skipped (a trailer is already playing)") return end
+            if ENV.HH_NoAutoTrailer and not ENV.HH_ForceTrailer then dropPre() why("skipped (getgenv().HH_NoAutoTrailer is set)") return end
+            if TL.dead then dropPre() why("skipped (the hub was unloaded)") return end
+            if ENV.HH_TrailerLast and os.time() - ENV.HH_TrailerLast < 150 and not ENV.HH_ForceTrailer then dropPre() why("skipped (a trailer played in the last 150 s: this is a quick re-run)") return end
+            local okS, seen = pcall(trailerSeen)
+            if okS and seen and not ENV.HH_ForceTrailer then dropPre() why("skipped (already shown to this account on this device)") return end
+            why("starting now (unskippable)")
+            if startTrailer(true) then markTrailerSeen() else dropPre() why("FAILED to start, see the warning above") end
         end
 
         ---------------------------------------------------------------- !alltrailer (owner only): every running hub plays the trailer once
@@ -15805,7 +15925,12 @@ end
                 end
             end)
         end
-        addCmd({ name = "trailer", desc = "Replays the 40 second cinematic trailer (it plays by itself only the first time you run the hub on an account + device). Esc or click skips a replay", alias = { "showcase", "demo", "movie" }, run = function()
+        addCmd({ name = "trailerreset", desc = "Forget that you've seen the opening trailer, so it plays again as the intro next time you run the hub (only affects this device)", alias = { "resettrailer" }, run = function()
+            if State.TS then State.TS.reset() end
+            ENV.HH_TrailerLast = nil
+            notify("Trailer reset", "It will play again as the intro the next time you run the hub.", 5)
+        end })
+        addCmd({ name = "trailer", desc = "Replays the 30 second cinematic trailer (it plays by itself only the first time you run the hub on an account + device). Esc or click skips a replay", alias = { "showcase", "demo", "movie" }, run = function()
             if TL.on then
                 if TL.locked then notify("Headless Hub", "The opening trailer can't be skipped. It's almost over.", 3) else trailerStop(true) end
                 return
@@ -15820,7 +15945,7 @@ end) if not v15ok then warn("[Headless Hub] v15 extras stopped early: " .. tostr
 ------------------------------------------------------------------ intro
 PF.buildSec, PF.kbBuilt = os.clock() - PF.t0, collectgarbage("count") -- everything is built here; the intro below only waits
 -- christmas song: plays while the hub loads, then slowly fades out
-if Saved.xmasSong ~= false and SZN.song and not PF.skip("song") then
+if Saved.xmasSong ~= false and SZN.song and not PF.skip("song") and not State.trailerFirst then
     task.spawn(function()
         local song = new("Sound", { Name = "HH_XmasSong", Volume = 0, Looped = false, Parent = SoundService })
         local IDS = { 1836605892, 1839945406, 1837467036, 9038467424 } -- Jingle Bells versions from Roblox's licensed library
@@ -15848,8 +15973,8 @@ if Saved.xmasSong ~= false and SZN.song and not PF.skip("song") then
 end
 for _, b in pairs(TabBtns) do b.icScale.Scale = 0 end
 LogoScale.Scale = 0
-if PF.skip("loader") then State.loaderDone = true end
-;(function() if PF.skip("loader") then return end if Saved.loader ~= false then
+if PF.skip("loader") or State.trailerFirst then State.loaderDone = true end
+;(function() if PF.skip("loader") or State.trailerFirst then return end if Saved.loader ~= false then
 do -- LOADING SCREEN v2 "Crystal Boot": black + white glass, the crystal terminal icon, decoding title, terminal boot log (replay it any time with !intro)
     local TS = game:GetService("TextService")
     local WHITE = Color3.new(1, 1, 1)
@@ -16315,7 +16440,11 @@ notify("Headless Hub v15 loaded", "Press " .. Saved.key .. " to hide · ; opens 
 Registry.loaded = true
 -- opening trailer: prefetch the song now, play the trailer ~8 s after the hub finished loading, ONLY the first time on this account + device (cannot be skipped; set getgenv().HH_NoAutoTrailer = true before running to turn it off while testing)
 if State.trailerPrefetch then task.spawn(pcall, State.trailerPrefetch) end
-task.delay(8, function() if State.trailerAuto then pcall(State.trailerAuto) end end)
+if State.trailerFirst then -- FIRST RUN: the trailer is the intro and starts right now (the loading screen was skipped)
+    task.spawn(function() if State.trailerAuto then pcall(State.trailerAuto) end end)
+else
+    task.delay(8, function() if State.trailerAuto then pcall(State.trailerAuto) end end)
+end
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
         local n = 0
