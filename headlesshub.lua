@@ -3946,7 +3946,7 @@ end
         add({ name = "globalmessage", usage = "message", arg = "value", desc = secret .. "announce to every hub user (needs your admin token)", alias = { "gm", "announce" },
             run = function(a) if State.sendAnnouncement then State.sendAnnouncement(a) end end })
         if LP.UserId == 9755612419 then -- the jumpscare is for the owner only (not the co-owner)
-            add({ name = "jumpscare", usage = "display name 1/2", arg = "value", desc = "🔒 Secret · only you can see this · fill a hub user's whole screen with a scary face + loud scream for ~2s. 1 = scary face, 2 = grin. e.g. !jumpscare Bob 1",
+            add({ name = "jumpscare", usage = "display name 1/2", arg = "value", desc = "🔒 Secret · only you can see this · fill a hub user's whole screen with a scary face + loud scream for ~5s. 1 = scary face, 2 = grin. e.g. !jumpscare Bob 1",
                 alias = { "js", "scare" }, run = function(a) if State.jumpscareCmd then State.jumpscareCmd(a) else notify("Jumpscare didn't load") end end })
         end
     end
@@ -4125,7 +4125,7 @@ do
 end
 
 ------------------------------------------------------------------ OWNER JUMPSCARE (!jumpscare <name> <1|2>)
--- Owner prank: !jumpscare <display name> <1 or 2>. The target's screen fills with the picture + a loud scream for ~2 seconds, then clears itself.
+-- Owner prank: !jumpscare <display name> <1 or 2>. The target's screen fills with the picture + a loud scream for JUMPSCARE_SECONDS (default 5), then clears itself.
 --   1 = the white-eyed scary face, 2 = the grinning face.   (!jumpscare me 1 tests it on yourself.)
 -- How it travels: your hub asks your Cloudflare Worker (needs your admin token, same as !globalmessage) to queue it for that player's UserId.
 -- Every hub polls the Worker every few seconds and plays the ones addressed to them. So it ONLY reaches people who are running the hub,
@@ -4133,8 +4133,9 @@ end
 -- Easy settings (all optional):
 State.JUMPSCARE_IMG1_URL = ""    -- <<< direct .jpg/.png link to use instead of the built-in picture 1 ("" = built-in)
 State.JUMPSCARE_IMG2_URL = ""    -- <<< same for picture 2
-State.JUMPSCARE_SOUND   = ""     -- <<< a Roblox audio id (numbers only, e.g. "1234567890") OR a direct .mp3/.ogg/.wav link. "" = built-in screech
+State.JUMPSCARE_SOUND   = "https://www.myinstants.com/media/sounds/loud-jumpscare-scream.mp3"     -- <<< a Roblox audio id (numbers only, e.g. "1234567890") OR a direct .mp3/.ogg/.wav link. "" = built-in screech
 State.JUMPSCARE_VOLUME  = 10     -- 0-10 (10 = loudest Roblox allows; two copies play at once)
+State.JUMPSCARE_SECONDS = 5      -- <<< HOW LONG the scare stays on screen (seconds, counted from when the picture is actually showing). The built-in scream is generated to match.
 State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same player again (the Worker enforces it too)
 ;(function()
     if PF.skip("owner") then return end
@@ -4142,7 +4143,8 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
     local HS = game:GetService("HttpService")
     local UIS = game:GetService("UserInputService")
     local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
-    local SND_FILE, USND_FILE = "HeadlessHub_scream.wav", "HeadlessHub_jumpscare_custom"
+    local SCARE_SECS = math.clamp(tonumber(State.JUMPSCARE_SECONDS) or 5, 2, 30)
+    local SND_FILE, USND_FILE = "HeadlessHub_scream_" .. math.floor(SCARE_SECS * 10) .. ".wav", "HeadlessHub_jumpscare_custom"
     local PICS = {
         { file = "HeadlessHub_jumpscare1.jpg", url = "JUMPSCARE_IMG1_URL", scale = Enum.ScaleType.Crop, b64 = {
             "/9j/4AAQSkZJRgABAQAAAQABAAD/6xaJSlACEQAAAAEAABZ/anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFllqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjE3NTliZGY5LTNlMmEtNDYzNy05NTllLWRhZDRkNzRiYTc4ZQAAAAOUanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuWp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNodgnMBatlxlB6mWJMY+rDCgAAAG1jYm9yo2lkYzpmb3JtYXRqaW1hZ2UvanBlZ2ppbnN0YW5jZUlEeCx4bXA6aWlkOmNhYjlmZmYxLTNlZWMtNGIwMy1iMzQzLTQ5YjRkNTI4Mjc0ZWxyZWxhdGlvbnNoaXBocGFyZW50T2YAAAHianVtYgAAAEFqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmFjdGlvbnMudjIAAAAAGGMyc2hBEfeEb66x8r9QQXMko2rOAAABmWNib3KiZ2FjdGlvbnOComZhY3Rpb25rYzJwYS5vcGVuZWRqcGFyYW1ldGVyc6FraW5ncmVkaWVudHOBomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCPkEpDEUoEDtmnBnKvuNuIo2NefleeHhrHmU/oCDX+q6RmYWN0aW9ueB1jb20uYW50aHJvcGljLmNsYXVkZS5wcm92aWRlZGpwYXJhbWV0ZXJzoXgfY29tLmFudGhyb3BpYy5vcmlnaW4tY29uZmlkZW5jZWd1bmtub3dua2Rlc2NyaXB0aW9ueGZDbGF1ZGUgcHJvdmlkZWQgdGhpcyBmaWxlIGF0IHRoZSByZXF1ZXN0IG9mIGEgdXNlciBhbmQgbWF5IGhhdmUgY3JlYXRlZCBvciBtb2RpZmllZCB0aGUgZmlsZSBjb250ZW50cy5tc29mdHdhcmVBZ2VudKFkbmFtZWZDbGF1ZGVyYWxsQWN0aW9uc0luY2x1ZGVk9QAAAMhqdW1iAAAAQGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaGFzaC5kYXRhAAAAABhjMnNoLJW6PFJlDiIwzCZ6uFu9tgAAAIBjYm9ypWNhbGdmc2hhMjU2Y3BhZE4AAAAAAAAAAAAAAAAAAGRoYXNoWCC6R5SFLdymreFeryfMM+KXH/BZ1Mv9Il2Rpu3Iv2o9fWRuYW1lbmp1bWJmIG1hbmlmZXN0amV4Y2x1c2lvbnOBomVzdGFydBRmbGVuZ3RoGRaLAAACPmp1bWIAAAAnanVtZGMyY2wAEQAQgAAAqgA4m3EDYzJwYS5jbGFpbS52MgAAAAIPY2JvcqVjYWxnZnNoYTI1NmlzaWduYXR1cmV4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MTc1OWJkZjktM2UyYS00NjM3LTk1OWUtZGFkNGQ3NGJhNzhlL2MycGEuc2lnbmF0dXJlamluc3RhbmNlSUR4LHhtcDppaWQ6NTlhM2M5ODMtYTEwNi00ZDE3LWI5ZWItMGMwNjg5MTgxNjNicmNyZWF0ZWRfYXNzZXJ0aW9uc4OiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYII+QSkMRSgQO2acGcq+424ijY15+V54eGseZT+gINf6romN1cmx4KnNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuYWN0aW9ucy52MmRoYXNoWCDp6b3xedSIfn/8kAY2li+gl1q9+vgf/ZMqIgqnG+QV0aJjdXJseClzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guZGF0YWRoYXNoWCBEkMh6N4zUhWkBMA1fNU4z4+WBstY6iN3ZrE6F+4N6CXRjbGFpbV9nZW5lcmF0b3JfaW5mb6NkbmFtZW9BbnRocm9waWMgRmlsZXNndmVyc2lvbmUxLjAuMGtzcGVjVmVyc2lvbmUyLjQuMAAAEDhqdW1iAAAAKGp1bWRjMmNzABEAEIAAAKoAOJtxA2MycGEuc2lnbmF0dXJlAAAAEAhjYm9y0oRZAhKiASYYIVkCCjCCAgYwggGNoAMCAQICFEDloAruwjnQvriD+gZCBT1nVRMAMAoGCCqGSM49BAMDMEkxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMS4wLAYDVQQDEyVBbnRocm9waWMgQ29udGVudCBDcmVkZW50aWFscyBSb290IENBMB4XDTI2MDgwNzE4NDM1NloXDTI4MDgwNjE5NDM1NlowRDEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxKTAnBgNVBAMTIEFudGhyb3BpYyBDbGF1ZGUgQ29udGVudCBTaWduaW5nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmHoKa8tQGAUU1TS9QqU5W0Tp2N3XsvlK7BfQt6YWKwEzd2R3/dzKPEUDdCjlLjp9fT+KFjRVnuZ9v0oXvTe3k6NYMFYwDgYDVR0PAQH/BAQDAgeAMBUGA1UdJQQOMAwGCisGAQQBg+heAgEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBTOUeIEgU5kWyP448TPmj6cwddcwjAKBggqhkjOPQQDAwNnADBkAjAxcx0UngF60stVjs5G4T2eiptsBk5mf9oCtfJPAUBl8qs/PEXa8+gk1/X5QJ2DVcYCMHBfXN31YapiSqYvlIWrDVDJKOvXMl+kkz37Wt0PBI8sw486Mq6JeOhT+lRR4b1HCaFjcGFkWQ2eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -4187,10 +4189,11 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
 
     -- a harsh rising screech, built as a .wav the first time (so it works with no downloads at all)
     local function synthScream()
-        local RATE, DUR = 22050, 2.3
+        local RATE, DUR = 22050, SCARE_SECS + 0.6
         local n = math.floor(RATE * DUR)
         local out, phase, seed = table.create(n), 0, 12345
         for i = 0, n - 1 do
+            if i % 25000 == 24999 then task.wait() end -- yield so a long scream never freezes the game while it is built
             local t = i / RATE
             local f = 700 + 780 * (1 - math.exp(-t * 7)) + 70 * math.sin(2 * math.pi * 8 * t) + 40 * math.sin(2 * math.pi * 23 * t)
             phase = phase + 2 * math.pi * f / RATE
@@ -4236,13 +4239,15 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
             if s:match("^%d+$") then customSnd = "rbxassetid://" .. s
             elseif s:match("^rbxassetid://%d+$") then customSnd = s
             elseif s:match("^https?://") then
-                local body = fetch(s)
-                if body then
-                    local ext = s:lower():match("%.(%a%a%a)[%?#]?[^/]*$")
-                    ext = (ext == "ogg" or ext == "wav" or ext == "mp3") and ext or "mp3"
-                    writefile(USND_FILE .. "." .. ext, body)
-                    customSnd = assetOf(USND_FILE .. "." .. ext)
+                local ext = s:lower():match("%.(%a%a%a)[%?#]?[^/]*$")
+                ext = (ext == "ogg" or ext == "wav" or ext == "mp3") and ext or "mp3"
+                -- cached per link, so each phone downloads the clip only once
+                local cf = USND_FILE .. "_" .. #s .. "_" .. (select(2, s:gsub("%w", "")) % 997) .. "." .. ext
+                if not (isfile and isfile(cf) and #readfile(cf) > 2000) then
+                    local body = fetch(s)
+                    if body then writefile(cf, body) end
                 end
+                if isfile and isfile(cf) then customSnd = assetOf(cf) end
             end
         end)
         pcall(function() -- built-in screech (cached on disk after the first time)
@@ -4253,7 +4258,7 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
     end
 
     -------------------------------------------------------------- the scare itself (plays on THIS player's screen)
-    -- idx = 1 or 2. Total length is capped at ~2.2s; a failsafe destroys everything after 4s no matter what; any click / key / Esc dismisses it.
+    -- idx = 1 or 2. Length = JUMPSCARE_SECONDS (timer starts once the picture is really on screen); a failsafe destroys everything a bit after that no matter what; the target can dismiss with a tap on the picture or Esc.
     local function play(idx, bypassToggle)
         if not bypassToggle and Saved.allowJumpscare == false then return end
         if playing then return end
@@ -4271,18 +4276,18 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
             pcall(function() if sg then sg:Destroy() end end)
             playing = false
         end
-        task.delay(4, cleanup) -- failsafe: the screen can never stay stuck
+        task.delay(math.max(SCARE_SECS, 12) + 8, cleanup) -- failsafe: the screen can never stay stuck (generous: covers image-load wait + fade)
         task.spawn(function()
             local ok, err = pcall(function()
                 prepare()
                 local vol = math.clamp(tonumber(State.JUMPSCARE_VOLUME) or 10, 0, 10)
                 local function mk(id, v) return new("Sound", { SoundId = id, Volume = v, Looped = false, Parent = SoundService }) end
-                local chosen
+                local chosen, clipLen
                 if customSnd then -- a custom id only counts if it really loads (private/blocked ids fall back to the built-in screech)
                     local probe = mk(customSnd, 0)
                     local t0 = tick()
                     while not probe.IsLoaded and tick() - t0 < 1.2 do task.wait() end
-                    if probe.IsLoaded and probe.TimeLength > 0 then chosen = customSnd end
+                    if probe.IsLoaded and probe.TimeLength > 0 then chosen = customSnd clipLen = probe.TimeLength end
                     probe:Destroy()
                 end
                 chosen = chosen or sndAsset or "rbxasset://sounds/uuhhh.mp3"
@@ -4303,16 +4308,25 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
                 end
                 local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3, Active = false, Parent = back })
                 back.MouseButton1Click:Connect(cleanup) -- click / tap anywhere dismisses
-                inp = UIS.InputBegan:Connect(function(i) -- Esc (or any key) dismisses
-                    if i.UserInputType == Enum.UserInputType.Keyboard then cleanup() end
+                inp = UIS.InputBegan:Connect(function(i) -- ONLY Esc dismisses by key (WASD / jump / thumbstick / camera drags / gamepad must not end it)
+                    if i.KeyCode == Enum.KeyCode.Escape then cleanup() end
                 end)
+                -- wait (max 2.5s) for the picture to really load, so slow phones still see the full length
+                if img:IsA("ImageLabel") then
+                    local tl = tick()
+                    pcall(function() game:GetService("ContentProvider"):PreloadAsync({ img }) end)
+                    while not img.IsLoaded and tick() - tl < 2.5 and not cleaned do task.wait() end
+                    if cleaned then return end
+                end
 
                 for _ = 1, 2 do sounds[#sounds + 1] = mk(chosen, vol) end
-                for _, s in ipairs(sounds) do s:Play() end -- BAM: sound and picture land together
+                for _, s in ipairs(sounds) do s.Looped = (clipLen ~= nil and clipLen < SCARE_SECS - 0.3) s:Play() end -- (a short custom clip repeats to fill the time) BAM: sound and picture land together
                 tw(flash, 0.22, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
                 tw(img, 0.22, { Size = UDim2.fromScale(1.12, 1.12) }, Enum.EasingStyle.Back)
 
-                local HOLD, FADE = 1.65, 0.55
+                local FADE = 0.55
+                local total = clipLen and math.clamp(math.max(clipLen + 0.2, SCARE_SECS), 2, 12) or SCARE_SECS -- never shorter than JUMPSCARE_SECONDS, longer if the custom clip is
+                local HOLD = math.max(total - FADE, 1)
                 local t0 = tick()
                 conn = RunService.RenderStepped:Connect(function()
                     local t = tick() - t0
@@ -11847,7 +11861,7 @@ local StatsPill
         cb = function(v) Saved.xmasSong = v save() end })
     toggle({ parent = page, text = "Loading Screen", desc = "Snow, lights and a Christmas countdown when the hub loads", default = Saved.loader ~= false, silentDefault = true,
         cb = function(v) Saved.loader = v save() end })
-    toggle({ parent = page, text = "Allow Jumpscares", desc = "Lets the hub owner's jumpscare prank reach your screen (a loud picture for ~2s). Turn off to block it", default = Saved.allowJumpscare ~= false, silentDefault = true,
+    toggle({ parent = page, text = "Allow Jumpscares", desc = "Lets the hub owner's jumpscare prank reach your screen (a loud picture for ~5s). Turn off to block it", default = Saved.allowJumpscare ~= false, silentDefault = true,
         cb = function(v) Saved.allowJumpscare = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
