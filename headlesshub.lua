@@ -12740,7 +12740,7 @@ do
         notify("Anti", "Running anti-vcb...")
         print("[Headless Hub] !antivcban fired")
 
-            local clonereference = cloneref or function(...) return ... end
+        local clonereference = cloneref or function(...) return ... end
 local clonefunction = clonefunction or function(...) return ... end
 
 local voicechatservice = clonereference(game:GetService("VoiceChatService"))
@@ -12832,8 +12832,8 @@ if micmutebutton and unibarcontainer then
         end
     end)
 end
+        
 
-    
 -- SOLO MODE (!solo): hides every other player for you only (characters, accessories, their sounds/voice, overhead names, hub nametags and chat bubbles); players who join or respawn stay hidden. Run again to restore.
 do
     local S = { on = false, set = {} }
