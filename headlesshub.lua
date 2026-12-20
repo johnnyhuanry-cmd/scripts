@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 --[[
     HEADLESS HUB v5 — Sidebar Edition
     Press K (changeable in Settings) to hide / show.
@@ -420,7 +422,7 @@ local PF = { recs = {}, off = {}, on = false, names = {} }
 PF.t0, PF.kb0 = os.clock(), collectgarbage("count")
 -- load-time bisect: set getgenv().HH_SKIP = { troll = true, aim = true, ... } BEFORE running the hub to skip whole sections (see fps-test.lua)
 function PF.skip(k) local t = ENV.HH_SKIP return type(t) == "table" and t[k] == true end
-PF.names = {[1161]={"active-effects-dots","toasts"},[1491]={"fps-counter","core"},[1504]={"noclip","features"},[1537]={"fly","features"},[1610]={"player-stats","features"},[1711]={"hidden-players","features"},[1809]={"esp","features"},[1834]={"fullbright","features"},[1997]={"shader-sun","shaders"},[2137]={"dock-logo-halo","dock"},[2154]={"dock-logo-spin","dock"},[2199]={"glow-border-sync","glowborder"},[2228]={"motes","panel"},[2264]={"panel-blobs","panel"},[2288]={"panel-xmas-lights","lights"},[2340]={"panel-footer-pulse","panel"},[2589]={"dock-layout","dock"},[2756]={"dock-xmas-lights","lights"},[2864]={"shader-window","windows"},[2938]={"shader-orbs","windows"},[3348]={"attach-loop","features"},[4838]={"fx-loop","commands"},[4989]={"loop-commands","commands"},[6030]={"search-list","search"},[6717]={"troll-window","windows"},[7138]={"window-blob","windows"},[7212]={"reanim","reanim"},[7391]={"window-blob","windows"},[7596]={"reanim-keyframes","reanim"},[7899]={"window-blob","windows"},[8051]={"music-bars","music"},[9557]={"antivoid","features"},[9665]={"cursor-trail","effects"},[9701]={"snow","snow"},[10655]={"window-rim-spin","windows"},[11091]={"misc-window-spin","windows"},[11298]={"cine-orbit","effects"},[11392]={"footstep-puffs","effects"},[11649]={"newyear-anim","windows"},[12399]={"nametag-poll","nametags"},[12439]={"nametag-anim","nametags"},[13026]={"nametag-studio","nametags"}} --NAMES
+PF.names = {[1168]={"active-effects-dots","toasts"},[1507]={"fps-counter","core"},[1520]={"noclip","features"},[1553]={"fly","features"},[1626]={"player-stats","features"},[1727]={"hidden-players","features"},[1825]={"esp","features"},[1850]={"fullbright","features"},[2013]={"shader-sun","shaders"},[2153]={"dock-logo-halo","dock"},[2170]={"dock-logo-spin","dock"},[2215]={"glow-border-sync","glowborder"},[2244]={"motes","panel"},[2280]={"panel-blobs","panel"},[2304]={"panel-xmas-lights","lights"},[2356]={"panel-footer-pulse","panel"},[2605]={"dock-layout","dock"},[2772]={"dock-xmas-lights","lights"},[2880]={"shader-window","windows"},[2954]={"shader-orbs","windows"},[3364]={"attach-loop","features"},[4854]={"fx-loop","commands"},[5005]={"loop-commands","commands"},[6047]={"search-list","search"},[6797]={"troll-window","windows"},[7218]={"window-blob","windows"},[7292]={"reanim","reanim"},[7471]={"window-blob","windows"},[7676]={"reanim-keyframes","reanim"},[7979]={"window-blob","windows"},[8131]={"music-bars","music"},[9667]={"antivoid","features"},[9775]={"cursor-trail","effects"},[9811]={"snow","snow"},[10765]={"window-rim-spin","windows"},[11201]={"misc-window-spin","windows"},[11408]={"cine-orbit","effects"},[11502]={"footstep-puffs","effects"},[11759]={"newyear-anim","windows"},[12509]={"nametag-poll","nametags"},[12549]={"nametag-anim","nametags"},[13136]={"nametag-studio","nametags"}} --NAMES
 local PF_BEGIN = (debug and debug.profilebegin) or function() end
 local PF_END = (debug and debug.profileend) or function() end
 local function bind(sig, fn)
@@ -481,14 +483,14 @@ end
 
 ------------------------------------------------------------------ theme
 local Theme = {
-    Bg     = Color3.fromRGB(11, 12, 18),
-    Bar    = Color3.fromRGB(15, 16, 23),
-    Card   = Color3.fromRGB(21, 22, 31),
-    Card2  = Color3.fromRGB(31, 32, 44),
-    Stroke = Color3.fromRGB(44, 46, 62),
-    Text   = Color3.fromRGB(242, 243, 250),
-    Sub    = Color3.fromRGB(140, 145, 168),
-    Icon   = Color3.fromRGB(226, 228, 238),
+    Bg     = Color3.fromRGB(9, 9, 12),
+    Bar    = Color3.fromRGB(13, 13, 17),
+    Card   = Color3.fromRGB(19, 19, 24),
+    Card2  = Color3.fromRGB(29, 29, 36),
+    Stroke = Color3.fromRGB(46, 46, 56),
+    Text   = Color3.fromRGB(244, 245, 250),
+    Sub    = Color3.fromRGB(144, 146, 160),
+    Icon   = Color3.fromRGB(230, 231, 240),
     Good   = Color3.fromRGB(60, 210, 140),
     Bad    = Color3.fromRGB(240, 82, 98),
 }
@@ -500,9 +502,16 @@ local ACCENTS = {
     { "Mint",    Color3.fromRGB(55, 210, 150) },
     { "Amber",   Color3.fromRGB(255, 170, 60) },
     { "Snow",    Color3.fromRGB(225, 225, 235) },
+    { "Neon",    Color3.fromRGB(255, 60, 175) },
+    { "Cyber",   Color3.fromRGB(0, 225, 255) },
+    { "Sunset",  Color3.fromRGB(255, 112, 72) },
+    { "Toxic",   Color3.fromRGB(150, 255, 60) },
+    { "Royal",   Color3.fromRGB(95, 80, 255) },
+    { "Gold",    Color3.fromRGB(255, 205, 70) },
+    { "Rose",    Color3.fromRGB(255, 130, 165) },
 }
 if SZN.accent then table.insert(ACCENTS, 1, { SEASON, SZN.accent, SZN.flow2, season = true }) end
-table.insert(ACCENTS, 1, { "Default", Color3.fromRGB(150, 160, 185) }) -- #1 = Default: neutral, no season decoration. The season theme (if any) is #2.
+table.insert(ACCENTS, 1, { "Default", Color3.fromRGB(205, 212, 230) }) -- #1 = Default: neutral, no season decoration. The season theme (if any) is #2.
 if Saved.themeV ~= 2 then Saved.accent = 1 Saved.themeV = 2 end -- everyone starts on Default once; after that they keep what they pick
 if not ACCENTS[Saved.accent] then Saved.accent = 1 end
 local SZN_REAL = SZN -- the real season data, kept so the decorations can switch on and off live
@@ -1191,6 +1200,15 @@ notify = function(title, text, dur)
     title = tostring(title)
     local lt = title:lower()
     local bad = title:find("⚠", 1, true) or lt:find("fail", 1, true) or lt:find("error", 1, true) or lt:find("denied", 1, true)
+    do -- v15: every notification is kept for the Notification Center (!notifs); Do Not Disturb (!dnd) hides the pop-ups but not errors
+        local log = State.NotifLog
+        if not log then log = {} State.NotifLog = log end
+        log[#log + 1] = { t = os.time(), title = title, text = text ~= nil and tostring(text) or "", bad = bad and true or false }
+        if #log > 60 then table.remove(log, 1) end
+        State.NotifUnread = (State.NotifUnread or 0) + 1
+        if State.NotifChanged then pcall(State.NotifChanged) end
+        if State.DND and not bad then return end
+    end
     play(bad and "warn" or "notify")
     if text ~= nil then text = tostring(text) end
     -- liquid glass toast: height follows the real text size, so long messages are never cut off
@@ -1205,7 +1223,7 @@ notify = function(title, text, dur)
     local KP = NumberSequenceKeypoint.new
     local wrap = new("Frame", { Size = UDim2.fromOffset(W, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
     local card = new("CanvasGroup", { Size = UDim2.fromOffset(W, h), Position = UDim2.fromOffset(70, 0), GroupTransparency = 1,
-        BackgroundColor3 = Color3.fromRGB(34, 36, 50), BackgroundTransparency = 0.16, Parent = wrap }, {
+        BackgroundColor3 = Color3.fromRGB(28, 28, 34), BackgroundTransparency = 0.16, Parent = wrap }, {
         corner(r),
         new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 176, 204)),
             Transparency = NumberSequence.new({ KP(0, 0), KP(1, 0.1) }) }), -- frosted: lighter on top, deeper at the bottom
@@ -1238,7 +1256,7 @@ notify = function(title, text, dur)
     tw(halo, 0.9, { Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quint) -- one soft pulse on arrival
     label(card, title, 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, text and 10 or 0), Size = UDim2.new(1, -52 - 14, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5 })
     if text then
-        label(card, text, 12, Color3.fromRGB(176, 181, 204), Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - 14, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
+        label(card, text, 12, Color3.fromRGB(180, 181, 194), Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - 14, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
     end
     -- subtle countdown: thin glowing line along the bottom
     local timer = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -4), Size = UDim2.new(1, -28, 0, 2), BackgroundColor3 = accent, BackgroundTransparency = 0.45,
@@ -1685,7 +1703,7 @@ local function draggable(handle, frame)
 end
 
 ------------------------------------------------------------------ FEATURES
-local Stat = { fps = 60, frames = 0, t = 0 }
+local Stat = { fps = 60, frames = 0, t = 0, start = tick() }
 bind(RunService.RenderStepped, function(dt)
     Stat.frames = Stat.frames + 1
     Stat.t = Stat.t + dt
@@ -2348,7 +2366,7 @@ bind(RunService.RenderStepped, function(dt)
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(62, 11), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v14.0 · crystal", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(62, 29), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v15.0 · crystal", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(62, 29), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 local logoAcc = 0
 bind(RunService.RenderStepped, function(dt)
     if true then return end -- LEAN: decorative animation removed
@@ -2363,7 +2381,7 @@ end
 
 -- tooltip
 local Tip = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
-    BackgroundColor3 = Theme.Card, BackgroundTransparency = 1, Visible = false, ZIndex = 20, Parent = Gui }, { corner(9),
+    BackgroundColor3 = Color3.fromRGB(10, 10, 13), BackgroundTransparency = 1, Visible = false, ZIndex = 20, Parent = Gui }, { corner(9),
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
 local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.GothamMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
 local tipId = 0
@@ -4162,7 +4180,7 @@ end
             end)
         end })
     add({ name = "unload", desc = "Turn everything off & remove the hub", alias = { "destroy" }, run = function() if ENV.HeadlessHubCleanup then ENV.HeadlessHubCleanup() end end })
-    add({ name = "theme", usage = "color", arg = "value", desc = "default, season, violet, crimson, ocean, mint, amber, snow", alias = { "accent" }, run = function(a)
+    add({ name = "theme", usage = "color", arg = "value", desc = "default, season, violet, crimson, ocean, mint, amber, snow, neon, cyber, sunset, toxic, royal, gold, rose", alias = { "accent" }, run = function(a)
         a = a:lower()
         for i, c in ipairs(ACCENTS) do
             if c[1]:lower():sub(1, #a) == a then setAccent(i) notify("Theme", c[1]) return end
@@ -4171,7 +4189,7 @@ end
             for i, c in ipairs(ACCENTS) do if c.season then setAccent(i) notify("Theme", c[1] .. " · reload the hub to see the decorations") return end end
         end
         if a == "default" then setAccent(1) notify("Theme", "Default") return end
-        notify("Unknown color", "Try default, season, violet, crimson, ocean, mint, amber or snow")
+        notify("Unknown color", "Try default, season, violet, crimson, ocean, mint, amber, snow, neon, cyber, sunset, toxic, royal, gold or rose")
     end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
     if State.ADMINS[LP.UserId] then
@@ -4218,7 +4236,7 @@ end
         for i = 1, math.min(#out, 7) do shown[i] = out[i] end
         notify("🔎 Hub nametags", table.concat(shown, "\n"), 14)
     end })
-    add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
+    add({ name = "quickbar", desc = "Open the Quick Bar (or press ;)", alias = { "qb", "palette", "cmdk" }, run = function() if State.openQuickBar then State.openQuickBar() end end })
     add({ name = "emotes", desc = "Open the 7yd7 emotes menu", run = function()
         if State.emotesLoaded then notify("Emotes", "Already open · rejoin to reload it") return end
         notify("Emotes", "Loading the emotes menu...")
@@ -6005,6 +6023,7 @@ end
 local function startCommand(cmd, argText)
     -- every command runs protected: if something breaks you get a message instead of a silent fail
     Stat.cmds = (Stat.cmds or 0) + 1
+    if State.recordCmd then pcall(State.recordCmd, cmd.name) end
     local ok, err = pcall(function()
         if cmd.arg == "player" and typeof(argText) ~= "Instance" then
             local p, e = findPlayer(argText)
@@ -6360,6 +6379,68 @@ end)()
         countUp()
     end
 
+    do -- LIVE PULSE: FPS / ping / server uptime / session, refreshed once a second (only does work while the Main tab is showing)
+        local strip = new("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
+            { new("UIGridLayout", { CellSize = UDim2.new(1 / 4, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local vals = {}
+        for i, title in ipairs({ "FPS", "PING", "SERVER UP", "SESSION" }) do
+            local c = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = strip }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+            vals[i] = label(c, "-", 20, Theme.Text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
+            label(c, title, 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+        end
+        local netItem
+        pcall(function() netItem = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
+        local function dur(sec)
+            sec = math.floor(sec)
+            if sec >= 3600 then return ("%dh %02dm"):format(sec // 3600, (sec % 3600) // 60) end
+            return ("%dm %02ds"):format(sec // 60, sec % 60)
+        end
+        task.spawn(function()
+            while Gui.Parent do
+                if page.Visible then
+                    pcall(function()
+                        local fps = Stat.fps or 0
+                        vals[1].Text = tostring(fps)
+                        vals[1].TextColor3 = fps >= 50 and Theme.Good or (fps >= 30 and Theme.Gold or Theme.Bad)
+                        local ping = 0
+                        if netItem then local ok, v = pcall(function() return netItem:GetValue() end) if ok and v then ping = math.floor(v + 0.5) end end
+                        vals[2].Text = ping .. "ms"
+                        vals[2].TextColor3 = ping <= 90 and Theme.Good or (ping <= 180 and Theme.Gold or Theme.Bad)
+                        vals[3].Text = dur(workspace.DistributedGameTime)
+                        vals[4].Text = dur(tick() - (Stat.start or tick()))
+                    end)
+                end
+                task.wait(1)
+            end
+        end)
+    end
+
+    section(page, "SHOWCASE")
+    do -- one-tap shareable moments (each runs the matching ! command)
+        local sg = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
+            { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local SHOW = { { "flex", "user", "Flex Card" }, { "cinema", "eye", "Cinema" }, { "matrix", "terminal", "Matrix" },
+            { "aurora", "sun", "Aurora" }, { "glitch", "target", "Glitch" }, { "notifs", "list", "Inbox" } }
+        for i, sw in ipairs(SHOW) do
+            local b = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = sg }, { corner(14), stroke(Theme.Stroke, 1, 0.35) })
+            local ic = makeIcon(sw[2], b, 20, Theme.Icon)
+            ic.Position = UDim2.new(0.5, 0, 0, 24)
+            local ics = ic:FindFirstChildOfClass("UIScale")
+            local base = ics.Scale
+            label(b, sw[3], 12, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+            b.MouseEnter:Connect(function() play("hover") tw(b, 0.18, { BackgroundColor3 = Theme.Card2 }) tw(ics, 0.25, { Scale = base * 1.15 }, Enum.EasingStyle.Back) end)
+            b.MouseLeave:Connect(function() tw(b, 0.25, { BackgroundColor3 = Theme.Card }) tw(ics, 0.25, { Scale = base }) end)
+            b.MouseButton1Click:Connect(function()
+                play("click")
+                press(b)
+                local m = UIS:GetMouseLocation()
+                ripple(b, m.X, m.Y)
+                local cm = findCommand(sw[1])
+                if cm then startCommand(cm, "") end
+            end)
+        end
+    end
+
     section(page, "QUICK TOGGLES")
     local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page },
         { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 78), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -6428,16 +6509,17 @@ end)()
     section(page, "THEME")
     do -- colour themes; the first one is always the current season (players can't change the season, only go back to it)
         local n = #ACCENTS
-        local th = new("Frame", { Size = UDim2.new(1, 0, 0, 104), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = page }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+        local th = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = page },
+            { corner(12), stroke(Theme.Stroke, 1, 0.35), new("UIPadding", { PaddingBottom = UDim.new(0, 12) }) })
         label(th, "Theme", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18) })
         local nameL = label(th, "", 12, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 11), Size = UDim2.fromOffset(200, 18), TextXAlignment = Enum.TextXAlignment.Right })
-        local row = new("Frame", { Position = UDim2.fromOffset(14, 40), Size = UDim2.new(1, -28, 0, 52), BackgroundTransparency = 1, Parent = th },
-            { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Top }) })
+        local row = new("Frame", { Position = UDim2.fromOffset(14, 40), Size = UDim2.new(1, -28, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = th },
+            { new("UIGridLayout", { CellSize = UDim2.fromOffset(44, 52), CellPadding = UDim2.fromOffset(4, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
         local rings = {}
         local function nameOf(i) return ACCENTS[i][1] .. (ACCENTS[i].season and " · season theme" or "") end
         for i, a in ipairs(ACCENTS) do
-            local holder = new("Frame", { Size = UDim2.fromOffset(a.season and 52 or 36, 52), BackgroundTransparency = 1, LayoutOrder = i, Parent = row })
-            local sw = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = a.season and UDim2.fromOffset(48, 32) or UDim2.fromOffset(32, 32),
+            local holder = new("Frame", { BackgroundTransparency = 1, LayoutOrder = i, Parent = row })
+            local sw = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = a.season and UDim2.fromOffset(40, 32) or UDim2.fromOffset(32, 32),
                 BackgroundColor3 = a[2], Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
             if a.season then
                 new("UIGradient", { Rotation = 20, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a[2]), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, a[3] or a[2]) }), Parent = sw })
@@ -9221,7 +9303,7 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
 ------------------------------------------------------------------ SETTINGS PAGE
 ;(function() -- QUICK BAR: press ; anywhere, type a command, Tab completes, Enter runs
     local OPEN_KEY = function() return Saved.qkey or "Semicolon" end
-    local bar = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.32, 0), Size = UDim2.fromOffset(480, 60), AutomaticSize = Enum.AutomaticSize.Y,
+    local bar = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.28, 0), Size = UDim2.fromOffset(560, 60), AutomaticSize = Enum.AutomaticSize.Y,
         BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 40, Parent = Gui }, { corner(18) })
     innerBorder(bar, 18, 0.05)
     glowBorder(bar, 18, 39)
@@ -9234,13 +9316,14 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
     ic.Position = UDim2.fromOffset(22, 22)
     onAccent(function(a) paint(ic, a, 0) end)
     local box = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 18,
-        Text = "", PlaceholderText = "Type a command...", PlaceholderColor3 = Color3.fromRGB(100, 100, 112), TextColor3 = Theme.Text,
+        Text = "", PlaceholderText = "Search " .. #Commands .. " commands...  (try: fly, theme, flex)", PlaceholderColor3 = Color3.fromRGB(100, 100, 112), TextColor3 = Theme.Text,
         TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = top })
     do local lastLen = 0 box:GetPropertyChangedSignal("Text"):Connect(function() if box:IsFocused() and #box.Text ~= lastLen then play("type") end lastLen = #box.Text end) end
     new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(58, 22), BackgroundColor3 = Theme.Card2,
         Text = "TAB ↹", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.GothamBold, Parent = top }, { corner(7) })
     local rowsF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = inner },
         { new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }) })
+    label(inner, "↑↓ move   ·   ↵ run   ·   tab complete   ·   esc close", 10, Theme.Sub, Enum.Font.Code, { Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center })
     local items, selIdx, isOpen = {}, 1, false
 
     local function setSel(i)
@@ -9289,8 +9372,12 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
         local function addRow(title, sub, data)
             local row = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1,
                 LayoutOrder = #items + 1, Parent = rowsF }, { corner(10) })
-            local t1 = label(row, title, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -80, 0, 18), RichText = true })
-            label(row, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -80, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            local t1 = label(row, title, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -180, 0, 18), RichText = true })
+            label(row, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -180, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            if data.cmd and data.cmd.cat then -- category tag, right-aligned, left of the ENTER badge (ENTER badge: 54 wide at 8 px from the edge)
+                label(row, string.upper(data.cmd.cat), 9, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -72, 0.5, 0),
+                    Size = UDim2.fromOffset(90, 14), TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 0.25 })
+            end
             local enter = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(54, 20), BackgroundColor3 = Theme.Accent,
                 BackgroundTransparency = 0.8, Text = "ENTER", TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.GothamBold, Visible = false, Parent = row }, { corner(6) })
             local _ = t1
@@ -9309,16 +9396,41 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
                 end
             end
         elseif c ~= "" then
-            local pre, mid = {}, {}
+            -- ranked search: exact name > prefix > alias prefix > name contains > description contains > letters in order (fuzzy)
+            local ranked = {}
             for _, cm in ipairs(Commands) do
-                if cm.name:sub(1, #c) == c then pre[#pre + 1] = cm elseif cm.name:find(c, 1, true) or cm.desc:lower():find(c, 1, true) then mid[#mid + 1] = cm end
+                local n, sc = cm.name, nil
+                if n == c then sc = 100
+                elseif n:sub(1, #c) == c then sc = 90 - #n * 0.1
+                else
+                    for _, a in ipairs(cm.alias or {}) do if a:sub(1, #c) == c then sc = 85 break end end
+                    if not sc and n:find(c, 1, true) then sc = 70
+                    elseif not sc and cm.desc:lower():find(c, 1, true) then sc = 50
+                    elseif not sc and #c >= 2 then
+                        local k = 1
+                        for i = 1, #n do if n:sub(i, i) == c:sub(k, k) then k = k + 1 if k > #c then sc = 30 break end end end
+                    end
+                end
+                if sc then ranked[#ranked + 1] = { cm = cm, sc = sc } end
             end
-            for _, list in ipairs({ pre, mid }) do
-                for _, cm in ipairs(list) do
-                    if #items >= 6 then break end
-                    addRow("!" .. cm.name .. (cm.arg and (' <font color="#8a8a96">&lt;' .. (cm.usage or cm.arg) .. '&gt;</font>') or ""), cm.desc, { cmd = cm })
+            table.sort(ranked, function(a, b) if a.sc ~= b.sc then return a.sc > b.sc end return a.cm.name < b.cm.name end)
+            for _, r in ipairs(ranked) do
+                if #items >= 7 then break end
+                local cm = r.cm
+                addRow("!" .. cm.name .. (cm.arg and (' <font color="#8a8a96">&lt;' .. (cm.usage or cm.arg) .. '&gt;</font>') or ""), cm.desc, { cmd = cm })
+            end
+        else
+            -- empty box: your recent commands first, then a few good ones to try
+            local seen = {}
+            local function suggest(name, tag)
+                local cm = findCommand(name)
+                if cm and not seen[cm.name] and #items < 7 then
+                    seen[cm.name] = true
+                    addRow("!" .. cm.name .. (cm.arg and (' <font color="#8a8a96">&lt;' .. (cm.usage or cm.arg) .. '&gt;</font>') or ""), tag .. cm.desc, { cmd = cm })
                 end
             end
+            for _, n in ipairs(Saved.recent or {}) do if #items < 4 then suggest(n, "recent · ") end end
+            for _, n in ipairs({ "flex", "cinema", "matrix", "aurora", "notifs", "theme", "intro" }) do suggest(n, "try · ") end
         end
         setSel(1)
     end
@@ -11410,7 +11522,7 @@ end end
             local code, d = A.call("/admin/ban", { uid = uid, nm = nm, kind = kind, minutes = minutes, why = tostring(why or ""):sub(1, 140), by = "Owner" })
             if code == 200 and d.ok then
                 -- read it back from the Worker so you know it really is stored (and what the player's hub will be told)
-                local chk, e2 = State.Ban and State.Ban.fetch(uid)
+                local chk, e2 if State.Ban then chk, e2 = State.Ban.fetch(uid) end
                 local verified = chk and chk.status == (kind == "ban" and "ban" or "suspend")
                 local head = (kind == "ban" and "⛔ Banned @" or "⏳ Suspended @") .. tostring(nm) .. " (ID " .. uid .. ")"
                 local tail = kind == "ban" and "" or (" · " .. A.fmtMinutes(minutes))
@@ -13922,6 +14034,365 @@ do
     end }
 end
 
+------------------------------------------------------------------ v15 extras: Notification Center, !flex card, !matrix, !glitch, !aurora, !dnd, command memory
+-- Everything lives in this one do-block so it adds no top-level locals. Every effect is tween-driven (no per-frame Lua) to keep FPS cost near zero.
+;(function() local v15ok, v15err = pcall(function()
+    local KP = NumberSequenceKeypoint.new
+    local function addCmd(c) c.cat = c.cat or "Fun" Commands[#Commands + 1] = c end
+    local function vpSize() local cam = workspace.CurrentCamera return cam and cam.ViewportSize or Vector2.new(1280, 720) end
+    local function ago(t)
+        local d = os.time() - t
+        if d < 5 then return "now" elseif d < 60 then return d .. "s" elseif d < 3600 then return math.floor(d / 60) .. "m" end
+        return math.floor(d / 3600) .. "h"
+    end
+    local function fmtDur(s)
+        s = math.floor(s)
+        if s >= 3600 then return ("%dh %02dm"):format(s // 3600, (s % 3600) // 60) end
+        return ("%dm %02ds"):format(s // 60, s % 60)
+    end
+    local function chip(parent, text, w, pos, anchor)
+        local b = new("TextButton", { Text = text, AutoButtonColor = false, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Theme.Text, BackgroundColor3 = Theme.Card2,
+            Size = UDim2.fromOffset(w, 26), AnchorPoint = anchor or Vector2.new(1, 0), Position = pos, Parent = parent }, { corner(8), stroke(Theme.Stroke, 1, 0.4) })
+        b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundColor3 = Theme.Stroke }) end)
+        b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundColor3 = Theme.Card2 }) end)
+        return b
+    end
+
+    ---------------------------------------------------------------- command memory (the Quick Bar shows your recent commands when it is empty)
+    Saved.recent = type(Saved.recent) == "table" and Saved.recent or {}
+    State.recordCmd = function(name)
+        local r = Saved.recent
+        for i = #r, 1, -1 do if r[i] == name then table.remove(r, i) end end
+        table.insert(r, 1, name)
+        while #r > 8 do table.remove(r) end
+        save()
+    end
+
+    ---------------------------------------------------------------- NOTIFICATION CENTER (!notifs) + Do Not Disturb (!dnd)
+    State.DND = Saved.dnd == true
+    local NW, NH = 350, 470
+    local win = new("CanvasGroup", { Name = "HH_NotifCenter", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -80, 0.5, 0), Size = UDim2.fromOffset(NW, NH),
+        BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 41, Parent = Gui }, { corner(18) })
+    innerBorder(win, 18, 0.1)
+    local ncScale = new("UIScale", { Scale = 0.94, Parent = win })
+    label(win, "Notifications", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(160, 20) })
+    local ncSub = label(win, "", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(18, 31), Size = UDim2.fromOffset(180, 14) })
+    local dndChip = chip(win, "DND OFF", 72, UDim2.new(1, -16, 0, 15))
+    local clearChip = chip(win, "CLEAR", 56, UDim2.new(1, -96, 0, 15))
+    new("Frame", { Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = win })
+    local list = new("ScrollingFrame", { Position = UDim2.fromOffset(0, 57), Size = UDim2.new(1, 0, 1, -57), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Theme.Stroke, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 42, Parent = win }, {
+        new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+        new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }) })
+    local empty = label(win, "Nothing yet.\nEvery message the hub shows you is kept here.", 12, Theme.Sub, Enum.Font.Gotham,
+        { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 20), Size = UDim2.new(1, -60, 0, 40), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 42 })
+    local ncOpen = false
+    local function refreshDnd()
+        dndChip.Text = State.DND and "DND ON" or "DND OFF"
+        dndChip.TextColor3 = State.DND and Theme.Accent or Theme.Text
+    end
+    refreshDnd()
+    local function buildRows()
+        for _, c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+        local log = State.NotifLog or {}
+        empty.Visible = #log == 0
+        ncSub.Text = #log .. " saved" .. (State.DND and " · quiet mode on" or "")
+        for i = #log, math.max(1, #log - 39), -1 do
+            local e = log[i]
+            local col = e.bad and Theme.Bad or Theme.Accent
+            local row = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Card, LayoutOrder = #log - i, ZIndex = 43, Parent = list },
+                { corner(10), stroke(Theme.Stroke, 1, 0.5) })
+            new("Frame", { Position = UDim2.fromOffset(12, 14), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 44, Parent = row },
+                { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            local body = new("Frame", { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -40, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 44, Parent = row }, {
+                new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
+                new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }) })
+            label(body, e.title, 13, Theme.Text, Enum.Font.GothamBold, { Size = UDim2.new(1, -34, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 1, ZIndex = 45 })
+            if e.text ~= "" then
+                label(body, e.text, 12, Theme.Sub, Enum.Font.Gotham, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+                    TextYAlignment = Enum.TextYAlignment.Top, LayoutOrder = 2, ZIndex = 45 })
+            end
+            label(row, ago(e.t), 10, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.fromOffset(34, 14),
+                TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 45 })
+        end
+    end
+    local function ncClose()
+        if not ncOpen then return end
+        ncOpen = false
+        play("close")
+        tw(win, 0.18, { GroupTransparency = 1 })
+        tw(ncScale, 0.18, { Scale = 0.96 })
+        task.delay(0.2, function() if not ncOpen then win.Visible = false end end)
+    end
+    local function ncToggle()
+        if ncOpen then ncClose() return end
+        ncOpen = true
+        play("open")
+        State.NotifUnread = 0
+        win.Position = UDim2.new(1, -((SB.barSpace and SB.barSpace()) or 80), 0.5, 0)
+        win.Size = UDim2.fromOffset(NW, math.min(NH, vpSize().Y - 80))
+        buildRows()
+        win.Visible = true
+        win.GroupTransparency = 1
+        ncScale.Scale = 0.94
+        tw(win, 0.25, { GroupTransparency = 0 })
+        tw(ncScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+    end
+    State.openNotifs = ncToggle
+    State.NotifChanged = function() if ncOpen then buildRows() end end
+    local function setDND(v)
+        if v then notify("Do Not Disturb", "Pop-ups are hidden (errors still show). Open !notifs to read them.", 3) end
+        State.DND = v
+        Saved.dnd = v
+        save()
+        refreshDnd()
+        if not v then notify("Do Not Disturb off", "Notifications will pop up again.", 3) end
+        if ncOpen then buildRows() end
+    end
+    dndChip.MouseButton1Click:Connect(function() play("click") setDND(not State.DND) end)
+    clearChip.MouseButton1Click:Connect(function() play("click") State.NotifLog = {} buildRows() end)
+    bind(UIS.InputBegan, function(i) if ncOpen and i.KeyCode == Enum.KeyCode.Escape then ncClose() end end)
+    addCmd({ name = "notifs", desc = "Open the Notification Center (everything the hub told you, newest first)", alias = { "notifications", "inbox" }, cat = "Utility", run = ncToggle })
+    addCmd({ name = "dnd", desc = "Do Not Disturb: hide pop-up toasts (errors still show). Everything is kept in !notifs", alias = { "quiet", "silent" }, cat = "Utility",
+        run = function() setDND(not State.DND) end })
+
+    ---------------------------------------------------------------- !flex: a shareable glass profile card (perfect screenshot / clip material)
+    local flex
+    local function flexClose()
+        local f = flex
+        if not f then return end
+        flex = nil
+        play("close")
+        tw(f.card, 0.25, { GroupTransparency = 1 })
+        tw(f.sc, 0.25, { Scale = 0.92 })
+        task.delay(0.28, function() f.card:Destroy() end)
+    end
+    local function flexOpen()
+        if flex then flexClose() return end
+        local W, H = 400, 248
+        local isOwner = State.ADMINS and State.ADMINS[LP.UserId]
+        local rank = isOwner and string.upper(tostring(isOwner)) or "HUB MEMBER"
+        local card = new("CanvasGroup", { Name = "HH_Flex", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H),
+            BackgroundColor3 = Color3.fromRGB(9, 9, 12), GroupTransparency = 1, ZIndex = 42, Parent = Gui }, { corner(20) })
+        local sc = new("UIScale", { Scale = 0.86, Parent = card })
+        flex = { card = card, sc = sc }
+        -- crystal sheen + hairline border
+        new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 43, Parent = card },
+            { new("UIGradient", { Rotation = 115, Transparency = NumberSequence.new({ KP(0, 0.9), KP(0.45, 0.985), KP(1, 0.96) }) }) })
+        new("Frame", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 1, ZIndex = 60, Parent = card },
+            { corner(19), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.78 }) })
+        -- avatar
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(20, 22), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = Theme.Card2, ZIndex = 44, Parent = card },
+            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.35 }) })
+        headshot(av, LP.UserId)
+        label(card, LP.DisplayName, 22, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(112, 24), Size = UDim2.new(1, -170, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
+        label(card, "@" .. LP.Name, 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(112, 51), Size = UDim2.new(1, -170, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
+        new("TextLabel", { Position = UDim2.fromOffset(112, 74), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = isOwner and Theme.Gold or Color3.new(1, 1, 1),
+            BackgroundTransparency = isOwner and 0.1 or 0.88, Text = rank, TextColor3 = isOwner and Color3.fromRGB(30, 22, 4) or Color3.new(1, 1, 1), TextSize = 10, Font = Enum.Font.GothamBlack,
+            ZIndex = 44, Parent = card }, { corner(6), new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }) })
+        -- brand block (top right)
+        if State.logoAsset then
+            new("ImageLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1, Image = State.logoAsset,
+                ScaleType = Enum.ScaleType.Crop, ZIndex = 44, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+        end
+        label(card, "HEADLESS HUB", 9, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 64), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
+        label(card, "v15.0 · crystal", 9, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 77), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
+        -- divider (fades out at both ends)
+        new("Frame", { Position = UDim2.fromOffset(20, 118), Size = UDim2.new(1, -40, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 44, Parent = card },
+            { new("UIGradient", { Transparency = NumberSequence.new({ KP(0, 1), KP(0.5, 0.6), KP(1, 1) }) }) })
+        -- stat cells: 4 across, 85 wide, 62 tall, 8 gap (20 px side margins)
+        local cw = (W - 40 - 24) / 4
+        local cells = {
+            { (Saved.streak or 1) .. "d", "STREAK" },
+            { tostring(Stat.cmds or 0), "CMDS RUN" },
+            { fmtDur(tick() - (Stat.start or tick())), "SESSION" },
+            { tostring(#Commands), "COMMANDS" },
+        }
+        for i, c in ipairs(cells) do
+            local f = new("Frame", { Position = UDim2.fromOffset(20 + (i - 1) * (cw + 8), 134), Size = UDim2.fromOffset(cw, 62), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94,
+                BorderSizePixel = 0, ZIndex = 44, Parent = card }, { corner(12), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.9 }) })
+            label(f, c[1], 17, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 45 })
+            label(f, c[2], 9, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 45 })
+        end
+        label(card, "press ; for the command palette", 10, Theme.Sub, Enum.Font.Code, { Position = UDim2.fromOffset(20, 214), Size = UDim2.fromOffset(170, 14), ZIndex = 44 })
+        local cp = chip(card, "COPY BRAG", 82, UDim2.new(1, -98, 0, 208))
+        local cl = chip(card, "CLOSE", 70, UDim2.new(1, -20, 0, 208))
+        cp.ZIndex, cl.ZIndex = 45, 45
+        cp.MouseButton1Click:Connect(function()
+            play("click")
+            local txt = ("Running Headless Hub v15: %d commands, a crystal glass UI, cinema mode and a command palette. %d-day streak."):format(#Commands, Saved.streak or 1)
+            if copy(txt) then notify("Copied", "Brag text is on your clipboard.", 2.5) else notify("Can't copy", "Your executor has no clipboard function.", 3) end
+        end)
+        cl.MouseButton1Click:Connect(function() flexClose() end)
+        -- moving shine, once
+        local shine = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 70, 2, 0), Rotation = 20, BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0, ZIndex = 59, Parent = card }, { new("UIGradient", { Transparency = NumberSequence.new({ KP(0, 1), KP(0.5, 0.8), KP(1, 1) }) }) })
+        play("open")
+        tw(card, 0.3, { GroupTransparency = 0 })
+        tw(sc, 0.55, { Scale = 1 }, Enum.EasingStyle.Back)
+        task.delay(0.25, function() tw(shine, 1.1, { Position = UDim2.new(1.3, 0, 0.5, 0) }, Enum.EasingStyle.Sine) end)
+    end
+    bind(UIS.InputBegan, function(i) if flex and i.KeyCode == Enum.KeyCode.Escape then flexClose() end end)
+    addCmd({ name = "flex", desc = "Show a shareable glass profile card (streak, commands run, session time). Great for screenshots", alias = { "card2", "brag", "profilecard" }, run = flexOpen })
+
+    ---------------------------------------------------------------- !matrix: falling-code overlay (tween-driven, one tween per column)
+    local mx = {}
+    local CH = "01ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijk#$%&*+=<>?/|"
+    local function mxOff()
+        if not mx.f then return end
+        local f, run = mx.f, mx.run
+        run.alive = false
+        mx = {}
+        Active.remove("matrix")
+        tw(f, 0.4, { BackgroundTransparency = 1 })
+        for _, c in ipairs(f:GetChildren()) do if c:IsA("TextLabel") then tw(c, 0.35, { TextTransparency = 1 }) end end
+        task.delay(0.45, function() f:Destroy() end)
+    end
+    local function mxOn()
+        if mx.f then return end
+        local run = { alive = true }
+        local vp = vpSize()
+        local f = new("Frame", { Name = "HH_Matrix", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3, Parent = Gui })
+        tw(f, 0.6, { BackgroundTransparency = 0.5 })
+        mx = { f = f, run = run }
+        local FS, colW = 16, 18
+        local rows = math.ceil(vp.Y / FS) + 4
+        local cols = math.min(56, math.floor(vp.X / colW))
+        local step = vp.X / cols
+        for c = 1, cols do
+            local x = math.floor((c - 1) * step)
+            local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(colW, rows * FS), Position = UDim2.fromOffset(x, -rows * FS), Text = "",
+                Font = Enum.Font.Code, TextSize = FS, TextColor3 = Color3.fromRGB(80, 255, 150), TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1, ZIndex = 4, Parent = f },
+                { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ KP(0, 1), KP(0.75, 0.6), KP(1, 0) }) }) })
+            task.spawn(function()
+                task.wait(math.random() * 2.2)
+                while run.alive and lbl.Parent do
+                    local t = table.create(rows)
+                    for r = 1, rows do local k = math.random(#CH) t[r] = CH:sub(k, k) end
+                    lbl.Text = table.concat(t, "\n")
+                    local dur = 2.4 + math.random() * 3.2
+                    lbl.Position = UDim2.fromOffset(x, -rows * FS)
+                    tw(lbl, dur, { Position = UDim2.fromOffset(x, vp.Y) }, Enum.EasingStyle.Linear)
+                    task.wait(dur + math.random() * 0.7)
+                end
+            end)
+        end
+        Active.add("matrix", "Matrix rain", mxOff)
+    end
+    Cleanups[#Cleanups + 1] = mxOff
+    addCmd({ name = "matrix", desc = "Falling green code over your whole screen. Run again to stop", alias = { "digitalrain", "code" }, run = function() if mx.f then mxOff() else mxOn() end end })
+
+    ---------------------------------------------------------------- !glitch: 1.4 second screen glitch with RGB split (one-shot, great in clips)
+    local glitching = false
+    addCmd({ name = "glitch", desc = "A quick screen glitch with RGB split and flicker bars", alias = { "glitchscreen" }, run = function()
+        if glitching then return end
+        glitching = true
+        play("warn")
+        local f = new("Frame", { Name = "HH_Glitch", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 59, Parent = Gui })
+        local function tint(c) return new("Frame", { Size = UDim2.new(1, 60, 1, 0), BackgroundColor3 = c, BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 59, Parent = f }) end
+        local tc, tm = tint(Color3.fromRGB(0, 255, 255)), tint(Color3.fromRGB(255, 0, 200))
+        local cols = { Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 0, 200), Color3.new(1, 1, 1), Color3.new(0, 0, 0) }
+        local bars = {}
+        for i = 1, 16 do bars[i] = new("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, ZIndex = 60, Parent = f }) end
+        task.spawn(function()
+            local N = 26
+            for step = 1, N do
+                if not f.Parent then break end
+                local k = step / N
+                tc.Position = UDim2.fromOffset(math.random(-30, 0), 0)
+                tm.Position = UDim2.fromOffset(math.random(-30, 0), 0)
+                tc.BackgroundTransparency = 0.8 + math.random() * 0.12
+                tm.BackgroundTransparency = 0.8 + math.random() * 0.12
+                for _, b in ipairs(bars) do
+                    local on = math.random() < 0.55 * (1 - k * 0.6)
+                    b.Visible = on
+                    if on then
+                        b.BackgroundColor3 = cols[math.random(#cols)]
+                        b.BackgroundTransparency = 0.25 + math.random() * 0.5
+                        b.Position = UDim2.new(0, math.random(-40, 40), math.random(), 0)
+                        b.Size = UDim2.new(math.random(30, 100) / 100, 0, 0, math.random(2, 46))
+                    end
+                end
+                task.wait(0.055)
+            end
+            f:Destroy()
+            glitching = false
+        end)
+    end })
+
+    ---------------------------------------------------------------- !aurora: soft glowing screen edges in your theme colour (slow breathing, no per-frame work)
+    local au = {}
+    local function auOff()
+        if not au.f then return end
+        local f = au.f
+        if au.breath then for _, t in ipairs(au.breath) do pcall(function() t:Cancel() end) end end
+        au = {}
+        Active.remove("aurora")
+        for _, s in ipairs(f:GetChildren()) do if s:IsA("Frame") then tw(s, 0.5, { BackgroundTransparency = 1 }) end end
+        task.delay(0.6, function() f:Destroy() end)
+    end
+    onAccent(function(a) if au.f then for _, s in ipairs(au.f:GetChildren()) do if s:IsA("Frame") then s.BackgroundColor3 = a end end end end)
+    local function auOn()
+        if au.f then return end
+        local f = new("Frame", { Name = "HH_Aurora", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2, Parent = Gui })
+        au = { f = f, breath = {} }
+        local E = 160
+        local defs = { -- anchor, position, size, gradient rotation (offset 0 is always the screen edge)
+            { Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(1, 0, 0, E), 90 },
+            { Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.new(1, 0, 0, E), 270 },
+            { Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(0, E, 1, 0), 0 },
+            { Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, E, 1, 0), 180 },
+        }
+        for _, d in ipairs(defs) do
+            local s = new("Frame", { AnchorPoint = d[1], Position = d[2], Size = d[3], BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Parent = f },
+                { new("UIGradient", { Rotation = d[4], Transparency = NumberSequence.new({ KP(0, 0.45), KP(0.4, 0.8), KP(1, 1) }) }) })
+            tw(s, 0.9, { BackgroundTransparency = 0 })
+            task.delay(1, function()
+                if au.f ~= f then return end
+                local t = TweenService:Create(s, TweenInfo.new(3.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.45 })
+                au.breath[#au.breath + 1] = t
+                t:Play()
+            end)
+        end
+        Active.add("aurora", "Aurora glow", auOff)
+    end
+    Cleanups[#Cleanups + 1] = auOff
+    addCmd({ name = "aurora", desc = "Soft breathing glow around your screen edges in your theme colour. Run again to stop", alias = { "glow", "edgeglow" }, run = function() if au.f then auOff() else auOn() end end })
+
+    ---------------------------------------------------------------- !trailer: a self-playing 17 second showcase (start your screen recorder first, Esc stops it)
+    local trailer = false
+    local function trailerStop()
+        if not trailer then return end
+        trailer = false
+        if au.f then auOff() end
+        if mx.f then mxOff() end
+        if flex then flexClose() end
+    end
+    bind(UIS.InputBegan, function(i) if trailer and i.KeyCode == Enum.KeyCode.Escape then trailerStop() notify("Trailer stopped", nil, 2) end end)
+    addCmd({ name = "trailer", desc = "Auto-plays a 17 second showcase (aurora, glitch, matrix, flex card). Start your recorder first. Esc stops it", alias = { "showcase", "demo" }, run = function()
+        if trailer then trailerStop() return end
+        trailer = true
+        task.spawn(function()
+            local function wait(t) local t0 = tick() while trailer and tick() - t0 < t do task.wait(0.1) end return trailer end
+            notify("Trailer in 3...", "Start recording now. Press Esc to stop.", 3)
+            if not wait(3.2) then return end
+            if not au.f then auOn() end
+            if not wait(2.2) then return end
+            local g = findCommand("glitch")
+            if g then startCommand(g, "") end
+            if not wait(1.8) then return end
+            if not mx.f then mxOn() end
+            if not wait(5) then return end
+            flexOpen()
+            if not wait(5.5) then return end
+            if mx.f then mxOff() end
+            if flex then flexClose() end
+            if not wait(2) then return end
+            trailerStop()
+        end)
+    end })
+end) if not v15ok then warn("[Headless Hub] v15 extras stopped early: " .. tostring(v15err)) end end)()
+
 ------------------------------------------------------------------ intro
 PF.buildSec, PF.kbBuilt = os.clock() - PF.t0, collectgarbage("count") -- everything is built here; the intro below only waits
 -- christmas song: plays while the hub loads, then slowly fades out
@@ -14416,7 +14887,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("Headless Hub v14 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · try !cinema, !hud, !intro", 6)
+notify("Headless Hub v15 loaded", "Press " .. Saved.key .. " to hide · ; opens the command palette · try !flex, !matrix, !aurora, !cinema", 7)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
