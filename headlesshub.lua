@@ -12766,7 +12766,8 @@ Saved.maxFps = nil
 -- !antivcban: runs the user-supplied rscripts analytics block, then the anti-vcb script (third-party URLs). Only on command, never at load.
 -- Each step reports its own failure (download vs compile vs run) in a toast and the console; the two parts are independent.
 do
-
+    local ANALYTICS_URL = "https://rscripts.net/api/telemetry/v2/client.lua?s=6a7759bf296205a7992f23ee"
+    local ANTI_URL = "https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"
     local function antiFetch(url) -- body | nil, reason
         local errs = {}
         local function try(label, f)
@@ -12822,98 +12823,13 @@ do
     Commands[#Commands + 1] = { name = "antivcban", desc = "Run the Anti-VCB script (loads it from GitHub)", run = function()
         notify("Anti", "Running anti-vcb...")
         print("[Headless Hub] !antivcban fired")
-       local clonereference = cloneref or function(...) return ... end
-local clonefunction = clonefunction or function(...) return ... end
+        --[[rscripts:analytics:start]]
+        -- Script analytics (enabled by the creator on rscripts.net).
+        -- Runs in its own thread and cannot affect the script below.
+        task.spawn(function() pcall(antiRun, "analytics", ANALYTICS_URL, true) end)
+        --[[rscripts:analytics:end]]
 
-local voicechatservice = clonereference(game:GetService("VoiceChatService"))
-local voicechatinternal = clonereference(game:GetService("VoiceChatInternal"))
-local startergui = game:GetService("StarterGui")
-local players = game:GetService("Players")
-local localplayer = players.LocalPlayer
-local getconnectionsfunc = clonefunction(getconnections)
-
-local mutedimage = "rbxasset://textures/ui/VoiceChat/MicLight/Muted.png"
-local hiddenfolder = Instance.new("Folder", game:GetService("RobloxReplicatedStorage"))
-
-local unibarcontainer, micmutebutton
-
-pcall(function()
-    for i, v in ipairs(game:GetService("CoreGui"):GetDescendants()) do
-        if v.Name == "toggle_mic_mute" then
-            micmutebutton = v
-            unibarcontainer = v.Parent
-            break
-        end
-    end
-end)
-
-local function geticonlabel(button)
-    button = button or micmutebutton
-    return button:WaitForChild("IntegrationIconFrame", 15):WaitForChild("IntegrationIcon", 15)["1"]
-end
-
-local function getcurrentmutestate()
-    return voicechatinternal:IsPublishPaused()
-end
-
-local function setmutestate(state)
-    voicechatinternal:PublishPause(state)
-end
-
-if not micmutebutton then 
-    voicechatservice:joinVoice() 
-    pcall(function()
-        if unibarcontainer then
-            micmutebutton = unibarcontainer:WaitForChild("toggle_mic_mute", 15)
-        end
-    end)
-end
-
-if not micmutebutton then return print("Mic button not found") end
-
-startergui:SetCore("SendNotification", {Title = "created by Trey,dm me for issue", Text = "Unmute to continue.", Duration = 5})
-
-repeat task.wait(2) until geticonlabel().Image ~= mutedimage
-
-voicechatservice:leaveVoice()
-task.wait(2)
-
-local connections = getconnectionsfunc(voicechatinternal.StateChanged)
-for i = 7, #connections do 
-    if connections[i] then connections[i]:Disable() end
-end
-
-task.wait(2)
-voicechatservice:joinVoice()
-
-pcall(function()
-    if unibarcontainer then
-        micmutebutton = unibarcontainer:WaitForChild("toggle_mic_mute", 15)
-    end
-end)
-
-if micmutebutton and unibarcontainer then
-    local clonedmutebutton = micmutebutton:Clone()
-    micmutebutton.Parent = hiddenfolder
-    clonedmutebutton.Name = "toggle_mic_mute_new"
-    clonedmutebutton.Parent = unibarcontainer
-
-    local clonedicon = geticonlabel(clonedmutebutton)
-    local originalicon = geticonlabel(micmutebutton)
-
-    setmutestate(true)
-    clonedicon.Image = mutedimage
-
-    clonedmutebutton:WaitForChild("IconHitArea_toggle_mic_mute", 15).Activated:Connect(function()
-        local newstate = not getcurrentmutestate()
-        setmutestate(newstate)
-        if newstate then
-            clonedicon.Image = mutedimage
-        else
-            clonedicon.Image = originalicon.Image
-        end
-    end)
-end
+        -- Scriptblox is better.
         task.spawn(function()
             if antiRun("anti-vcb", ANTI_URL) then notify("Anti", "anti-vcb loaded") end
         end)
