@@ -1,5 +1,5 @@
 --[[
-    HEADLESS HUB v5 — Sidebar Edition
+    HEADLESS HUB v5 — TAB EDITION MADE BY TREY
     Press K (changeable in Settings) to hide / show.
     Commands work from the Commands tab or chat: !shaders !hide !unhide !to !phase !headphase !aimbot ...
 ]]
@@ -2302,6 +2302,7 @@ end
 do
     local art = new("Frame", { Name = "HHLogo", Position = UDim2.fromOffset(1, 1), Size = UDim2.fromOffset(38, 38), BackgroundTransparency = 1, Active = false, Parent = LogoInner })
     local logoId = (LOGO_IMAGE ~= "" and LOGO_IMAGE) or embeddedLogo()
+    State.logoAsset = logoId -- the loading screen reuses the same picture
     if logoId then
         art.Position, art.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(40, 40)
         -- (a UICorner on a plain frame doesn't round its children, so the picture gets its own full-circle corner)
@@ -2347,7 +2348,7 @@ bind(RunService.RenderStepped, function(dt)
 end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v13.3 · new year", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubVer = label(Side, "v14.0 · crystal", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
 local logoAcc = 0
 bind(RunService.RenderStepped, function(dt)
     if true then return end -- LEAN: decorative animation removed
@@ -13826,6 +13827,101 @@ local function cleanup()
 end
 ENV.HeadlessHubCleanup = cleanup
 
+------------------------------------------------------------------ v14 extras: !intro, !cinema, !hud
+do
+    -- !intro: replays the crystal boot screen any time (great for showing people)
+    Commands[#Commands + 1] = { name = "intro", desc = "Replay the Crystal Boot intro screen", alias = { "boot", "bootscreen" }, run = function()
+        if State.introRunning then return end
+        if State.playIntro then State.playIntro() end
+    end }
+
+    -- !cinema: letterbox bars + hides the dock and Roblox UI (chat stays so you can type !cinema again). Perfect for clips.
+    local cin = { on = false }
+    local CORE_HIDE = { "PlayerList", "Health", "Backpack", "EmotesMenu" }
+    local function cinemaOff()
+        if not cin.on then return end
+        cin.on = false
+        Active.remove("cinema")
+        local top, bot, cam, fov, dock = cin.top, cin.bot, cin.cam, cin.fov, cin.dock
+        if top then tw(top, 0.6, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut) end
+        if bot then tw(bot, 0.6, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut) end
+        task.delay(0.7, function() if top then top:Destroy() end if bot then bot:Destroy() end end)
+        for _, n in ipairs(CORE_HIDE) do pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], true) end) end
+        if cam and fov then tw(cam, 0.8, { FieldOfView = fov }, Enum.EasingStyle.Sine) end
+        if dock and SB.setVisible then SB.setVisible(true) end
+        cin.top, cin.bot = nil, nil
+    end
+    local function cinemaOn()
+        if cin.on then return end
+        cin.on = true
+        local function bar(anchorY)
+            return new("Frame", { AnchorPoint = Vector2.new(0, anchorY), Position = UDim2.fromScale(0, anchorY), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0),
+                BorderSizePixel = 0, ZIndex = 60, Parent = Gui })
+        end
+        cin.top, cin.bot = bar(0), bar(1)
+        local vp = workspace.CurrentCamera.ViewportSize
+        local h = math.floor(vp.Y * 0.115)
+        tw(cin.top, 0.7, { Size = UDim2.new(1, 0, 0, h) }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+        tw(cin.bot, 0.7, { Size = UDim2.new(1, 0, 0, h) }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+        for _, n in ipairs(CORE_HIDE) do pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], false) end) end
+        cin.cam = workspace.CurrentCamera
+        cin.fov = cin.cam.FieldOfView
+        tw(cin.cam, 1.2, { FieldOfView = math.max(30, cin.fov - 10) }, Enum.EasingStyle.Sine)
+        cin.dock = SB.Visible
+        if cin.dock and SB.setVisible then SB.setVisible(false) end
+        Active.add("cinema", "Cinema mode", cinemaOff)
+        notify("Cinema mode", "Bars on, UI hidden. Run !cinema again (or tap the pill at the top) to leave.", 5)
+    end
+    Cleanups[#Cleanups + 1] = cinemaOff
+    Commands[#Commands + 1] = { name = "cinema", desc = "Cinema mode: letterbox bars, hides the dock and Roblox UI, tighter FOV. Run again to leave", alias = { "letterbox", "uncinema" }, run = function()
+        if cin.on then cinemaOff() else cinemaOn() end
+    end }
+
+    -- !hud: small glass stats pill (FPS, ping, player count), refreshed twice a second
+    local hud = {}
+    local function hudOff()
+        if not hud.f then return end
+        if hud.c then hud.c:Disconnect() end
+        local f = hud.f
+        hud = {}
+        Active.remove("hud")
+        tw(f, 0.25, { GroupTransparency = 1 })
+        task.delay(0.3, function() f:Destroy() end)
+    end
+    local function hudOn()
+        if hud.f then return end
+        local f = new("CanvasGroup", { Name = "HH_Hud", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -14), Size = UDim2.fromOffset(236, 30),
+            BackgroundColor3 = Color3.fromRGB(10, 10, 14), BackgroundTransparency = 0.12, BorderSizePixel = 0, GroupTransparency = 1, ZIndex = 40, Parent = Gui }, { corner(10) })
+        new("Frame", { Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 1, ZIndex = 41, Parent = f },
+            { corner(9), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.8 }) })
+        local dot = new("Frame", { Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Theme.Good, BorderSizePixel = 0, ZIndex = 42, Parent = f }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+        local function cell(x, w) return label(f, "", 12, Theme.Text, Enum.Font.Code, { Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(w, 30), ZIndex = 42 }) end
+        local lf, lp, ln = cell(28, 62), cell(94, 76), cell(176, 56)
+        hud.f = f
+        tw(f, 0.3, { GroupTransparency = 0 })
+        local frames, acc = 0, 0
+        local netItem
+        pcall(function() netItem = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
+        hud.c = RunService.Heartbeat:Connect(function(dt)
+            frames, acc = frames + 1, acc + dt
+            if acc < 0.5 then return end
+            local fps = math.floor(frames / acc + 0.5)
+            frames, acc = 0, 0
+            local ping = 0
+            if netItem then local ok, v = pcall(function() return netItem:GetValue() end) if ok and v then ping = math.floor(v + 0.5) end end
+            lf.Text = fps .. " FPS"
+            lp.Text = ping .. " ms"
+            ln.Text = #Players:GetPlayers() .. " pl"
+            dot.BackgroundColor3 = fps >= 50 and Theme.Good or (fps >= 30 and Theme.Gold or Theme.Bad)
+        end)
+        Active.add("hud", "Stats HUD", hudOff)
+    end
+    Cleanups[#Cleanups + 1] = hudOff
+    Commands[#Commands + 1] = { name = "hud", desc = "Toggle a small stats pill (FPS, ping, players) in the bottom-left corner", alias = { "stats", "fpshud" }, run = function()
+        if hud.f then hudOff() else hudOn() end
+    end }
+end
+
 ------------------------------------------------------------------ intro
 PF.buildSec, PF.kbBuilt = os.clock() - PF.t0, collectgarbage("count") -- everything is built here; the intro below only waits
 -- christmas song: plays while the hub loads, then slowly fades out
@@ -13859,324 +13955,387 @@ for _, b in pairs(TabBtns) do b.icScale.Scale = 0 end
 LogoScale.Scale = 0
 if PF.skip("loader") then State.loaderDone = true end
 ;(function() if PF.skip("loader") then return end if Saved.loader ~= false then
-do -- LOADING SCREEN: full screen, snow, lights, animated logo, Christmas countdown
-    local WHITE = Color3.new(1, 1, 1)
-    local RED, GREEN, GOLD = SZN.lights[1] or Theme.Accent, SZN.lights[2] or Color3.fromRGB(150, 150, 160), SZN.lights[3] or Color3.fromRGB(200, 200, 210)
+do -- LOADING SCREEN v2 "Crystal Boot": black + white glass, the crystal terminal icon, decoding title, terminal boot log (replay it any time with !intro)
     local TS = game:GetService("TextService")
-    local conns = {}
-    local root = new("TextButton", { Name = "HH_Loader", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 10, 18),
-        BackgroundTransparency = 1, ZIndex = 100, Parent = Gui })
-    local bgG = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 12, 28)), ColorSequenceKeypoint.new(0.55, Color3.fromRGB(6, 10, 18)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 26, 20)) }), Rotation = 70, Parent = root })
-    local function z(o, n) o.ZIndex = 100 + (n or 1) return o end
-    -- custom background picture (downloaded once, cached on disk, falls back to the gradient if the executor can't)
-    local LOAD_BG_URL = "https://pixelz.cc/wp-content/uploads/2024/02/gta-6-teaser-palm-trees-uhd-4k-wallpaper.jpg"
-    local LOAD_BG_FILE = "HeadlessHub_loadbg.jpg"
-    local bgHolder = new("Frame", { Name = "BgPic", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 100, Parent = root })
-    local bgImg = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.12, 1.12), BackgroundTransparency = 1,
-        BorderSizePixel = 0, Image = "", ImageTransparency = 1, ScaleType = Enum.ScaleType.Crop, ZIndex = 100, Parent = bgHolder })
-    local bgShade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 6, 12), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Parent = bgHolder },
-        { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 0.25) }) }) })
-    task.spawn(function()
-        local loadAsset = getcustomasset or getsynasset
-        if not (loadAsset and writefile) then return end
-        local okf, have = pcall(function() return isfile and isfile(LOAD_BG_FILE) and #readfile(LOAD_BG_FILE) > 10000 end)
-        if not (okf and have) then
-            local ok, body = pcall(function() return game:HttpGet(LOAD_BG_URL) end)
-            if not (ok and type(body) == "string" and #body > 10000) then return end
-            if not pcall(writefile, LOAD_BG_FILE, body) then return end
-        end
-        local ok, id = pcall(loadAsset, LOAD_BG_FILE)
-        if not (ok and id and id ~= "") or not bgImg.Parent then return end
-        bgImg.Image = id
-        bgShade.BackgroundTransparency = 0
-        tw(bgImg, 1.2, { ImageTransparency = 0 }, Enum.EasingStyle.Sine)
-        local t0_ = tick() -- slow zoom + drift so the picture feels alive
-        local c
-        c = RunService.RenderStepped:Connect(function()
-            if not bgImg.Parent then c:Disconnect() return end
-            local t = tick() - t0_
-            local sc = 1.12 - math.min(t / 40, 1) * 0.07
-            bgImg.Size = UDim2.fromScale(sc, sc)
-            bgImg.Position = UDim2.fromScale(0.5 + math.sin(t * 0.15) * 0.008, 0.5 + math.cos(t * 0.12) * 0.006)
-        end)
-    end)
-    -- soft colored glows drifting in the background
-    local blobs = {}
-    for i, c in ipairs({ RED, GREEN, GOLD }) do
-        blobs[i] = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(620, 620), BackgroundColor3 = c, BackgroundTransparency = 1, Parent = root },
-            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(0.5, 0.93), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }) }), 1)
+    local WHITE = Color3.new(1, 1, 1)
+    local INK = Color3.fromRGB(4, 4, 7)
+    local DIM = Color3.fromRGB(118, 122, 138)
+    local SOFT = Color3.fromRGB(198, 202, 214)
+    local GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&@<>/"
+    local function ns(...) -- NumberSequence from flat (time, value) pairs
+        local a, kp = { ... }, {}
+        for i = 1, #a, 2 do kp[#kp + 1] = NumberSequenceKeypoint.new(a[i], a[i + 1]) end
+        return NumberSequence.new(kp)
     end
-    -- stars
-    local stars = {}
-    for i = 1, 46 do
-        local s = math.random(1, 3)
-        stars[i] = { f = z(new("Frame", { Position = UDim2.fromScale(math.random(), math.random() * 0.6), Size = UDim2.fromOffset(s, s), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
-            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 1), p = math.random() * 6, sp = 1 + math.random() * 2 }
+    local function measure(text, size, font)
+        local ok, v = pcall(function() return TS:GetTextSize(text, size, font, Vector2.new(900, 200)).X end)
+        return (ok and v) or size * 0.62 * #text
     end
-    -- three layers of snow (far, middle, near)
-    local flakes = {}
-    for layer, cfg in ipairs({ { n = 55, s = { 2, 3 }, v = { 0.04, 0.07 }, a = 0.55 }, { n = 40, s = { 3, 5 }, v = { 0.08, 0.12 }, a = 0.3 }, { n = 18, s = { 6, 9 }, v = { 0.14, 0.2 }, a = 0.15 } }) do
-        for _ = 1, cfg.n do
-            local sz = math.random(cfg.s[1], cfg.s[2])
-            flakes[#flakes + 1] = { f = z(new("Frame", { Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = SZN.flake, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
-                { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 1 + layer), x = math.random(), y = math.random() * 1.1 - 0.1, v = cfg.v[1] + math.random() * (cfg.v[2] - cfg.v[1]),
-                w = math.random() * 6, a = cfg.a + math.random() * 0.15, amp = 0.004 * layer }
-        end
-    end
-    -- string of lights across the top
-    local bulbs = {}
-    local bcols = SZN.lights
-    local NB = #bcols > 0 and 26 or 0
-    for i = 1, NB do
-        local fx = (i - 0.5) / NB
-        local y = 6 + math.sin(fx * math.pi * 2 % math.pi) * 22
-        local c = bcols[(i - 1) % #bcols + 1]
-        local glow = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(fx, 0, 0, y + 10), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = c, BackgroundTransparency = 1, Parent = root },
-            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 2)
-        local bulb = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(fx, 0, 0, y), Size = UDim2.fromOffset(9, 14), BackgroundColor3 = c, BackgroundTransparency = 1, Parent = root }, { corner(5) }), 3)
-        bulbs[i] = { b = bulb, g = glow, p = i * 1.7 }
-    end
+    local running = false
 
-    -- centre content (scaled down on small screens)
-    local center = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromOffset(640, 420), BackgroundTransparency = 1, Parent = root }), 5)
-    local csc = new("UIScale", { Parent = center })
-    local function fit() local vp = workspace.CurrentCamera.ViewportSize csc.Scale = math.clamp(math.min(vp.X / 700, vp.Y / 560), 0.45, 1.15) end
-    fit()
-    conns[#conns + 1] = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-    local function L(parent, text, size, color, font, props)
-        local l = label(parent, text, size, color, font, props) l.TextTransparency = 1 l.ZIndex = 110 return l
-    end
-    local tag = L(center, "★   W E L C O M E   T O   ★", 12, GOLD, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
-    -- the logo, one letter at a time
-    local TITLE, TS_SIZE = "HEADLESS HUB", 66
-    local widths, total = {}, 0
-    for i = 1, #TITLE do
-        local ch = TITLE:sub(i, i)
-        local w = ch == " " and TS_SIZE * 0.32 or (pcall(function() widths[i] = TS:GetTextSize(ch, TS_SIZE, Enum.Font.GothamBlack, Vector2.new(400, 200)).X end) and widths[i] or TS_SIZE * 0.7)
-        widths[i] = w total = total + w + 2
-    end
-    local titleGlow = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(total + 80, 90), BackgroundColor3 = RED, BackgroundTransparency = 1, Parent = center },
-        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 6)
-    local letters = {}
-    local lx = (640 - total) / 2
-    for i = 1, #TITLE do
-        local ch = TITLE:sub(i, i)
-        local a = (i - 1) / (#TITLE - 1)
-        local col = a < 0.5 and RED:Lerp(WHITE, a * 2) or WHITE:Lerp(GREEN, (a - 0.5) * 2)
-        local holder = z(new("Frame", { Position = UDim2.fromOffset(lx, 26), Size = UDim2.fromOffset(widths[i], 76), BackgroundTransparency = 1, Parent = center }), 7)
-        local l = L(holder, ch, TS_SIZE, col, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, -40), Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
-        local st = new("UIStroke", { Color = col, Thickness = 2, Transparency = 1, Parent = l })
-        letters[i] = { l = l, st = st, base = col }
-        lx = lx + widths[i] + 2
-    end
-    local hello = L(center, "", 17, Color3.fromRGB(200, 205, 220), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 110), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center })
-
-    -- countdown
-    local function today()
-        local ok, t = pcall(function() return DateTime.now():ToLocalTime() end)
-        if ok and t then return t.Year, t.Month, t.Day end
-        local d = os.date("*t") return d.year, d.month, d.day
-    end
-    local function at(y, m, d)
-        local ok, ts = pcall(function() return DateTime.fromLocalTime(y, m, d, 0, 0, 0).UnixTimestamp end)
-        return ok and ts or os.time({ year = y, month = m, day = d, hour = 0 })
-    end
-    local function eventDay(y) -- month and day of this season's big day in year y
-        if SZN.thanksgiving then -- 4th Thursday of November
-            for d = 22, 28 do if os.date("*t", at(y, 11, d) + 43200).wday == 5 then return 11, d end end
-            return 11, 26
+    local function runIntro(replay)
+        if running then return end
+        running = true
+        State.introRunning = true
+        local conns, done, shown = {}, false, false
+        local ACC = Theme.Accent
+        local root = new("TextButton", { Name = "HH_Loader", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK,
+            BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 100, Parent = Gui })
+        local function z(o, n) o.ZIndex = 100 + (n or 1) return o end
+        local function box(parent, pos, w, h, color, tr, zi, kids) -- plain frame, absolute pixel layout
+            return z(new("Frame", { Position = pos, Size = UDim2.fromOffset(w, h), BackgroundColor3 = color or WHITE, BackgroundTransparency = tr or 1,
+                BorderSizePixel = 0, Parent = parent }, kids), zi or 2)
         end
-        return SZN.month, SZN.day
-    end
-    local Y, M, D = today()
-    local hasCount = SZN.month ~= nil or SZN.thanksgiving == true
-    local isXmas, target = false, 0
-    if hasCount then
-        local em, ed = eventDay(Y)
-        isXmas = M == em and D == ed
-        if M > em or (M == em and D > ed) then em, ed = eventDay(Y + 1) target = at(Y + 1, em, ed) else target = at(Y, em, ed) end
-    end
-    local function spaced(t) return (t:upper():gsub(".", "%0 "):gsub("%s+$", "")) end
-    local cdTitle = L(center, not hasCount and "" or (isXmas and ("IT'S " .. SZN.event:upper() .. "!") or (spaced(SZN.event) .. "   C O U N T D O W N")), isXmas and 22 or 12, GOLD, Enum.Font.GothamBold,
-        { Position = UDim2.fromOffset(0, 162), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
-    local cards = {}
-    if hasCount and not isXmas then
-        local CW, GAPC = 104, 14
-        local startX = (640 - (CW * 4 + GAPC * 3)) / 2
-        for i, unit in ipairs({ "DAYS", "HOURS", "MINUTES", "SECONDS" }) do
-            local c = z(new("Frame", { Position = UDim2.fromOffset(startX + (i - 1) * (CW + GAPC), 230), Size = UDim2.fromOffset(CW, 100), BackgroundColor3 = Color3.fromRGB(16, 20, 30), BackgroundTransparency = 1, Parent = center },
-                { corner(16) }), 7)
-            local cst = new("UIStroke", { Color = i % 2 == 1 and RED or GREEN, Thickness = 1.5, Transparency = 1, Parent = c })
-            local stripe = z(new("Frame", { Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = i % 2 == 1 and RED or GREEN, BackgroundTransparency = 1, Parent = c }, { corner(3) }), 8)
-            local win = z(new("Frame", { Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 54), BackgroundTransparency = 1, ClipsDescendants = true, Parent = c }), 8)
-            local num = L(win, "--", 42, WHITE, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
-            local u = L(c, unit, 10, Color3.fromRGB(150, 155, 170), Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
-            cards[i] = { c = c, st = cst, stripe = stripe, win = win, num = num, u = u, val = nil }
+        local function circle(parent, cx, cy, d, color, tr, zi)
+            return z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(d, d), BackgroundColor3 = color or WHITE,
+                BackgroundTransparency = tr or 1, BorderSizePixel = 0, Parent = parent }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), zi or 2)
         end
-    end
-    local shown = false
-    local function setNum(card, v)
-        if card.val == v then return end
-        card.val = v
-        if not shown then card.num.Text = v return end
-        local old = card.num
-        local new_ = label(card.win, v, 42, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 40), Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 110, TextTransparency = 1 })
-        tw(old, 0.35, { Position = UDim2.fromOffset(0, -40), TextTransparency = 1 })
-        tw(new_, 0.4, { Position = UDim2.fromOffset(0, 0), TextTransparency = 0 }, Enum.EasingStyle.Back)
-        task.delay(0.36, function() old:Destroy() end)
-        card.num = new_
-    end
-    local function tickCountdown()
-        if isXmas or not hasCount then return end
-        local left = math.max(0, target - os.time())
-        setNum(cards[1], tostring(math.floor(left / 86400)))
-        setNum(cards[2], ("%02d"):format(math.floor(left / 3600) % 24))
-        setNum(cards[3], ("%02d"):format(math.floor(left / 60) % 60))
-        setNum(cards[4], ("%02d"):format(left % 60))
-    end
-    tickCountdown()
-
-    -- progress bar (candy cane) + status
-    local status = L(center, "Warming up the cocoa...", 12, Color3.fromRGB(170, 175, 190), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(120, 356), Size = UDim2.fromOffset(300, 16) })
-    local pct = L(center, "0%", 12, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(420, 356), Size = UDim2.fromOffset(100, 16), TextXAlignment = Enum.TextXAlignment.Right })
-    local track = z(new("Frame", { Position = UDim2.fromOffset(120, 378), Size = UDim2.fromOffset(400, 10), BackgroundColor3 = Color3.fromRGB(26, 30, 40), BackgroundTransparency = 1, Parent = center }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 7)
-    local fill = z(new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ClipsDescendants = true, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 8)
-    local caneG -- smooth accent sweep (replaced the candy-cane stripes)
-    do
-        local ok, cs = pcall(ColorSequence.new, { ColorSequenceKeypoint.new(0, RED), ColorSequenceKeypoint.new(0.5, GOLD), ColorSequenceKeypoint.new(1, GREEN) })
-        if ok then caneG = new("UIGradient", { Color = cs, Rotation = 0, Parent = fill }) end
-    end
-    local shine = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = WHITE, BackgroundTransparency = 1, Parent = track },
-        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 9)
-    -- song chip + skip hint
-    local songChip = z(new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -20), Size = UDim2.fromOffset(150, 34), BackgroundColor3 = Color3.fromRGB(16, 20, 30), BackgroundTransparency = 1, Parent = root }, { corner(17) }), 6)
-    local songT = L(songChip, "Jingle Bells", 12, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -48, 1, 0) })
-    local eq = {}
-    for i = 1, 3 do eq[i] = z(new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12 + (i - 1) * 6, 1, -10), Size = UDim2.fromOffset(4, 6), BackgroundColor3 = GREEN, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = songChip }, { corner(2) }), 7) end
-    local skip = L(root, "click anywhere to skip", 11, Color3.fromRGB(130, 135, 150), Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -28), Size = UDim2.fromOffset(200, 14), TextXAlignment = Enum.TextXAlignment.Right })
-
-    -- per-frame animation
-    local t0 = tick()
-    local progress = 0
-    conns[#conns + 1] = RunService.RenderStepped:Connect(function(dt)
-        local t = tick() - t0
-        bgG.Rotation = 70 + math.sin(t * 0.3) * 15
-        for i, b in ipairs(blobs) do b.Position = UDim2.fromScale(0.5 + math.sin(t * 0.25 + i * 2.1) * 0.32, 0.5 + math.cos(t * 0.2 + i * 1.3) * 0.28) end
-        for _, s in ipairs(stars) do if s.on then s.f.BackgroundTransparency = 0.35 + (math.sin(t * s.sp + s.p) + 1) * 0.3 end end
-        for _, f in ipairs(flakes) do
-            f.y = f.y + f.v * dt
-            if f.y > 1.05 then f.y = -0.05 f.x = math.random() end
-            f.f.Position = UDim2.fromScale(f.x + math.sin(t * 0.9 + f.w) * f.amp * 4, f.y)
+        local function L(parent, text, size, color, font, props, zi) -- label, starts invisible
+            local l = label(parent, text, size, color, font, props)
+            l.TextTransparency = 1 l.ZIndex = 100 + (zi or 12)
+            return l
         end
-        for _, b in ipairs(bulbs) do
-            if b.on then
-                local k = (math.sin(t * 2.4 + b.p) + 1) / 2
-                b.b.BackgroundTransparency = 0.05 + (1 - k) * 0.35
-                b.g.BackgroundTransparency = 0.7 + (1 - k) * 0.25
+        local function spaced(t) return (t:upper():gsub(".", "%0 "):gsub("%s+$", "")) end
+
+        ------------------------------------------------------------ backdrop: breathing glow, light rays, dust
+        local W0 = 640 -- width of the centre stack; everything inside is laid out on this grid
+        local CX, ICY = 320, 92 -- horizontal centre / icon centre inside the stack
+        local center = z(new("Frame", { Name = "Stack", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W0, 520), BackgroundTransparency = 1, Parent = root }), 5)
+        local csc = new("UIScale", { Parent = center })
+        local function fit() local vp = workspace.CurrentCamera.ViewportSize csc.Scale = math.clamp(math.min(vp.X / 760, vp.Y / 640), 0.5, 1.2) end
+        fit()
+        conns[#conns + 1] = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+
+        local glows, GD = {}, { 900, 660, 460, 280 }
+        for i, d in ipairs(GD) do glows[i] = circle(center, CX, ICY, d, WHITE, 1, 1) end
+        local rays = {}
+        for i = 1, 3 do
+            rays[i] = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(CX, ICY), Size = UDim2.fromOffset(90, 1700), BackgroundColor3 = WHITE,
+                BackgroundTransparency = 1, BorderSizePixel = 0, Rotation = (i - 1) * 60, Parent = center }, { new("UIGradient", { Transparency = ns(0, 1, 0.5, 0.955, 1, 1) }) }), 1)
+        end
+        local dust = {}
+        for i = 1, 38 do
+            local s = math.random(1, 3)
+            dust[i] = { f = z(new("Frame", { Size = UDim2.fromOffset(s, s), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
+                { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 2), x = math.random(), y = math.random(), v = 0.012 + math.random() * 0.03,
+                w = math.random() * 6, a = 0.45 + math.random() * 0.4 }
+        end
+        local scanTrail = z(new("Frame", { AnchorPoint = Vector2.new(0, 1), Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
+            { new("UIGradient", { Rotation = 90, Transparency = ns(0, 1, 1, 0.965) }) }), 2)
+        local scanLine = z(new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
+            { new("UIGradient", { Transparency = ns(0, 1, 0.5, 0.82, 1, 1) }) }), 2)
+        local flakes = {}
+        if not SZN.off then -- only with the Season theme: a light snowfall (the rest of the screen stays black and white)
+            for i = 1, 46 do
+                local s = math.random(2, 5)
+                flakes[i] = { f = z(new("Frame", { Size = UDim2.fromOffset(s, s), BackgroundColor3 = SZN.flake, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root },
+                    { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 2), x = math.random(), y = math.random(), v = 0.04 + s * 0.012, w = math.random() * 6, a = 0.35 + math.random() * 0.3 }
             end
         end
-        if shown then
-            titleGlow.BackgroundTransparency = 0.9 + math.sin(t * 1.6) * 0.04
-            for i, l in ipairs(letters) do l.l.Rotation = math.sin(t * 2 + i * 0.6) * 1.5 end
-            
-            for i, e in ipairs(eq) do e.Size = UDim2.fromOffset(4, 5 + math.abs(math.sin(t * (5 + i) + i)) * 12) end
-        end
-        fill.Size = fill.Size:Lerp(UDim2.fromScale(progress, 1), math.clamp(dt * 6, 0, 1))
-        shine.Position = UDim2.fromScale(fill.Size.X.Scale, 0.5)
-    end)
-    local done = false
-    local function finish()
-        if done then return end
-        done = true
-        State.loaderDone = true
-        play("open")
-        tw(csc, 0.7, { Scale = csc.Scale * 1.06 }, Enum.EasingStyle.Sine)
-        for _, d in ipairs(root:GetDescendants()) do
-            if d:IsA("GuiObject") then
-                local props = { BackgroundTransparency = 1 }
-                if d:IsA("TextLabel") or d:IsA("TextButton") then props.TextTransparency = 1 end
-                if d:IsA("ImageLabel") then props.ImageTransparency = 1 end
-                tw(d, 0.7, props, Enum.EasingStyle.Sine)
-            elseif d:IsA("UIStroke") then tw(d, 0.7, { Transparency = 1 }, Enum.EasingStyle.Sine) end
-        end
-        tw(root, 0.9, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
-        task.delay(0.95, function()
-            for _, c in ipairs(conns) do c:Disconnect() end
-            root:Destroy()
-        end)
-    end
-    root.MouseButton1Click:Connect(function() if shown then finish() end end)
-    conns[#conns + 1] = UIS.InputBegan:Connect(function(i) if shown and (i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.Return) then finish() end end)
 
-    -- intro choreography
-    tw(root, 0.6, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine)
-    for _, f in ipairs(flakes) do tw(f.f, 1.2, { BackgroundTransparency = f.a }, Enum.EasingStyle.Sine) end
-    for _, s in ipairs(stars) do task.delay(math.random() * 1.2, function() s.on = true end) end
-    for i, b in ipairs(bulbs) do task.delay(0.3 + i * 0.04, function() b.on = true end) end
-    task.wait(0.45)
-    tw(tag, 0.6, { TextTransparency = 0 })
-    for i, l in ipairs(letters) do
-        task.delay(0.15 + i * 0.055, function()
-            if done then return end
-            play("hover")
-            tw(l.l, 0.6, { Position = UDim2.fromOffset(0, 0), TextTransparency = 0 }, Enum.EasingStyle.Back)
-            tw(l.st, 0.6, { Transparency = 0.75 })
+        ------------------------------------------------------------ screen frame: corner brackets + small HUD text
+        local brackets = {}
+        for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+            local ax, ay = c[1], c[2]
+            local sx, sy = ax == 0 and 1 or -1, ay == 0 and 1 or -1
+            for k = 1, 2 do
+                brackets[#brackets + 1] = z(new("Frame", { AnchorPoint = Vector2.new(ax, ay), Position = UDim2.new(ax, 28 * sx, ay, 28 * sy), Size = k == 1 and UDim2.fromOffset(22, 1) or UDim2.fromOffset(1, 22),
+                    BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root }), 3)
+            end
+        end
+        local hudTL = L(root, "HEADLESS HUB  //  CRYSTAL TERMINAL", 10, DIM, Enum.Font.Code, { Position = UDim2.fromOffset(56, 34), Size = UDim2.fromOffset(300, 14) }, 4)
+        local hudTR = L(root, "V14.0  CRYSTAL", 10, DIM, Enum.Font.Code, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 34), Size = UDim2.fromOffset(200, 14), TextXAlignment = Enum.TextXAlignment.Right }, 4)
+        local hudBL = L(root, "USER  " .. LP.Name:upper(), 10, DIM, Enum.Font.Code, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 56, 1, -34), Size = UDim2.fromOffset(300, 14) }, 4)
+        local skip = L(root, "CLICK OR PRESS SPACE TO SKIP", 10, DIM, Enum.Font.Code, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -56, 1, -34), Size = UDim2.fromOffset(260, 14), TextXAlignment = Enum.TextXAlignment.Right }, 4)
+
+        ------------------------------------------------------------ the icon (crystal terminal) with orbit rings
+        local ICON = 132
+        local ring1 = circle(center, CX, ICY, 190, WHITE, 1, 3)
+        local r1s = new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 1, Parent = ring1 })
+        local r1g = new("UIGradient", { Transparency = ns(0, 1, 0.3, 1, 0.5, 0.05, 0.7, 1, 1, 1), Parent = r1s })
+        local ring2 = circle(center, CX, ICY, 238, WHITE, 1, 3)
+        local r2s = new("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 1, Parent = ring2 })
+        local r2g = new("UIGradient", { Transparency = ns(0, 0.1, 0.12, 1, 0.5, 1, 0.62, 0.1, 0.74, 1, 1, 1), Parent = r2s })
+        local orbit = {}
+        for i, d in ipairs({ 6, 5, 4, 3 }) do orbit[i] = circle(center, CX, ICY, d, WHITE, 1, 6) end
+        local iconCG = z(new("CanvasGroup", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(CX, ICY), Size = UDim2.fromOffset(ICON, ICON),
+            BackgroundColor3 = Color3.fromRGB(8, 8, 11), BackgroundTransparency = 0, BorderSizePixel = 0, GroupTransparency = 1, Parent = center }, { corner(30) }), 7)
+        local iScale = new("UIScale", { Scale = 0.35, Parent = iconCG })
+        local logoId = State.logoAsset -- set where the dock logo is built
+        if logoId then
+            new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Image = logoId, ScaleType = Enum.ScaleType.Crop, ZIndex = 107, Parent = iconCG })
+        else -- executor can't load custom images: draw a simple crystal terminal instead
+            new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = ">_", TextColor3 = WHITE, TextSize = 52, Font = Enum.Font.Code, ZIndex = 107, Parent = iconCG })
+        end
+        new("Frame", { Name = "Rim", Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 1, ZIndex = 109, Parent = iconCG },
+            { corner(29), new("UIStroke", { Color = WHITE, Thickness = 1.2, Transparency = 0.45 }) })
+        local sweep = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(-80, ICON / 2), Size = UDim2.fromOffset(44, ICON * 1.7), Rotation = 20,
+            BackgroundColor3 = WHITE, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 108, Parent = iconCG }, { new("UIGradient", { Transparency = ns(0, 1, 0.5, 0.62, 1, 1) }) })
+
+        ------------------------------------------------------------ title: letters decode out of noise
+        local TITLE, TSZ, GAP = "HEADLESS HUB", 56, 3
+        local widths, total = {}, 0
+        for i = 1, #TITLE do
+            local ch = TITLE:sub(i, i)
+            widths[i] = ch == " " and TSZ * 0.34 or math.max(measure(ch, TSZ, Enum.Font.GothamBlack), TSZ * 0.4)
+            total = total + widths[i] + GAP
+        end
+        total = total - GAP
+        local TY = 198
+        local letters = {}
+        local lx = (W0 - total) / 2
+        for i = 1, #TITLE do
+            local ch = TITLE:sub(i, i)
+            local a = (i - 1) / (#TITLE - 1)
+            local col = WHITE:Lerp(Color3.fromRGB(160, 165, 182), a * 0.85)
+            local cell = box(center, UDim2.fromOffset(lx, TY), widths[i], 64, WHITE, 1, 7)
+            local l = L(cell, ch == " " and "" or "#", TSZ, DIM, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }, 8)
+            local st = new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 1, Parent = l })
+            letters[i] = { l = l, st = st, ch = ch, col = col, a = a, cell = cell, locked = false }
+            lx = lx + widths[i] + GAP
+        end
+        local tagText = spaced("crystal terminal")
+        local tagW = measure(tagText, 11, Enum.Font.GothamBold)
+        local tag = L(center, tagText, 11, DIM, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 272), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center }, 8)
+        local tagL = box(center, UDim2.fromOffset(CX - tagW / 2 - 18 - 90, 280), 90, 1, WHITE, 1, 8, { new("UIGradient", { Transparency = ns(0, 1, 1, 0.45) }) })
+        local tagR = box(center, UDim2.fromOffset(CX + tagW / 2 + 18, 280), 90, 1, WHITE, 1, 8, { new("UIGradient", { Transparency = ns(0, 0.45, 1, 1) }) })
+
+        ------------------------------------------------------------ terminal boot log
+        local LOGX, LOGW, LOGY, LH = 110, 420, 314, 18
+        local STEPS = { "mount crystal core", "load " .. #Commands .. " commands", "link hub network", "sync nametags + presence", "compile glass interface", "all systems ready" }
+        local rows = {}
+        for i, s in ipairs(STEPS) do
+            local y = LOGY + (i - 1) * LH
+            rows[i] = {
+                arrow = L(center, ">", 12, DIM, Enum.Font.Code, { Position = UDim2.fromOffset(LOGX, y), Size = UDim2.fromOffset(14, LH), TextYAlignment = Enum.TextYAlignment.Center }, 9),
+                text = L(center, "", 12, SOFT, Enum.Font.Code, { Position = UDim2.fromOffset(LOGX + 18, y), Size = UDim2.fromOffset(LOGW - 80, LH), TextYAlignment = Enum.TextYAlignment.Center }, 9),
+                ok = L(center, "[ OK ]", 12, WHITE, Enum.Font.Code, { Position = UDim2.fromOffset(LOGX + LOGW - 60, y), Size = UDim2.fromOffset(60, LH), TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Center }, 9),
+            }
+        end
+        local function typeRow(i)
+            local r = rows[i]
+            tw(r.arrow, 0.15, { TextTransparency = 0 })
+            r.text.TextTransparency = 0.05
+            task.spawn(function()
+                local s = STEPS[i]
+                for n = 1, #s do
+                    if done then break end
+                    r.text.Text = s:sub(1, n) .. (n < #s and "_" or "")
+                    if n % 3 == 0 then play("type") end
+                    task.wait(0.014)
+                end
+                r.text.Text = s
+            end)
+        end
+        local function okRow(i)
+            local r = rows[i]
+            tw(r.ok, 0.25, { TextTransparency = 0 })
+            tw(r.arrow, 0.25, { TextColor3 = WHITE })
+            tw(r.text, 0.25, { TextColor3 = i == #STEPS and WHITE or DIM })
+        end
+
+        ------------------------------------------------------------ progress line + status
+        local PY = 440
+        local track = box(center, UDim2.fromOffset(LOGX, PY), LOGW, 2, Color3.fromRGB(34, 35, 44), 1, 8, { corner(1) })
+        local fill = box(track, UDim2.fromOffset(0, 0), 0, 2, WHITE, 1, 9, { corner(1), new("UIGradient", { Color = ColorSequence.new(DIM, WHITE) }) })
+        fill.Size = UDim2.fromScale(0, 1)
+        local headGlow = circle(track, 0, 1, 22, ACC, 1, 9)
+        local head = circle(track, 0, 1, 6, WHITE, 1, 10)
+        local status = L(center, "STARTING", 10, DIM, Enum.Font.Code, { Position = UDim2.fromOffset(LOGX, PY + 12), Size = UDim2.fromOffset(300, 14) }, 9)
+        local pct = L(center, "0%", 10, WHITE, Enum.Font.Code, { Position = UDim2.fromOffset(LOGX + LOGW - 100, PY + 12), Size = UDim2.fromOffset(100, 14), TextXAlignment = Enum.TextXAlignment.Right }, 9)
+
+        ------------------------------------------------------------ season countdown (only with the Season theme)
+        local function today()
+            local ok, t = pcall(function() return DateTime.now():ToLocalTime() end)
+            if ok and t then return t.Year, t.Month, t.Day end
+            local d = os.date("*t") return d.year, d.month, d.day
+        end
+        local function at(y, m, d)
+            local ok, ts = pcall(function() return DateTime.fromLocalTime(y, m, d, 0, 0, 0).UnixTimestamp end)
+            return ok and ts or os.time({ year = y, month = m, day = d, hour = 0 })
+        end
+        local function eventDay(y)
+            if SZN.thanksgiving then
+                for d = 22, 28 do if os.date("*t", at(y, 11, d) + 43200).wday == 5 then return 11, d end end
+                return 11, 26
+            end
+            return SZN.month, SZN.day
+        end
+        local hasCount = (SZN.month ~= nil or SZN.thanksgiving == true) and not SZN.off
+        local isEvent, target = false, 0
+        if hasCount then
+            local Y, M, D = today()
+            local em, ed = eventDay(Y)
+            isEvent = M == em and D == ed
+            if M > em or (M == em and D > ed) then em, ed = eventDay(Y + 1) target = at(Y + 1, em, ed) else target = at(Y, em, ed) end
+        end
+        local cd = L(center, "", 11, SOFT, Enum.Font.Code, { Position = UDim2.fromOffset(0, 486), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center }, 9)
+        local function tickCountdown()
+            if not hasCount then return end
+            if isEvent then cd.Text = ("IT'S %s!"):format(SZN.event:upper()) return end
+            local left = math.max(0, target - os.time())
+            cd.Text = ("%d DAYS  %02d:%02d:%02d  UNTIL %s"):format(math.floor(left / 86400), math.floor(left / 3600) % 24, math.floor(left / 60) % 60, left % 60, SZN.event:upper())
+        end
+        tickCountdown()
+
+        ------------------------------------------------------------ one-shot effects
+        local function shock(d0, d1, t, tr)
+            local c = circle(center, CX, ICY, d0, WHITE, 1, 4)
+            local s = new("UIStroke", { Color = WHITE, Thickness = 2, Transparency = tr or 0.35, Parent = c })
+            tw(c, t, { Size = UDim2.fromOffset(d1, d1) }, Enum.EasingStyle.Quint)
+            tw(s, t, { Transparency = 1, Thickness = 0.5 }, Enum.EasingStyle.Quad)
+            task.delay(t + 0.05, function() c:Destroy() end)
+        end
+        local flashF = z(new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, Parent = root }), 20)
+
+        ------------------------------------------------------------ per-frame animation (loader only lives a few seconds)
+        local t0 = tick()
+        local progress, shownProg = 0, 0
+        conns[#conns + 1] = RunService.RenderStepped:Connect(function(dt)
+            local t = tick() - t0
+            for i, g in ipairs(glows) do local d = GD[i] * (1 + math.sin(t * 0.9 + i) * 0.015) g.Size = UDim2.fromOffset(d, d) end
+            for i, r in ipairs(rays) do r.Rotation = (i - 1) * 60 + t * 3.5 end
+            for _, d in ipairs(dust) do
+                d.y = d.y - d.v * dt
+                if d.y < -0.02 then d.y = 1.02 d.x = math.random() end
+                d.f.Position = UDim2.fromScale(d.x + math.sin(t * 0.6 + d.w) * 0.004, d.y)
+            end
+            for _, f in ipairs(flakes) do
+                f.y = f.y + f.v * dt
+                if f.y > 1.04 then f.y = -0.04 f.x = math.random() end
+                f.f.Position = UDim2.fromScale(f.x + math.sin(t * 0.9 + f.w) * 0.01, f.y)
+            end
+            if shown then
+                local sy = ((t * 0.3) % 1.5) - 0.25
+                scanLine.Position = UDim2.fromScale(0, sy)
+                scanTrail.Position = UDim2.fromScale(0, sy)
+                -- slow silver shimmer travelling over the finished title
+                local sp = (t * 0.55) % 2.2 - 0.6
+                for _, l in ipairs(letters) do
+                    if l.locked then l.l.TextColor3 = l.col:Lerp(WHITE, math.max(0, 1 - math.abs(l.a - sp) / 0.2)) end
+                end
+            end
+            r1g.Rotation = t * 70
+            r2g.Rotation = -t * 45
+            for i, o in ipairs(orbit) do
+                local ang = t * 1.9 - (i - 1) * 0.16
+                o.Position = UDim2.fromOffset(CX + math.cos(ang) * 95, ICY + math.sin(ang) * 95)
+            end
+            local ph = (t % 3.4) / 1.1
+            sweep.Position = UDim2.fromOffset(ph < 1 and (-50 + ph * (ICON + 100)) or -100, ICON / 2)
+            shownProg = shownProg + (progress - shownProg) * math.clamp(dt * 7, 0, 1)
+            fill.Size = UDim2.fromScale(shownProg, 1)
+            head.Position = UDim2.new(shownProg, 0, 0, 1)
+            headGlow.Position = head.Position
         end)
-    end
-    task.delay(1.1, function() tw(titleGlow, 0.8, { BackgroundTransparency = 0.9 }) end)
-    task.wait(1.0)
-    shown = true
-    task.spawn(function() -- typewriter greeting
-        local msg = SZN.greet .. ", " .. LP.DisplayName .. "!"
-        hello.TextTransparency = 0
-        for i = 1, #msg do if done then return end hello.Text = msg:sub(1, i) if i % 2 == 0 then play("type") end task.wait(0.035) end
-    end)
-    tw(cdTitle, 0.6, { TextTransparency = 0 })
-    for i, c in ipairs(cards) do
-        c.c.Position = c.c.Position + UDim2.fromOffset(0, 24)
-        task.delay(0.1 + i * 0.09, function()
+
+        ------------------------------------------------------------ finish
+        local function finish()
             if done then return end
-            tw(c.c, 0.6, { BackgroundTransparency = 0.15, Position = c.c.Position - UDim2.fromOffset(0, 24) }, Enum.EasingStyle.Back)
-            tw(c.st, 0.6, { Transparency = 0.4 })
-            tw(c.stripe, 0.6, { BackgroundTransparency = 0 })
-            tw(c.num, 0.6, { TextTransparency = 0 })
-            tw(c.u, 0.6, { TextTransparency = 0 })
-        end)
-    end
-    task.spawn(function() while not done do tickCountdown() task.wait(0.25) end end)
-    task.delay(0.5, function()
-        if done then return end
-        tw(track, 0.5, { BackgroundTransparency = 0 }) tw(fill, 0.5, { BackgroundTransparency = 0 }) tw(shine, 0.5, { BackgroundTransparency = 0.75 })
+            done = true
+            State.loaderDone = true
+            play("open")
+            tw(csc, 0.8, { Scale = csc.Scale * 1.1 }, Enum.EasingStyle.Quint)
+            tw(iScale, 0.8, { Scale = 1.25 }, Enum.EasingStyle.Quint)
+            for _, d in ipairs(root:GetDescendants()) do
+                if d:IsA("GuiObject") then
+                    local props = { BackgroundTransparency = 1 }
+                    if d:IsA("TextLabel") or d:IsA("TextButton") then props.TextTransparency = 1 end
+                    if d:IsA("ImageLabel") then props.ImageTransparency = 1 end
+                    if d:IsA("CanvasGroup") then props.GroupTransparency = 1 end
+                    tw(d, 0.7, props, Enum.EasingStyle.Sine)
+                elseif d:IsA("UIStroke") then tw(d, 0.7, { Transparency = 1 }, Enum.EasingStyle.Sine) end
+            end
+            tw(root, 0.9, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+            shock(ICON, 900, 0.9, 0.5)
+            tw(flashF, 0.12, { BackgroundTransparency = 0.8 }, Enum.EasingStyle.Sine)
+            task.delay(0.14, function() tw(flashF, 0.6, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine) end)
+            task.delay(1.0, function()
+                for _, c in ipairs(conns) do c:Disconnect() end
+                root:Destroy()
+                running = false
+                State.introRunning = false
+            end)
+        end
+        root.MouseButton1Click:Connect(function() if shown then finish() end end)
+        conns[#conns + 1] = UIS.InputBegan:Connect(function(i) if shown and (i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.Return) then finish() end end)
+
+        ------------------------------------------------------------ choreography
+        tw(root, 0.5, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine)
+        for i, g in ipairs(glows) do tw(g, 1.6, { BackgroundTransparency = 0.975 }, Enum.EasingStyle.Sine) end
+        for _, r in ipairs(rays) do tw(r, 1.8, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine) end
+        for _, d in ipairs(dust) do tw(d.f, 1.5, { BackgroundTransparency = d.a }, Enum.EasingStyle.Sine) end
+        for _, f in ipairs(flakes) do tw(f.f, 1.5, { BackgroundTransparency = f.a }, Enum.EasingStyle.Sine) end
+        for i, b in ipairs(brackets) do task.delay(0.1 + (i - 1) // 2 * 0.08, function() tw(b, 0.7, { BackgroundTransparency = 0.55 }) end) end
+        for _, h in ipairs({ hudTL, hudTR, hudBL }) do tw(h, 0.8, { TextTransparency = 0.15 }) end
+        task.wait(0.5)
+        -- 1) the crystal terminal appears with a shockwave
+        play("open")
+        shock(ICON, 760, 1.1, 0.3)
+        tw(flashF, 0.1, { BackgroundTransparency = 0.88 }, Enum.EasingStyle.Sine)
+        task.delay(0.12, function() tw(flashF, 0.5, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine) end)
+        tw(iconCG, 0.7, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
+        tw(iScale, 0.95, { Scale = 1 }, Enum.EasingStyle.Back)
+        task.delay(0.45, function() tw(r1s, 0.8, { Transparency = 0.2 }) tw(r2s, 0.8, { Transparency = 0.45 }) for i, o in ipairs(orbit) do tw(o, 0.6, { BackgroundTransparency = (i - 1) * 0.22 }) end end)
+        task.wait(0.55)
+        -- 2) the title decodes letter by letter
+        for i, l in ipairs(letters) do
+            task.delay((i - 1) * 0.075, function()
+                if l.ch ~= " " then
+                    l.l.TextTransparency = 0.35
+                    for _ = 1, 6 do
+                        if done then break end
+                        local r = math.random(1, #GLYPHS)
+                        l.l.Text = GLYPHS:sub(r, r)
+                        task.wait(0.045)
+                    end
+                end
+                l.l.Text = l.ch
+                l.l.TextColor3 = WHITE
+                l.locked = true
+                tw(l.l, 0.45, { TextTransparency = 0 })
+                tw(l.st, 0.2, { Transparency = 0.55 })
+                task.delay(0.2, function() tw(l.st, 0.8, { Transparency = 0.9 }) end)
+                if l.ch ~= " " and not done then play("hover") end
+            end)
+        end
+        task.wait(#TITLE * 0.075 + 0.55)
+        shown = true
+        tw(tag, 0.7, { TextTransparency = 0 })
+        tw(tagL, 0.7, { BackgroundTransparency = 0 })
+        tw(tagR, 0.7, { BackgroundTransparency = 0 })
+        tw(scanLine, 0.6, { BackgroundTransparency = 0 }) tw(scanTrail, 0.6, { BackgroundTransparency = 0 })
+        tw(track, 0.5, { BackgroundTransparency = 0 }) tw(fill, 0.5, { BackgroundTransparency = 0 })
+        tw(head, 0.5, { BackgroundTransparency = 0 }) tw(headGlow, 0.5, { BackgroundTransparency = 0.78 })
         tw(status, 0.5, { TextTransparency = 0 }) tw(pct, 0.5, { TextTransparency = 0 })
-        if State.introSong then
-            tw(songChip, 0.5, { BackgroundTransparency = 0.2 }) tw(songT, 0.5, { TextTransparency = 0 })
-            for _, e in ipairs(eq) do tw(e, 0.5, { BackgroundTransparency = 0 }) end
-        end
-        tw(skip, 0.8, { TextTransparency = 0 })
-    end)
-    local STEPS = { SZN.steps[1], "Loading " .. #Commands .. " commands...", "Finding hub users..." }
-    for i = 2, #SZN.steps do STEPS[#STEPS + 1] = SZN.steps[i] end
-    STEPS[#STEPS + 1] = "Ready!"
-    for i, s in ipairs(STEPS) do
-        if done then break end
-        status.Text = s
-        local target_ = i / #STEPS
-        local from = progress
-        for k = 1, 10 do
+        tw(skip, 0.8, { TextTransparency = 0.15 })
+        if hasCount then tw(cd, 0.8, { TextTransparency = 0 }) task.spawn(function() while not done do tickCountdown() task.wait(0.5) end end) end
+        -- 3) boot log, one line per stage, progress line follows
+        for i = 1, #STEPS do
             if done then break end
-            progress = from + (target_ - from) * (k / 10)
-            pct.Text = math.floor(progress * 100 + 0.5) .. "%"
-            task.wait(0.06)
+            typeRow(i)
+            status.Text = spaced(STEPS[i])
+            local from, to = progress, i / #STEPS
+            for k = 1, 7 do
+                if done then break end
+                progress = from + (to - from) * (k / 7)
+                pct.Text = math.floor(progress * 100 + 0.5) .. "%"
+                task.wait(0.055)
+            end
+            okRow(i)
+            task.wait(0.07)
         end
-        task.wait(0.12)
+        if not done then
+            status.Text = replay and "WELCOME BACK" or (SZN.off and "WELCOME" or (SZN.greet:upper()))
+            status.TextColor3 = WHITE
+            shock(ICON, 520, 0.9, 0.55)
+            task.wait(1.0)
+        end
+        finish()
+        if not replay then task.wait(0.5) end
     end
-    if not done then
-        status.Text = isXmas and (SZN.greet .. "!") or (hasCount and ("Ready! See you on " .. SZN.event) or "Ready!")
-        task.wait(1.1)
-    end
-    finish()
-    task.wait(0.5)
+    State.playIntro = function() if running then return end task.spawn(runIntro, true) end
+    runIntro(false)
 end
 else
 do
@@ -14257,7 +14416,7 @@ task.delay(0.25, function()
     end
 end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
-notify("🎄 Headless Hub v13.3 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar", 5)
+notify("Headless Hub v14 loaded", "Press " .. Saved.key .. " to hide · ; for Quick Bar · try !cinema, !hud, !intro", 6)
 Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
