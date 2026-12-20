@@ -12684,7 +12684,6 @@ Saved.maxFps = nil
 -- Each step reports its own failure (download vs compile vs run) in a toast and the console; the two parts are independent.
 do
     
-    local ANTI_URL = "https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"
     local function antiFetch(url) -- body | nil, reason
         local errs = {}
         local function try(label, f)
@@ -12790,7 +12789,7 @@ end
 
 if not micmutebutton then return print("Mic button not found") end
 
-startergui:SetCore("SendNotification", {Title = "created by masklol,dm me for issue", Text = "Unmute to continue.", Duration = 5})
+startergui:SetCore("SendNotification", {Title = "created by Trey,dm me for issue", Text = "Unmute to continue.", Duration = 5})
 
 repeat task.wait(2) until geticonlabel().Image ~= mutedimage
 
@@ -12833,9 +12832,8 @@ if micmutebutton and unibarcontainer then
         end
     end)
 end
-            
-        
 
+    
 -- SOLO MODE (!solo): hides every other player for you only (characters, accessories, their sounds/voice, overhead names, hub nametags and chat bubbles); players who join or respawn stay hidden. Run again to restore.
 do
     local S = { on = false, set = {} }
