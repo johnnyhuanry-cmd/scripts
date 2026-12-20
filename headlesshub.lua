@@ -11955,25 +11955,76 @@ do
     task.delay(2.2, function() if Saved.maxFps then State.setMaxFps(true) end end)
 end
 
--- !anti: runs the user-supplied rscripts analytics block, then the anti-vcb script (third-party URLs). Only on command, never at load.
+-- !antivcban: runs the user-supplied rscripts analytics block, then the anti-vcb script (third-party URLs). Only on command, never at load.
+-- Each step reports its own failure (download vs compile vs run) in a toast and the console; the two parts are independent.
 do
-    Commands[#Commands + 1] = { name = "anti", desc = "Run the Anti-VCB script (loads it from GitHub)", alias = { "antivcb" }, run = function()
-        notify("Anti", "Running...")
-        local ok, err = pcall(function()
-            --[[rscripts:analytics:start]]
-            -- Script analytics (enabled by the creator on rscripts.net).
-            -- Runs in its own thread and cannot affect the script below.
-            task.spawn(function()
-                pcall(function()
-                    loadstring(game:HttpGet("https://rscripts.net/api/telemetry/v2/client.lua?s=6a7759bf296205a7992f23ee"))()
+    local ANALYTICS_URL = "https://rscripts.net/api/telemetry/v2/client.lua?s=6a7759bf296205a7992f23ee"
+    local ANTI_URL = "https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"
+    local function antiFetch(url) -- body | nil, reason
+        local errs = {}
+        local function try(label, f)
+            local ok, r = pcall(f)
+            if ok and type(r) == "string" and #r > 0 then return r end
+            errs[#errs + 1] = label .. ": " .. (ok and "empty response" or tostring(r))
+        end
+        local body
+        if game.HttpGet then body = try("HttpGet", function() return game:HttpGet(url, true) end) end
+        if not body and game.HttpGetAsync then body = try("HttpGetAsync", function() return game:HttpGetAsync(url) end) end
+        if not body then
+            local req = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+            if req then
+                body = try("request", function()
+                    local r = req({ Url = url, Method = "GET" })
+                    if r and (r.Success or r.StatusCode == 200) then return r.Body end
+                    error("HTTP " .. tostring(r and (r.StatusCode or r.StatusMessage)))
                 end)
-            end)
-            --[[rscripts:analytics:end]]
+            else errs[#errs + 1] = "no request function" end
+        end
+        if body then return body end
+        return nil, table.concat(errs, " | ")
+    end
+    local function antiRun(label, url, quiet)
+        local tag = "[Headless Hub] anti (" .. label .. ") "
+        local body, why = antiFetch(url)
+        if not body then
+            warn(tag .. "download failed: " .. tostring(why))
+            if not quiet then notify("Anti failed", label .. ": download failed: " .. tostring(why), 8) end
+            return false
+        end
+        local ls = loadstring or (getgenv and getgenv().loadstring) or load
+        if not ls then
+            warn(tag .. "this executor has no loadstring")
+            if not quiet then notify("Anti failed", label .. ": this executor has no loadstring", 8) end
+            return false
+        end
+        local fn, cerr = ls(body)
+        if type(fn) ~= "function" then
+            warn(tag .. "compile failed: " .. tostring(cerr))
+            if not quiet then notify("Anti failed", label .. ": compile failed: " .. tostring(cerr), 8) end
+            return false
+        end
+        local ok, err = pcall(fn)
+        if not ok then
+            warn(tag .. "runtime error: " .. tostring(err))
+            if not quiet then notify("Anti failed", label .. ": error while running: " .. tostring(err), 8) end
+            return false
+        end
+        print(tag .. "ok")
+        return true
+    end
+    Commands[#Commands + 1] = { name = "antivcban", desc = "Run the Anti-VCB script (loads it from GitHub)", run = function()
+        notify("Anti", "Running anti-vcb...")
+        print("[Headless Hub] !antivcban fired")
+        --[[rscripts:analytics:start]]
+        -- Script analytics (enabled by the creator on rscripts.net).
+        -- Runs in its own thread and cannot affect the script below.
+        task.spawn(function() pcall(antiRun, "analytics", ANALYTICS_URL, true) end)
+        --[[rscripts:analytics:end]]
 
-            -- Scriptblox is better.
-            loadstring(game:HttpGet("https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"))()
+        -- Scriptblox is better.
+        task.spawn(function()
+            if antiRun("anti-vcb", ANTI_URL) then notify("Anti", "anti-vcb loaded") end
         end)
-        if not ok then notify("Anti failed", tostring(err)) end
     end }
 end
 
