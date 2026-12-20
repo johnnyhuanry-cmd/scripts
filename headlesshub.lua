@@ -412,7 +412,45 @@ local Mouse = LP:GetMouse()
 
 ------------------------------------------------------------------ bookkeeping
 local Conns, Cleanups = {}, {}
-local function bind(sig, fn) local c = sig:Connect(fn) Conns[#Conns + 1] = c return c end
+-- PROFILING: every per-frame connection made through bind() is labelled for the MicroProfiler (Ctrl+F6 -> search "HH:") and timed for the !perf monitor.
+-- PF.names[line] = { name, group } is filled at the very end of the file; PF.off[group] = true lets !perf switch a whole group off.
+local PF = { recs = {}, off = {}, on = false, names = {} }
+PF.t0, PF.kb0 = os.clock(), collectgarbage("count")
+-- load-time bisect: set getgenv().HH_SKIP = { troll = true, aim = true, ... } BEFORE running the hub to skip whole sections (see fps-test.lua)
+function PF.skip(k) local t = ENV.HH_SKIP return type(t) == "table" and t[k] == true end
+PF.names = {[1161]={"active-effects-dots","toasts"},[1491]={"fps-counter","core"},[1504]={"noclip","features"},[1537]={"fly","features"},[1610]={"player-stats","features"},[1711]={"hidden-players","features"},[1809]={"esp","features"},[1834]={"fullbright","features"},[1997]={"shader-sun","shaders"},[2137]={"dock-logo-halo","dock"},[2154]={"dock-logo-spin","dock"},[2199]={"glow-border-sync","glowborder"},[2228]={"motes","panel"},[2264]={"panel-blobs","panel"},[2288]={"panel-xmas-lights","lights"},[2340]={"panel-footer-pulse","panel"},[2589]={"dock-layout","dock"},[2756]={"dock-xmas-lights","lights"},[2864]={"shader-window","windows"},[2938]={"shader-orbs","windows"},[3339]={"attach-loop","features"},[4801]={"fx-loop","commands"},[4952]={"loop-commands","commands"},[5995]={"search-list","search"},[6680]={"troll-window","windows"},[7101]={"window-blob","windows"},[7175]={"reanim","reanim"},[7354]={"window-blob","windows"},[7559]={"reanim-keyframes","reanim"},[7862]={"window-blob","windows"},[8014]={"music-bars","music"},[9520]={"antivoid","features"},[9628]={"cursor-trail","effects"},[9664]={"snow","snow"},[10618]={"window-rim-spin","windows"},[11054]={"misc-window-spin","windows"},[11261]={"cine-orbit","effects"},[11355]={"footstep-puffs","effects"},[11612]={"newyear-anim","windows"},[12284]={"nametag-poll","nametags"},[12324]={"nametag-anim","nametags"},[12871]={"nametag-studio","nametags"}} --NAMES
+local PF_BEGIN = (debug and debug.profilebegin) or function() end
+local PF_END = (debug and debug.profileend) or function() end
+local function bind(sig, fn)
+    local line = 0
+    pcall(function() line = debug.info(fn, "l") or 0 end)
+    local rec = PF.recs[line]
+    if not rec then rec = { line = line, t = 0, calls = 0, group = "other", name = "L" .. line } PF.recs[line] = rec end
+    local named = false
+    local c = sig:Connect(function(...)
+        if not named then
+            named = true
+            local nm = PF.names[line]
+            if nm then rec.name, rec.group = nm[1], nm[2] end
+        end
+        if PF.off[rec.group] then return end
+        PF_BEGIN("HH:" .. rec.name)
+        if PF.on then
+            local t0 = os.clock()
+            local ok, err = pcall(fn, ...)
+            rec.t = rec.t + (os.clock() - t0)
+            rec.calls = rec.calls + 1
+            PF_END()
+            if not ok and not rec.err then rec.err = true warn("[HeadlessHub] " .. rec.name .. " error: " .. tostring(err)) end
+        else
+            local ok, err = pcall(fn, ...)
+            PF_END()
+            if not ok and not rec.err then rec.err = true warn("[HeadlessHub] " .. rec.name .. " error: " .. tostring(err)) end
+        end
+    end)
+    Conns[#Conns + 1] = c
+    return c
+end
 local function onCleanup(fn) Cleanups[#Cleanups + 1] = fn end
 
 ------------------------------------------------------------------ save data
@@ -441,16 +479,16 @@ end
 
 ------------------------------------------------------------------ theme
 local Theme = {
-    Bg     = Color3.fromRGB(13, 13, 16),
-    Bar    = Color3.fromRGB(17, 17, 21),
-    Card   = Color3.fromRGB(23, 23, 28),
-    Card2  = Color3.fromRGB(32, 32, 39),
-    Stroke = Color3.fromRGB(50, 50, 60),
-    Text   = Color3.fromRGB(236, 236, 242),
-    Sub    = Color3.fromRGB(148, 148, 160),
-    Icon   = Color3.fromRGB(222, 222, 230),
-    Good   = Color3.fromRGB(70, 200, 125),
-    Bad    = Color3.fromRGB(230, 75, 85),
+    Bg     = Color3.fromRGB(11, 12, 18),
+    Bar    = Color3.fromRGB(15, 16, 23),
+    Card   = Color3.fromRGB(21, 22, 31),
+    Card2  = Color3.fromRGB(31, 32, 44),
+    Stroke = Color3.fromRGB(44, 46, 62),
+    Text   = Color3.fromRGB(242, 243, 250),
+    Sub    = Color3.fromRGB(140, 145, 168),
+    Icon   = Color3.fromRGB(226, 228, 238),
+    Good   = Color3.fromRGB(60, 210, 140),
+    Bad    = Color3.fromRGB(240, 82, 98),
 }
 -- { name, colour, second colour for the fading borders }. #1 is always the current SEASON (set by the owner above).
 local ACCENTS = {
@@ -472,6 +510,7 @@ Theme.Accent = ACCENTS[Saved.accent][2]
 Theme.Green = Color3.fromRGB(40, 170, 90)
 Theme.Gold = Color3.fromRGB(255, 200, 70)
 local AccentHooks = {}
+local function PERF() return Saved.perfMode ~= false end -- Performance mode (default ON): static glass shimmer, slower ambient animations
 local function onAccent(fn) AccentHooks[#AccentHooks + 1] = fn pcall(fn, Theme.Accent) end
 local function setAccent(i)
     if not ACCENTS[i] then i = 1 end
@@ -675,47 +714,49 @@ State.UI_SOUNDS = {
         SNAP   = { "rbxasset://sounds/snap.wav", "rbxasset://sounds/snap.mp3" },
     },
     cues = {
-        -- buttons: three soft "creamy" variants, one is picked at random each press (never the same twice in a row)
-        btnA     = { src = "BUTTON", vol = 0.42, pitch = 1.0 },
-        btnB     = { src = "SWITCH", vol = 0.38, pitch = 0.95 },
-        btnC     = { src = "SNAP",   vol = 0.34, pitch = 1.15 },
-        thock    = { src = "TICK",   vol = 0.5,  pitch = 0.55 },   -- the low, round bottom of every click
-        thock2   = { src = "TICK",   vol = 0.4,  pitch = 0.75 },
-        hover    = { src = "TICK",   vol = 0.12, pitch = 2.1 },
-        hover2   = { src = "TICK",   vol = 0.1,  pitch = 2.4 },
-        -- toggles: a little two-note step up for ON, down for OFF
-        onA      = { src = "TICK",   vol = 0.55, pitch = 1.3 },
-        onB      = { src = "TICK",   vol = 0.5,  pitch = 1.8 },
-        offA     = { src = "TICK",   vol = 0.55, pitch = 1.15 },
-        offB     = { src = "TICK",   vol = 0.5,  pitch = 0.8 },
-        -- tabs: a soft swish-tick
-        tab1     = { src = "SWITCH", vol = 0.34, pitch = 1.25 },
-        tab2     = { src = "BUTTON", vol = 0.3,  pitch = 1.4 },
-        -- sliders: a tiny tick as you drag
-        slide    = { src = "TICK",   vol = 0.16, pitch = 2.0 },
-        -- windows: a soft two-note chime
-        open     = { src = "PING",   vol = 0.18, pitch = 1.6 },
-        open2    = { src = "PING",   vol = 0.14, pitch = 2.1 },
-        close    = { src = "PING",   vol = 0.14, pitch = 1.4 },
-        close2   = { src = "PING",   vol = 0.1,  pitch = 1.0 },
-        type     = { src = "TICK",   vol = 0.32, pitch = 1.75 },
-        typelow  = { src = "TICK",   vol = 0.22, pitch = 0.95 },
-        notify   = { src = "PING",   vol = 0.22, pitch = 1.9 },
-        notify2  = { src = "PING",   vol = 0.18, pitch = 2.5 },
-        warn     = { src = "PING",   vol = 0.26, pitch = 0.9 },
+        -- v3 "crisp click" set: everything is a short, dry click at a different pitch/weight (no more chimes)
+        btnA     = { src = "TICK", vol = 0.5,  pitch = 1.15 },
+        btnB     = { src = "TICK", vol = 0.46, pitch = 1.0 },
+        btnC     = { src = "TICK", vol = 0.44, pitch = 1.3 },
+        thock    = { src = "TICK", vol = 0.3,  pitch = 0.62 },   -- tiny low body under each click
+        thock2   = { src = "TICK", vol = 0.26, pitch = 0.8 },
+        hover    = { src = "TICK", vol = 0.07, pitch = 2.6 },
+        hover2   = { src = "TICK", vol = 0.06, pitch = 2.9 },
+        -- toggles: click up for ON, click down for OFF
+        onA      = { src = "TICK", vol = 0.5,  pitch = 1.25 },
+        onB      = { src = "TICK", vol = 0.42, pitch = 1.75 },
+        offA     = { src = "TICK", vol = 0.5,  pitch = 1.1 },
+        offB     = { src = "TICK", vol = 0.4,  pitch = 0.75 },
+        -- tabs
+        tab1     = { src = "TICK", vol = 0.4,  pitch = 1.5 },
+        tab2     = { src = "TICK", vol = 0.38, pitch = 1.7 },
+        -- sliders
+        slide    = { src = "TICK", vol = 0.12, pitch = 2.3 },
+        -- open / close tab: plain click sounds (was a two-note chime)
+        open     = { src = "TICK", vol = 0.5,  pitch = 1.35 },
+        open2    = { src = "TICK", vol = 0.34, pitch = 1.9 },
+        close    = { src = "TICK", vol = 0.5,  pitch = 1.0 },
+        close2   = { src = "TICK", vol = 0.3,  pitch = 0.7 },
+        type     = { src = "TICK", vol = 0.26, pitch = 2.0 },
+        typelow  = { src = "TICK", vol = 0.16, pitch = 1.1 },
+        -- notifications: a clean soft ping (just one, quieter) and a lower double-tick for warnings
+        notify   = { src = "PING", vol = 0.16, pitch = 2.0 },
+        notify2  = { src = "TICK", vol = 0.2,  pitch = 2.4 },
+        warn     = { src = "PING", vol = 0.2,  pitch = 1.0 },
+        warn2    = { src = "TICK", vol = 0.35, pitch = 0.7 },
     },
     -- layered cues: { cueName, secondsDelay }
     combos = {
-        btnA = { "btnA", "thock" }, btnB = { "btnB", { "thock2", 0.015 } }, btnC = { "btnC", "thock" },
-        on = { "onA", { "onB", 0.05 }, "thock2" }, off = { "offA", { "offB", 0.05 }, "thock2" },
+        btnA = { "btnA", "thock" }, btnB = { "btnB", { "thock2", 0.012 } }, btnC = { "btnC", "thock" },
+        on = { "onA", { "onB", 0.045 } }, off = { "offA", { "offB", 0.045 } },
         tab1 = { "tab1", "thock2" }, tab2 = { "tab2", "thock2" },
-        open = { "open", { "open2", 0.07 } }, close = { "close", { "close2", 0.07 } },
-        type = { "type", "typelow" }, notify = { "notify", { "notify2", 0.09 } },
+        open = { "open", { "open2", 0.05 } }, close = { "close", { "close2", 0.05 } },
+        type = { "type", "typelow" }, notify = { "notify", { "notify2", 0.07 } }, warn = { "warn", { "warn2", 0.09 } },
     },
     -- action -> list of variants to rotate through
     variants = { click = { "btnA", "btnB", "btnC" }, tab = { "tab1", "tab2" }, hover = { "hover", "hover2" } },
     pitch = {},
-    spread = 0.06, -- random pitch wobble so no two clicks sound identical
+    spread = 0.05, -- random pitch wobble so no two clicks sound identical
 }
 local SFX = {}
 local play
@@ -941,55 +982,92 @@ end
 ------------------------------------------------------------------ notifications
 local notify
 do
-local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -80, 1, -16), Size = UDim2.fromOffset(290, 400), -- (-80: clear of the right-side dock)
+local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -80, 1, -18), Size = UDim2.fromOffset(310, 400), -- (-80: clear of the right-side dock)
     BackgroundTransparency = 1, Parent = Gui }, {
-    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local toastN = 0
 local TextSvc = game:GetService("TextService")
 notify = function(title, text, dur)
     toastN = toastN + 1
     title = tostring(title)
-    do local lt = title:lower() play((title:find("⚠", 1, true) or lt:find("fail", 1, true) or lt:find("error", 1, true) or lt:find("denied", 1, true)) and "warn" or "notify") end
+    local lt = title:lower()
+    local bad = title:find("⚠", 1, true) or lt:find("fail", 1, true) or lt:find("error", 1, true) or lt:find("denied", 1, true)
+    play(bad and "warn" or "notify")
     if text ~= nil then text = tostring(text) end
-    -- height follows the real text size, so long messages are never cut off
+    -- liquid glass toast: height follows the real text size, so long messages are never cut off
+    local W, TXW = 310, 310 - 52 - 16
     local th = 14
     if text then
-        pcall(function() th = math.clamp(TextSvc:GetTextSize(text, 12, Enum.Font.Gotham, Vector2.new(258, 1000)).Y, 14, 96) end)
+        pcall(function() th = math.clamp(TextSvc:GetTextSize(text, 12, Enum.Font.Gotham, Vector2.new(TXW, 1000)).Y, 14, 96) end)
     end
-    local h = text and math.max(56, 30 + th + 12) or 42
-    local wrap = new("Frame", { Size = UDim2.fromOffset(290, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
-    local card = new("CanvasGroup", { Size = UDim2.fromOffset(290, h), Position = UDim2.fromOffset(330, 0), GroupTransparency = 1,
-        BackgroundColor3 = Theme.Card, Parent = wrap }, { corner(14) })
-    local pop = new("UIScale", { Scale = 0.94, Parent = card })
-    innerBorder(card, 12, 0.2)
-    local bar = new("Frame", { Size = UDim2.new(0, 3, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = (toastN % 2 == 0) and Theme.Green or Theme.Accent, BorderSizePixel = 0, Parent = card }, { corner(2) })
-    label(card, title, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(22, text and 10 or 0), Size = UDim2.new(1, -32, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd })
+    local h = text and math.max(58, 36 + th + 14) or 44
+    local r = 16
+    local accent = bad and Theme.Bad or Theme.Accent
+    local KP = NumberSequenceKeypoint.new
+    local wrap = new("Frame", { Size = UDim2.fromOffset(W, 0), BackgroundTransparency = 1, LayoutOrder = toastN, Parent = ToastHolder })
+    local card = new("CanvasGroup", { Size = UDim2.fromOffset(W, h), Position = UDim2.fromOffset(70, 0), GroupTransparency = 1,
+        BackgroundColor3 = Color3.fromRGB(34, 36, 50), BackgroundTransparency = 0.16, Parent = wrap }, {
+        corner(r),
+        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 176, 204)),
+            Transparency = NumberSequence.new({ KP(0, 0), KP(1, 0.1) }) }), -- frosted: lighter on top, deeper at the bottom
+    })
+    local pop = new("UIScale", { Scale = 0.9, Parent = card })
+    -- soft accent wash coming in from the left edge
+    new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = accent, BorderSizePixel = 0, ZIndex = 2, Parent = card },
+        { new("UIGradient", { Rotation = 0, Transparency = NumberSequence.new({ KP(0, 0.72), KP(0.55, 0.95), KP(1, 1) }) }) })
+    -- specular highlight along the top edge
+    new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 1), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 6, Parent = card },
+        { new("UIGradient", { Transparency = NumberSequence.new({ KP(0, 1), KP(0.5, 0), KP(1, 1) }) }) })
+    -- soft inner highlight over the upper half
+    new("Frame", { Size = UDim2.new(1, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 2, Parent = card },
+        { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ KP(0, 0.88), KP(1, 1) }) }) })
+    -- bright gradient rim
+    local rim = innerBorder(card, r, 0)
+    local rs = rim:FindFirstChildOfClass("UIStroke")
+    rs.Color = Color3.new(1, 1, 1)
+    new("UIGradient", { Rotation = 60, Transparency = NumberSequence.new({ KP(0, 0.15), KP(0.4, 0.78), KP(0.7, 0.82), KP(1, 0.4) }), Parent = rs })
+    -- glowing status dot (halo behind a bright core)
+    local cy = h / 2
+    new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, cy), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = accent,
+        BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 4, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local halo = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, cy), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = accent,
+        BackgroundTransparency = 0.62, BorderSizePixel = 0, ZIndex = 4, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+    local core = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, cy), Size = UDim2.fromOffset(9, 9), BackgroundColor3 = accent,
+        BorderSizePixel = 0, ZIndex = 5, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 225)), Transparency = NumberSequence.new(0.1) }) })
+    tw(halo, 0.9, { Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quint) -- one soft pulse on arrival
+    label(card, title, 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, text and 10 or 0), Size = UDim2.new(1, -52 - 14, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5 })
     if text then
-        label(card, text, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(22, 30), Size = UDim2.new(1, -32, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+        label(card, text, 12, Color3.fromRGB(176, 181, 204), Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - 14, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
     end
-    local timer = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.4, BorderSizePixel = 0, Parent = card })
+    -- subtle countdown: thin glowing line along the bottom
+    local timer = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -4), Size = UDim2.new(1, -28, 0, 2), BackgroundColor3 = accent, BackgroundTransparency = 0.45,
+        BorderSizePixel = 0, ZIndex = 6, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        new("UIGradient", { Transparency = NumberSequence.new({ KP(0, 0.5), KP(1, 0) }) }) })
     -- click a notification to dismiss it
     local hit = new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20, AutoButtonColor = false, Parent = card })
     local gone = false
-    local function dismiss(fast)
+    local function dismiss()
         if gone then return end
         gone = true
-        tw(card, 0.35, { Position = UDim2.fromOffset(330, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-        tw(card, 0.3, { GroupTransparency = 1 })
-        task.wait(0.2)
-        tw(wrap, 0.3, { Size = UDim2.fromOffset(290, 0) })
+        tw(card, 0.32, { Position = UDim2.fromOffset(70, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+        tw(card, 0.28, { GroupTransparency = 1 })
+        tw(pop, 0.3, { Scale = 0.94 })
+        task.wait(0.22)
+        tw(wrap, 0.3, { Size = UDim2.fromOffset(W, 0) })
         task.wait(0.32)
         wrap:Destroy()
     end
-    hit.MouseEnter:Connect(function() tw(pop, 0.18, { Scale = 1.02 }) end)
-    hit.MouseLeave:Connect(function() tw(pop, 0.2, { Scale = 1 }) end)
+    hit.MouseEnter:Connect(function() tw(pop, 0.18, { Scale = 1.02 }, Enum.EasingStyle.Back) tw(rs, 0.18, { Thickness = 1.6 }) end)
+    hit.MouseLeave:Connect(function() tw(pop, 0.22, { Scale = 1 }) tw(rs, 0.22, { Thickness = 1 }) end)
     hit.MouseButton1Click:Connect(function() play("close") task.spawn(dismiss) end)
-    tw(wrap, 0.3, { Size = UDim2.fromOffset(290, h) })
-    tw(card, 0.5, { Position = UDim2.fromOffset(0, 0) })
-    tw(card, 0.3, { GroupTransparency = 0 })
+    tw(wrap, 0.35, { Size = UDim2.fromOffset(W, h) }, Enum.EasingStyle.Quint)
+    tw(card, 0.55, { Position = UDim2.fromOffset(0, 0) }, Enum.EasingStyle.Back) -- spring slide-in
+    tw(card, 0.28, { GroupTransparency = 0 })
     tw(pop, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
-    dur = dur or 3.2
+    dur = dur or 3.4
     tw(timer, dur, { Size = UDim2.new(0, 0, 0, 2) }, Enum.EasingStyle.Linear)
     task.delay(dur, function() dismiss() end)
 end
@@ -1079,7 +1157,13 @@ do
         refreshStopAll()
     end
     onAccent(function(a) for _, it in pairs(items) do it.dot.BackgroundColor3 = a end end)
-    bind(RunService.RenderStepped, function()
+    local dotAcc = 0
+    bind(RunService.RenderStepped, function(dt)
+        if true then return end -- LEAN: decorative animation removed
+        if next(items) == nil then return end -- nothing running: no work
+        dotAcc = dotAcc + dt
+        if dotAcc < 0.04 then return end -- 25 Hz is plenty for a slow pulse
+        dotAcc = 0
         local t = (math.sin(tick() * 4) + 1) / 2
         for _, it in pairs(items) do it.dot.BackgroundTransparency = t * 0.6 end
     end)
@@ -1697,29 +1781,39 @@ onAccent(function(a)
         pcall(function() o[1].FillColor = a o[1].OutlineColor = a o[3].TextColor3 = a end)
     end
 end)
-bind(RunService.Heartbeat, function()
-    if not ESP.on then return end
-    local root = getRoot()
-    for plr, o in pairs(ESP.objs) do
-        local tr = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-        local op = ESP.opts
-        local d = (root and tr) and (tr.Position - root.Position).Magnitude or 0
-        local inRange = (op.max or 0) <= 0 or d <= op.max
-        if root and tr and o[3] then o[3].Text = math.floor(d) .. " studs" end
-        pcall(function()
-            o[1].Enabled = inRange and op.glow ~= false
-            o[2].Enabled = inRange and (op.names ~= false or op.dist ~= false or op.hp ~= false)
-            if o[5] then o[5].Visible = op.names ~= false end
-            o[3].Visible = op.dist ~= false
-            if o[6] then o[6].Visible = op.hp ~= false end
-        end)
-        local hm = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
-        if hm and o[4] then
-            local f = math.clamp(hm.Health / math.max(hm.MaxHealth, 1), 0, 1)
+-- ESP refresh: 12 Hz (was every frame), no closures/strings rebuilt unless a value actually changed
+ESP.acc = 0
+function ESP.update(plr, o, root, op)
+    local tr = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+    local d = (root and tr) and (tr.Position - root.Position).Magnitude or 0
+    local inRange = (op.max or 0) <= 0 or d <= op.max
+    local fd = math.floor(d)
+    if root and tr and o[3] and o.fd ~= fd then o.fd = fd o[3].Text = fd .. " studs" end
+    local g, b = inRange and op.glow ~= false, inRange and (op.names ~= false or op.dist ~= false or op.hp ~= false)
+    if o[1].Enabled ~= g then o[1].Enabled = g end
+    if o[2].Enabled ~= b then o[2].Enabled = b end
+    local nv, dv, hv = op.names ~= false, op.dist ~= false, op.hp ~= false
+    if o[5] and o[5].Visible ~= nv then o[5].Visible = nv end
+    if o[3].Visible ~= dv then o[3].Visible = dv end
+    if o[6] and o[6].Visible ~= hv then o[6].Visible = hv end
+    local hm = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+    if hm and o[4] and hv and b then
+        local f = math.floor(math.clamp(hm.Health / math.max(hm.MaxHealth, 1), 0, 1) * 50 + 0.5) / 50
+        if o.hpf ~= f then
+            o.hpf = f
             o[4].Size = UDim2.fromScale(f, 1)
             o[4].BackgroundColor3 = Color3.fromRGB(230, 70, 80):Lerp(Theme.Good, f)
         end
     end
+end
+bind(RunService.Heartbeat, function(dt)
+    if not ESP.on then return end
+    ESP.acc = ESP.acc + dt
+    if ESP.acc < 0.083 then return end
+    ESP.acc = 0
+    local root = getRoot()
+    local op = ESP.opts
+    for plr, o in pairs(ESP.objs) do pcall(ESP.update, plr, o, root, op) end
 end)
 
 -- Fullbright
@@ -1823,6 +1917,10 @@ function Shader.capture()
 end
 function Shader.clearFx()
     for _, o in ipairs(Shader.Made) do pcall(function() o:Destroy() end) end
+    pcall(function() -- safety net: anything of ours that is still around (stale names from an older apply)
+        for _, o in ipairs(Lighting:GetChildren()) do if o.Name:sub(1, 3) == "HH_" and (o:IsA("PostEffect") or o:IsA("Atmosphere") or o:IsA("Sky")) and not o.Name:find("Cam") and not o.Name:find("Cine") and not o.Name:find("Storm") then o:Destroy() end end
+        for _, o in ipairs(workspace.CurrentCamera:GetChildren()) do if o.Name == "HH_Sun" then o:Destroy() end end
+    end)
     Shader.Made = {}
     Shader.FxBase = {}
     Shader.SunParts = nil
@@ -1857,12 +1955,14 @@ function Shader.apply()
     for p, v in pairs(pr.props) do pcall(function() Lighting[p] = v end) end
     if Shader.Time then pcall(function() Lighting.ClockTime = Shader.Time end) end
     for _, f in ipairs(pr.fx) do
+      if not (PERF() and (f[1] == "DepthOfFieldEffect" or f[1] == "SunRaysEffect")) then -- Performance mode: skip the two costliest full-screen passes
         local o = Instance.new(f[1])
         o.Name = "HH_" .. f[1]
         for k, v in pairs(f[2]) do pcall(function() o[k] = v end) end
         o.Parent = Lighting
         table.insert(Shader.Made, o)
         table.insert(Shader.FxBase, { o, f[2] })
+      end
     end
     Shader.scaleFx()
     local sky = Shader.BaseSky and Shader.BaseSky:Clone() or Instance.new("Sky")
@@ -2033,7 +2133,13 @@ do
         end
     end
 end
-bind(RunService.RenderStepped, function()
+local haloAcc = 0
+bind(RunService.RenderStepped, function(dt)
+    if true then return end -- LEAN: decorative animation removed
+    if not SB.Visible then return end -- dock is hidden (K): nothing to animate
+    haloAcc = haloAcc + dt
+    if haloAcc < (PERF() and 0.12 or 0.04) then return end -- 25 Hz (8 Hz in Performance mode)
+    haloAcc = 0
     local t = tick()
     halo.Position = UDim2.fromOffset(19.5, 9.5 + math.sin(t * 2.4) * 1.3)
     haloGlow.BackgroundTransparency = 0.72 + math.sin(t * 2.4) * 0.12
@@ -2044,7 +2150,16 @@ end)
 LogoScale = new("UIScale", { Parent = Logo })
 HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 10), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
 HubVer = label(Side, "v13.3 · new year", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 28), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
-bind(RunService.RenderStepped, function(dt) LogoGrad.Rotation = (LogoGrad.Rotation + dt * 80) % 360 end)
+local logoAcc = 0
+bind(RunService.RenderStepped, function(dt)
+    if true then return end -- LEAN: decorative animation removed
+    logoAcc = logoAcc + dt
+    if logoAcc < (PERF() and 0.12 or 0.04) then return end -- 25 Hz slow spin (8 Hz in Performance mode)
+    local d = logoAcc
+    logoAcc = 0
+    if not SB.Visible then return end
+    LogoGrad.Rotation = (LogoGrad.Rotation + d * 80) % 360
+end)
 end
 
 -- tooltip
@@ -2071,6 +2186,7 @@ end
 
 -- fancy helpers: animated gradient border + floating light motes
 local function glowBorder(target, r, z)
+    do return end -- LEAN: no spinning glow borders
     local g = new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = z, Visible = false, Parent = Gui }, { corner(r + 2) })
     local gs = new("UIScale", { Parent = g })
     local grad = new("UIGradient", { Parent = g, Transparency = NumberSequence.new({
@@ -2079,20 +2195,28 @@ local function glowBorder(target, r, z)
     onAccent(function(a) local e = ACCENTS[Saved.accent] or ACCENTS[1] grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.66, e[3] or Color3.fromRGB(90, 90, 100)), ColorSequenceKeypoint.new(1, a) }) end)
     local ts = target:FindFirstChildOfClass("UIScale")
     local gacc = 0
+    local lAp, lSz, lPs
     bind(RunService.RenderStepped, function(dt)
-        g.Visible = target.Visible
-        if not g.Visible then return end
-        local ap = target.AnchorPoint
-        g.AnchorPoint = ap
-        g.Size = target.Size + UDim2.fromOffset(4, 4)
-        g.Position = target.Position + UDim2.fromOffset((ap.X * 2 - 1) * 2, (ap.Y * 2 - 1) * 2)
-        if ts then gs.Scale = ts.Scale end
-        g.BackgroundTransparency = target:IsA("CanvasGroup") and target.GroupTransparency or 0
+        local vis = target.Visible
+        if g.Visible ~= vis then g.Visible = vis end
+        if not vis then return end
+        -- only touch the glow frame when the window actually changed (was 6 property writes per window per frame)
+        local ap, sz, ps = target.AnchorPoint, target.Size, target.Position
+        if ap ~= lAp or sz ~= lSz or ps ~= lPs then
+            lAp, lSz, lPs = ap, sz, ps
+            g.AnchorPoint = ap
+            g.Size = sz + UDim2.fromOffset(4, 4)
+            g.Position = ps + UDim2.fromOffset((ap.X * 2 - 1) * 2, (ap.Y * 2 - 1) * 2)
+        end
+        if ts and gs.Scale ~= ts.Scale then gs.Scale = ts.Scale end
+        local gt = target:IsA("CanvasGroup") and target.GroupTransparency or 0
+        if g.BackgroundTransparency ~= gt then g.BackgroundTransparency = gt end
         gacc = gacc + dt
-        if gacc >= 0.033 then grad.Rotation = (grad.Rotation + gacc * 70) % 360 gacc = 0 end -- 30 Hz is plenty for a slow spin
+        if not PERF() and gacc >= 0.033 then grad.Rotation = (grad.Rotation + gacc * 70) % 360 gacc = 0 end -- 30 Hz is plenty for a slow spin
     end)
 end
 local function addMotes(parent, height, count)
+    do return end -- LEAN: no floating motes
     local motes = {}
     count = math.min(count, 8)
     local macc = 0
@@ -2102,7 +2226,7 @@ local function addMotes(parent, height, count)
         motes[i] = { f = m, x = math.random(), y = math.random(), s = 0.05 + math.random() * 0.08, p = math.random() * 6.28, sz = 1.5 + math.random() * 2.5 }
     end
     bind(RunService.RenderStepped, function(dt)
-        if not parent.Visible then return end
+        if PERF() or not parent.Visible then return end
         macc = macc + dt
         if macc < 0.033 then return end
         dt, macc = macc, 0
@@ -2119,20 +2243,16 @@ end
 
 -- panel
 local Panel = new("Frame", { ClipsDescendants = true, AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
-    Visible = false, Parent = Gui }, { corner(18) })
+    Visible = false, Parent = Gui }, { corner(22) })
 do -- liquid glass: soft top sheen, a faint diagonal specular streak and a thin gradient rim (all static, no per-frame cost)
     local KP = NumberSequenceKeypoint.new
-    local sheen = new("Frame", { Name = "GlassSheen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = Panel },
-        { corner(18), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ KP(0, 0.9), KP(0.3, 0.96), KP(1, 1) }) }) })
-    local streak = new("Frame", { Name = "GlassStreak", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 1, Parent = Panel },
-        { corner(18), new("UIGradient", { Rotation = 28, Transparency = NumberSequence.new({ KP(0, 1), KP(0.36, 1), KP(0.46, 0.955), KP(0.56, 1), KP(1, 1) }) }) })
-    local ib = innerBorder(Panel, 18, 0)
+    local ib = innerBorder(Panel, 22, 0)
     local ibs = ib:FindFirstChildOfClass("UIStroke")
     ibs.Color = Color3.new(1, 1, 1)
-    new("UIGradient", { Rotation = 55, Transparency = NumberSequence.new({ KP(0, 0.3), KP(0.45, 0.86), KP(0.7, 0.9), KP(1, 0.55) }), Parent = ibs })
 end
 local PanelScale = new("UIScale", { Parent = Panel })
 ;(function() -- slow drifting aurora blobs behind everything
+    do return end -- LEAN: removed
     local blobs = {}
     for i = 1, 3 do
         local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(260, 260), BackgroundColor3 = i == 2 and Color3.fromRGB(255, 255, 255) or Theme.Accent,
@@ -2142,7 +2262,8 @@ local PanelScale = new("UIScale", { Parent = Panel })
     end
     local bacc = 0
     bind(RunService.RenderStepped, function(dt)
-        if not Panel.Visible then return end
+        if true then return end -- LEAN: decorative animation removed
+        if PERF() or not Panel.Visible then return end
         bacc = bacc + dt
         if bacc < 0.04 then return end
         bacc = 0
@@ -2153,6 +2274,7 @@ local PanelScale = new("UIScale", { Parent = Panel })
     end)
 end)()
 ;(function() -- twinkling christmas lights across the top of the panel
+    do return end -- LEAN: no season lights
     if SZN_REAL.off then return end -- season lights only while the Season theme is on (switches live)
     local cols = SZN_REAL.lights
     local bulbs = {}
@@ -2162,8 +2284,12 @@ end)()
             BackgroundColor3 = cols[(i - 1) % 4 + 1], BorderSizePixel = 0, ZIndex = 41, Parent = Panel }, { corner(3) })
         bulbs[i] = b
     end
-    bind(RunService.RenderStepped, function()
+    local lacc = 0
+    bind(RunService.RenderStepped, function(dt)
         if not Panel.Visible then return end
+        lacc = lacc + dt
+        if lacc < (PERF() and 0.12 or 0.05) then return end -- 20 Hz twinkle (8 Hz in Performance mode)
+        lacc = 0
         local t = tick()
         local on = seasonOn()
         if pwire then pwire.Visible = on end
@@ -2174,21 +2300,21 @@ end)()
     end)
 end)()
 local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
-    { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.78, 1) }) })
+    { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.68, 1) }) })
 onAccent(function(a) PTint.BackgroundColor3 = a end)
 addMotes(Panel, 140, 16)
-glowBorder(Panel, 18, 0)
+glowBorder(Panel, 22, 0)
 local HeadIconBox = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Theme.Accent, Parent = Panel }, {
-    corner(11), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
+    corner(12), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(140, 145, 165)) }) })
 onAccent(function(a) HeadIconBox.BackgroundColor3 = a end)
-local PTitle = label(Panel, "", 19, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(64, 16), Size = UDim2.new(1, -120, 0, 22) })
+local PTitle = label(Panel, "", 20, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(64, 16), Size = UDim2.new(1, -120, 0, 22) })
 local PSub = label(Panel, "", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -120, 0, 16) })
 local PClose = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 19),
     Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Card, Parent = Panel }, { corner(10) })
 local PCloseIc = makeIcon("close", PClose, 13, Theme.Sub)
 PCloseIc.Position = UDim2.fromScale(0.5, 0.5)
-local divider = new("Frame", { Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel }, {
-    new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }) }) })
+local divider = new("Frame", { Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel }, {
+    new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.12), NumberSequenceKeypoint.new(1, 1) }) }) })
 onAccent(function(a) divider.BackgroundColor3 = a end)
 local PageHolder = new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 1, -102), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Panel })
 
@@ -2212,8 +2338,10 @@ local PageHolder = new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDi
     end)
     local pulse = 0
     bind(RunService.RenderStepped, function(dt)
+        if true then return end -- LEAN: decorative animation removed
         if not Panel.Visible then return end
         pulse = pulse + dt * 3
+        if PERF() and math.floor(pulse * 4) % 2 == 0 then return end -- Performance mode: ~half the updates
         dot.BackgroundTransparency = (math.sin(pulse) + 1) * 0.25
     end)
 end)()
@@ -2256,7 +2384,6 @@ local function closePanel()
     local myClose = PanelCloseId
     -- quick, snappy close: short ease-in (no long Quint tail), hidden for real right after
     tw(Panel, 0.12, { Position = panelPos(14) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    tw(PanelScale, 0.12, { Scale = 0.94 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
     task.delay(0.13, function() if not PanelOpen and PanelCloseId == myClose then Panel.Visible = false end end)
 end
 local function openTab(id)
@@ -2273,26 +2400,15 @@ local function openTab(id)
     for pid, pg in pairs(Pages) do pg.Visible = (pid == id) end
     local pg = Pages[id]
     if PageHooks[id] then task.spawn(PageHooks[id]) end
-    do -- cards pop in one after another
-        local items = {}
-        for _, ch in ipairs(pg:GetChildren()) do if ch:IsA("GuiObject") then items[#items + 1] = ch end end
-        table.sort(items, function(p, q) return p.LayoutOrder < q.LayoutOrder end)
-        for k, ch in ipairs(items) do
-            if k > 7 then break end
-            local sc = ch:FindFirstChild("PressScale") or new("UIScale", { Name = "PressScale", Parent = ch })
-            sc.Scale = 0.95
-            task.delay(0.03 + k * 0.025, function() tw(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Quint) end)
-        end
-    end
+    -- (no per-card UIScale pop-in: scaling many text-heavy cards re-rasterises all their text every frame)
     fitPanel()
     if not PanelOpen then
         PanelOpen = true
         play("open")
         Panel.Visible = true
-        PanelScale.Scale = 0.9
+        PanelScale.Scale = 1 -- slide only: animating a UIScale over the whole panel re-rasterises every text each frame (big FPS spike)
         Panel.Position = panelPos(40)
-        tw(Panel, 0.5, { Position = panelPos(0) })
-        tw(PanelScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+        tw(Panel, 0.3, { Position = panelPos(0) }, Enum.EasingStyle.Quint)
     else
         -- slide the new page in from the side you moved toward
         local dir = (SB.tabIndex[id] or 0) >= (SB.tabIndex[prevTab or ""] or 0) and 1 or -1
@@ -2319,10 +2435,15 @@ PClose.MouseButton1Click:Connect(function() play("click") closePanel() end)
 local DOCK_W = SB.BW
 local MID = DOCK_W / 2 -- icons are centred horizontally in the vertical bar and never grow outside it
 local GAP = 4
-local Sel = new("Frame", { Name = "Sel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, { corner(14) })
-local SelBar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -6, 0.5, 0), Size = UDim2.fromOffset(4, 0),
+-- active tab: accent-tinted glass tile (static gradient: strong at the top, softer below) + accent rim + a glowing pill marker on the bar side
+local Sel = new("Frame", { Name = "Sel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, { corner(14),
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.4) }) }) })
+local SelRim = new("UIStroke", { Color = Theme.Accent, Thickness = 1.5, Transparency = 1, Parent = Sel })
+local SelBar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -7, 0.5, 0), Size = UDim2.fromOffset(4, 0),
     BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Sel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-onAccent(function(a) Sel.BackgroundColor3 = a SelBar.BackgroundColor3 = a end)
+local SelGlow = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -9, 0.5, 0), Size = UDim2.fromOffset(8, 0), BackgroundColor3 = Theme.Accent,
+    BackgroundTransparency = 0.75, BorderSizePixel = 0, Parent = Sel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+onAccent(function(a) Sel.BackgroundColor3 = a SelBar.BackgroundColor3 = a SelRim.Color = a SelGlow.BackgroundColor3 = a end)
 function SB.moveSel()
     local b = PanelOpen and CurrentTab and TabBtns[CurrentTab]
     if b and not SB.Collapsed then
@@ -2330,12 +2451,17 @@ function SB.moveSel()
             Sel.Parent = b.btn
             Sel.BackgroundTransparency = 1
             SelBar.Size = UDim2.fromOffset(4, 0)
+            SelGlow.Size = UDim2.fromOffset(8, 0)
         end
-        tw(Sel, 0.3, { BackgroundTransparency = 0.7 })
-        tw(SelBar, 0.45, { Size = UDim2.fromOffset(4, 18) }, Enum.EasingStyle.Back)
+        tw(Sel, 0.3, { BackgroundTransparency = 0.62 })
+        tw(SelRim, 0.3, { Transparency = 0.35 })
+        tw(SelBar, 0.45, { Size = UDim2.fromOffset(4, 22) }, Enum.EasingStyle.Back)
+        tw(SelGlow, 0.45, { Size = UDim2.fromOffset(8, 28) }, Enum.EasingStyle.Back)
     else
         tw(Sel, 0.2, { BackgroundTransparency = 1 })
+        tw(SelRim, 0.2, { Transparency = 1 })
         tw(SelBar, 0.2, { Size = UDim2.fromOffset(4, 0) })
+        tw(SelGlow, 0.2, { Size = UDim2.fromOffset(8, 0) })
     end
 end
 
@@ -2347,6 +2473,7 @@ local Dividers = {}
 do -- ONE hover pill that glides between tabs (spring driven every frame, never restarted tweens)
     local pf = new("Frame", { Name = "HoverPill", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(MID, 60),
         BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Parent = Side }, { corner(14) })
+    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.45) }), Parent = pf }) -- lit from above
     local pst = stroke(Color3.new(1, 1, 1), 1.2, 1) -- kept invisible (no ring on hover); the pill is a clean filled glass tile exactly the tab's size
     pst.Parent = pf
     SB.pill = { f = pf, st = pst, y = 60, yv = 0, a = 0, av = 0, ty = 60 }
@@ -2361,11 +2488,16 @@ for _, t in ipairs(TABS) do
     else
         local b = { hovered = false, s = 1, baseX = x, id = t.id }
         local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 20), Size = UDim2.fromOffset(40, 40),
-            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14) })
-        local bst = stroke(Color3.new(1, 1, 1), 1, 0.7)
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = Side }, { corner(14) })
+        -- modern glass tile (all static): lit-from-above fill, gradient hairline rim (bright top edge fading down), soft top highlight
+        local bst = stroke(Color3.new(1, 1, 1), 1, 0.5)
         bst.Parent = btn
-        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 206, 225)),
-            Transparency = NumberSequence.new(0, 0.3), Parent = btn }) -- glass sheen: lighter at the top
+        new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0.55), NumberSequenceKeypoint.new(1, 0.85) }), Parent = bst })
+        new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 184, 215)),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.5) }), Parent = btn })
+        b.shine = new("Frame", { Name = "TabShine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.new(1, -18, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 2, Parent = btn },
+            { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
         local ic = makeIcon(t.icon, btn, 32, ICON_C) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
         ic.Position = UDim2.fromScale(0.5, 0.5)
         -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
@@ -2462,7 +2594,8 @@ bind(RunService.RenderStepped, function()
         local hT = SB.Collapsed and SB.COLL_H or FULL_H
         SB.h, SB.hv = SB.spring(SB.h or hT, SB.hv or 0, hT, 18, dtH)
         if math.abs(SB.h - hT) < 0.3 and math.abs(SB.hv) < 0.5 then SB.h, SB.hv = hT, 0 end
-        SideWrap.Size = UDim2.fromOffset(DOCK_W, math.floor(SB.h + 0.5))
+        local hh = math.floor(SB.h + 0.5)
+        if SB.lastWH ~= hh then SB.lastWH = hh SideWrap.Size = UDim2.fromOffset(DOCK_W, hh) end
     end
     if SB.Collapsed or not SB.Visible then return end
     local m = UIS:GetMouseLocation()
@@ -2478,6 +2611,25 @@ bind(RunService.RenderStepped, function()
         tw(Side, 0.35, { BackgroundTransparency = inside and 0.05 or 0.12 })
         local ds = Side:FindFirstChildOfClass("UIStroke")
         if ds then tw(ds, 0.3, { Color = GlassTint, Transparency = inside and 0.5 or 0.7 }) end
+    end
+    -- REST GATE: when nothing in the dock is moving (no hover, tooltip, click flash, spring or tab change) and nothing it depends on changed, skip the whole layout pass
+    do
+        local hn, an, fl = 0, 0, false
+        for _, it in ipairs(Order) do
+            local b = it.b
+            if b then
+                hn = hn * 2 + (b.hovered and 1 or 0)
+                an = an * 2 + (b.active and 1 or 0)
+                if b.flashT then fl = true end
+            end
+        end
+        local rs = SB.rest
+        if rs and not fl and rs.hn == hn and rs.an == an and rs.hb == SB.hoverB and rs.tip == SB.tipOn and rs.ct == CurrentTab and rs.po == PanelOpen
+            and rs.co == SB.Collapsed and rs.pos == SideWrap.Position and rs.h == SB.h and rs.l == left and rs.t == top and rs.sc == scale and rs.ex == SB.Expanded then
+            return
+        end
+        SB.restKey = { hn = hn, an = an, hb = SB.hoverB, tip = SB.tipOn, ct = CurrentTab, po = PanelOpen, co = SB.Collapsed, pos = SideWrap.Position, h = SB.h, l = left, t = top, sc = scale, ex = SB.Expanded }
+        SB.rest = nil
     end
     local xx = 64
     local now = tick()
@@ -2501,8 +2653,9 @@ bind(RunService.RenderStepped, function()
             b.a, b.av = math.clamp(a0, 0, 1), av0
             local kc = math.clamp(b.k, 0, 1.15)
             local cov = math.clamp(math.max(b.a, b.k), 0, 1) -- the tab's own grey glass + 1px outline fade out under the pill, so the highlight is the ONLY thing you see (no grey rim / inner grey)
-            b.btn.BackgroundTransparency = 0.86 + 0.14 * cov
-            b.bst.Transparency = 0.7 + 0.3 * cov
+            b.btn.BackgroundTransparency = 0.88 + 0.12 * cov
+            b.bst.Transparency = 0.5 + 0.5 * cov
+            if b.shine then b.shine.BackgroundTransparency = 0.6 + 0.4 * cov end
             if b.flashT then b.btn.BackgroundTransparency = b.btn.BackgroundTransparency * (1 - 0.35 * math.sin(math.clamp((now - b.flashT) / 0.5, 0, 1) * math.pi)) end -- brightness-only click flash
             local zoom = 1 + 0.0 * kc -- 40px tabs, 6px gaps: a 48px tab still clears a 40px neighbour (46px between centres) even mid-hand-off
             local w = 40 -- the tab itself NEVER changes size or place (no neighbour shifts, no hitbox flicker); only the icon inside eases a touch
@@ -2562,9 +2715,22 @@ bind(RunService.RenderStepped, function()
         local fx, fy = ax - math.floor(ax + 0.5), ay - math.floor(ay + 0.5)
         if math.abs(fx) > 0.01 or math.abs(fy) > 0.01 then SideWrap.Position = UDim2.new(1, sp.X.Offset - fx, 0.5, sp.Y.Offset - fy) end
     end
+    do -- settled? (every spring at its target, no tooltip/pill/flash showing) -> next frames can skip the pass above
+        local busy = SB.hoverB ~= nil or SB.tipOn or SB.pill.a > 0.005 or (SB.tipA or 0) > 0.005 or math.abs(SB.pill.av or 0) > 0.01 or math.abs(SB.tipAv or 0) > 0.01
+        if not busy then
+            for _, it in ipairs(Order) do
+                local b = it.b
+                if b and (b.flashT or math.abs((b.a or 0) - (b.active and 1 or 0)) > 0.004 or math.abs(b.av or 0) > 0.02 or (b.k or 0) ~= 0 or (b.kv or 0) ~= 0) then busy = true break end
+            end
+        end
+        if not busy and SB.restKey then
+            SB.restKey.pos = SideWrap.Position
+            SB.rest = SB.restKey
+        end
+    end
 end)
 
-if not SZN_REAL.off then -- snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
+if false and not SZN_REAL.off then -- LEAN: removed. snow piled on the dock (Christmas) + a string of season lights hanging under it (never covers icons)
     local SNOW = SZN_REAL.cap or Color3.fromRGB(245, 248, 255)
     local cap = new("Frame", { Position = UDim2.fromOffset(8, -5), Size = UDim2.new(1, -16, 0, 9), BackgroundColor3 = SNOW, BorderSizePixel = 0, ZIndex = 1, Parent = SideWrap }, { corner(5) })
     for _, p in ipairs({ { 0.06, 8 }, { 0.22, 12 }, { 0.41, 9 }, { 0.6, 13 }, { 0.78, 9 }, { 0.94, 7 } }) do
@@ -2586,7 +2752,12 @@ if not SZN_REAL.off then -- snow piled on the dock (Christmas) + a string of sea
         new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -1, 0.5, 0), Size = UDim2.fromOffset(3, 4), BackgroundColor3 = SZN_REAL.wire, BorderSizePixel = 0, Parent = bb })
         bulbs[i] = bb
     end
-    bind(RunService.RenderStepped, function()
+    local bulbAcc = 0
+    bind(RunService.RenderStepped, function(dt)
+        bulbAcc = bulbAcc + dt
+        if bulbAcc < (PERF() and 0.15 or 0.05) then return end -- 20 Hz twinkle (7 Hz in Performance mode)
+        bulbAcc = 0
+        if not SB.Visible then return end
         local t = tick()
         local show = not SB.Collapsed and seasonOn()
         for i, bb in ipairs(bulbs) do
@@ -2765,6 +2936,7 @@ local function presetTile(i, p, cb)
         obj:Set(not obj.Value)
     end)
     bind(RunService.RenderStepped, function()
+        if true then return end -- LEAN: decorative animation removed
         if not ShaderWin.Visible then return end
         local s2 = 26 + math.sin(tick() * 2 + i) * 4 + (obj.Value and 8 or 0)
         orbGlow.Size = UDim2.fromOffset(s2, s2)
@@ -2879,7 +3051,238 @@ local Commands = {
     { name = "reset",      desc = "Respawn your character",            alias = { "re" }, run = function() local h = getHum() if h then h.Health = 0 end end },
 }
 ------------------------------------------------------------------ EXTRA COMMANDS
+
+------------------------------------------------------------------ PERF MONITOR (!perf)
+do
+    local pfGui, pfConn, pfDragConn, pfOpen
+    local SWITCHES
+    local rows, swRows = {}, {}
+    local frames, ftSum, ftWorst = 0, 0, 0
+    local function countGui()
+        local memo = {}
+        local function shown(o)
+            if o == Gui then return Gui.Enabled end
+            local m = memo[o]
+            if m ~= nil then return m end
+            local par = o.Parent
+            local ok = par ~= nil and shown(par)
+            if ok then
+                if o:IsA("GuiObject") then ok = o.Visible
+                elseif o:IsA("UIStroke") or o:IsA("UIGradient") then ok = o.Enabled end
+            end
+            memo[o] = ok
+            return ok
+        end
+        local n = { objs = 0, grad = 0, stroke = 0, cg = 0, img = 0, txt = 0, all = 0 }
+        for _, d in ipairs(Gui:GetDescendants()) do
+            n.all = n.all + 1
+            if shown(d) then
+                if d:IsA("GuiObject") then
+                    n.objs = n.objs + 1
+                    if d:IsA("CanvasGroup") then n.cg = n.cg + 1 end
+                    if d:IsA("ImageLabel") or d:IsA("ImageButton") then n.img = n.img + 1 end
+                    if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then n.txt = n.txt + 1 end
+                elseif d:IsA("UIGradient") then n.grad = n.grad + 1
+                elseif d:IsA("UIStroke") then n.stroke = n.stroke + 1 end
+            end
+        end
+        local bb = 0
+        for _, d in ipairs(WorldFolder:GetDescendants()) do if d:IsA("BillboardGui") then bb = bb + 1 end end
+        n.bb = bb
+        return n
+    end
+    local function worldInfo()
+        local on = {}
+        for id, t in pairs(Toggles) do if t.Value then on[#on + 1] = tostring(id) end end
+        table.sort(on)
+        local fx, hl, hh = {}, 0, 0
+        for _, o in ipairs(Lighting:GetChildren()) do
+            if o:IsA("PostEffect") or o:IsA("Atmosphere") or o:IsA("Sky") then fx[#fx + 1] = o.ClassName:gsub("Effect", "") .. (o:IsA("PostEffect") and not o.Enabled and "(off)" or "") end
+        end
+        for _, o in ipairs(workspace:GetDescendants()) do if o:IsA("Highlight") then hl = hl + 1 end end
+        for _, o in ipairs(workspace.CurrentCamera:GetChildren()) do hh = hh + 1 end
+        local q = "?"
+        pcall(function() q = tostring(settings().Rendering.QualityLevel):gsub("Enum.QualityLevel.", "") end)
+        local kb = collectgarbage("count")
+        local grow = PF.lastKb and (kb - PF.lastKb) or 0
+        PF.lastKb = kb
+        return string.format("toggles ON: %s\nLighting: %s\nhighlights %d  camera-parts %d  quality %s  shadows %s  shaders %s\nLua mem %.1f MB (%+.0f KB/s)  game-hooks installed: %s\nbuilt in %.2f s, Lua mem at load %.1f MB (start %.1f)",
+            #on > 0 and table.concat(on, ", ") or "none", #fx > 0 and table.concat(fx, ", ") or "none", hl, hh, q, tostring(Lighting.GlobalShadows), tostring(Shader.On),
+            kb / 1024, grow, ENV.HH_SpoofHooked and "YES (rejoin to clear)" or "no", PF.buildSec or 0, (PF.kbBuilt or 0) / 1024, (PF.kb0 or 0) / 1024)
+    end
+    local function close()
+        pfOpen = false
+        PF.on = false
+        for g in pairs(PF.off) do PF.off[g] = nil end
+        for _, sw in ipairs(SWITCHES) do if sw[1] ~= "Other players visible" then pcall(sw[3], true) end end -- solo stays as you left it
+        if pfConn then pfConn:Disconnect() pfConn = nil end
+        if pfDragConn then pfDragConn:Disconnect() pfDragConn = nil end
+        if pfGui then pfGui:Destroy() pfGui = nil end
+        rows, swRows = {}, {}
+    end
+    SWITCHES = {
+        { "Hub GUI (everything)", function() return Gui.Enabled end, function(v) Gui.Enabled = v end },
+        { "Dock bar", function() return SideWrap.Visible end, function(v) SideWrap.Visible = v end },
+        { "Lite visuals (flat panel/dock)", function() return State.Lite and State.Lite.on or false end, function(v) if State.setLite then State.setLite(v and Saved.liteUI ~= false) end end },
+        { "Shaders / lighting FX", function() return Shader.On == true end, function(v) if Toggles.Shaders and Toggles.Shaders.Value ~= v then Toggles.Shaders:Set(v) end end },
+        { "ESP highlights", function() return ESP.on == true end, function(v) if Toggles.ESP and Toggles.ESP.Value ~= v then Toggles.ESP:Set(v) end end },
+        { "Max graphics quality", function() local ok, v = pcall(function() return settings().Rendering.QualityLevel.Value end) return not (ok and v ~= nil and v <= 10) end, function(v)
+            pcall(function()
+                local R = settings().Rendering
+                if not v then State.qlBefore = State.qlBefore or R.QualityLevel R.QualityLevel = Enum.QualityLevel.Level10
+                elseif State.qlBefore then R.QualityLevel = State.qlBefore State.qlBefore = nil end
+            end) end },
+        { "Other players visible", function() return not (State.Solo and State.Solo.on) end, function(v) if State.setSolo then State.setSolo(not v) end end },
+        { "World nametags (3D)", function() return WorldFolder.Parent ~= nil end, function(v) WorldFolder.Parent = v and WorldParent or nil end },
+    }
+    local function open()
+        if pfOpen then close() return end
+        pfOpen = true
+        PF.on = true
+        for _, r in pairs(PF.recs) do r.t, r.calls = 0, 0 end
+        frames, ftSum, ftWorst = 0, 0, 0
+        pfGui = new("ScreenGui", { Name = "HH_Perf", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 2000, IgnoreGuiInset = true })
+        pcall(function() pfGui.Parent = GuiParent end)
+        if not pfGui.Parent then pfGui.Parent = LP:WaitForChild("PlayerGui") end
+        local win = new("Frame", { Position = UDim2.fromOffset(16, 90), Size = UDim2.fromOffset(340, 640), BackgroundColor3 = Color3.fromRGB(14, 15, 20), BackgroundTransparency = 0.04, Parent = pfGui },
+            { corner(10), new("UIStroke", { Color = Color3.fromRGB(90, 95, 120), Thickness = 1, Transparency = 0.3 }) })
+        local head = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(26, 28, 38), Parent = win }, { corner(10) })
+        local function lbl(par, txt, x, w, al, col, sz)
+            return new("TextLabel", { BackgroundTransparency = 1, Text = txt, Font = Enum.Font.Code, TextSize = sz or 13, TextColor3 = col or Color3.fromRGB(230, 232, 240),
+                TextXAlignment = al or Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, w, 1, 0), Parent = par })
+        end
+        lbl(head, "PERF MONITOR  (click rows to switch OFF)", 10, 280, nil, Color3.new(1, 1, 1), 12)
+        local x = new("TextButton", { Text = "X", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(170, 50, 60),
+            Position = UDim2.new(1, -26, 0, 4), Size = UDim2.fromOffset(20, 20), Parent = head }, { corner(6) })
+        x.MouseButton1Click:Connect(close)
+        local dragging, dOff
+        head.InputBegan:Connect(function(i)
+            if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true dOff = Vector2.new(i.Position.X, i.Position.Y) - win.AbsolutePosition end
+        end)
+        head.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
+        pfDragConn = UIS.InputChanged:Connect(function(i)
+            if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+                win.Position = UDim2.fromOffset(i.Position.X - dOff.X, i.Position.Y - dOff.Y)
+            end
+        end)
+        local info = new("TextLabel", { BackgroundTransparency = 1, Font = Enum.Font.Code, TextSize = 12, TextColor3 = Color3.fromRGB(215, 220, 235), TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -20, 0, 178), Text = "measuring...", Parent = win })
+        local list = new("ScrollingFrame", { Position = UDim2.fromOffset(6, 214), Size = UDim2.new(1, -12, 1, -380), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+            CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = win }, { new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }) })
+        local function mkRow(order, title, isOn, toggle)
+            local b = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, -6, 0, 22), BackgroundColor3 = Color3.fromRGB(28, 30, 40), LayoutOrder = order, Parent = list }, { corner(6) })
+            local nm = lbl(b, title, 8, 190)
+            local val = lbl(b, "", 200, 120, Enum.TextXAlignment.Right)
+            local function paint(on) b.BackgroundColor3 = on and Color3.fromRGB(28, 44, 36) or Color3.fromRGB(70, 28, 32) nm.Text = (on and "● " or "○ ") .. title end
+            paint(isOn())
+            b.MouseButton1Click:Connect(function() local v = not isOn() toggle(v) paint(v) end)
+            return { b = b, val = val, paint = paint, isOn = isOn }
+        end
+        for i, sw in ipairs(SWITCHES) do swRows[i] = mkRow(-100000 + i, sw[1], sw[2], sw[3]) swRows[i].val.Text = "render test" swRows[i].val.TextColor3 = Color3.fromRGB(150, 160, 190) end
+        local reset = new("TextButton", { Text = "turn EVERYTHING back on", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 70, 120),
+            Size = UDim2.new(1, -6, 0, 22), LayoutOrder = 200000, Parent = list }, { corner(6) })
+        reset.MouseButton1Click:Connect(function()
+            for g in pairs(PF.off) do PF.off[g] = nil end
+            for _, sw in ipairs(SWITCHES) do sw[3](true) end
+            for _, r in pairs(rows) do r.paint(true) end
+            for _, r in ipairs(swRows) do r.paint(true) end
+        end)
+        local benchL = new("TextLabel", { BackgroundColor3 = Color3.fromRGB(20, 22, 30), Font = Enum.Font.Code, TextSize = 12, TextColor3 = Color3.fromRGB(215, 220, 235), TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 6, 1, -162), Size = UDim2.new(1, -12, 0, 156), Text = "Benchmark: click the blue row above, then keep the mouse and camera still for ~25 s.", TextWrapped = true, Parent = win }, { corner(6) })
+        local benchRow = new("TextButton", { Text = "▶ run benchmark (A/B test every part, ~25 s, keep still)", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 90, 150),
+            Size = UDim2.new(1, -6, 0, 24), LayoutOrder = -200000, Parent = list }, { corner(6) })
+        local benching = false
+        benchRow.MouseButton1Click:Connect(function()
+            if benching then return end
+            benching = true
+            task.spawn(function()
+                local function measure(sec)
+                    local n, t = 0, 0
+                    local c = RunService.RenderStepped:Connect(function(dt) n = n + 1 t = t + dt end)
+                    task.wait(sec)
+                    c:Disconnect()
+                    return t / math.max(n, 1) * 1000
+                end
+                local function sw(title) for _, w in ipairs(SWITCHES) do if w[1] == title then return w end end end
+                local function offTest(titles)
+                    local saved = {}
+                    for _, t in ipairs(titles) do local w = sw(t) saved[#saved + 1] = { w, w[2]() } pcall(w[3], false) end
+                    task.wait(0.8)
+                    local ms = measure(2)
+                    for _, sv in ipairs(saved) do pcall(sv[1][3], sv[2]) end
+                    task.wait(0.4)
+                    return ms
+                end
+                local res = {}
+                local function add(name, ms) res[#res + 1] = { name, ms } benchL.Text = "running... " .. #res .. " done" end
+                task.wait(0.5)
+                add("as is (right now)", measure(2))
+                add("Hub GUI off", offTest({ "Hub GUI (everything)" }))
+                add("Dock bar off", offTest({ "Dock bar" }))
+                add("Everyone hidden (solo)", offTest({ "Other players visible" }))
+                add("Lite visuals off", offTest({ "Lite visuals (flat panel/dock)" }))
+                add("World nametags off", offTest({ "World nametags (3D)" }))
+                add("Shaders off", offTest({ "Shaders / lighting FX" }))
+                add("ESP off", offTest({ "ESP highlights" }))
+                add("EVERYTHING hub off", offTest({ "Hub GUI (everything)", "World nametags (3D)", "Shaders / lighting FX", "ESP highlights" }))
+                local base, floor = res[1][2], res[#res][2]
+                local lines = { string.format("%-22s %6s %6s", "test", "ms", "FPS") }
+                for _, r in ipairs(res) do lines[#lines + 1] = string.format("%-22s %6.2f %6.0f  %+.2f", r[1], r[2], 1000 / r[2], r[2] - base) end
+                lines[#lines + 1] = string.format("hub-attributable: %.2f ms  (as is minus everything off)", base - floor)
+                lines[#lines + 1] = "Left over after EVERYTHING off is the game + executor."
+                local txt = table.concat(lines, "\n")
+                benchL.Text = txt
+                pcall(function() if setclipboard then setclipboard(txt) end end)
+                benching = false
+            end)
+        end)
+        pfConn = RunService.RenderStepped:Connect(function(dt) frames = frames + 1 ftSum = ftSum + dt if dt > ftWorst then ftWorst = dt end end)
+        task.spawn(function()
+            local tick0 = 0
+            local gi
+            while pfOpen and pfGui do
+                task.wait(1)
+                if not pfOpen then break end
+                local fr = math.max(frames, 1)
+                local frameMs = ftSum / fr * 1000
+                local groups, total = {}, 0
+                local top = {}
+                for _, r in pairs(PF.recs) do
+                    local ms = r.t / fr * 1000
+                    if not PF.off[r.group] then total = total + ms end
+                    groups[r.group] = (groups[r.group] or 0) + ms
+                    top[#top + 1] = { r.name, ms, r.calls }
+                    r.t, r.calls = 0, 0
+                end
+                table.sort(top, function(a, b) return a[2] > b[2] end)
+                tick0 = tick0 + 1
+                if tick0 % 3 == 1 then gi = countGui() end
+                local g = gi or {}
+                local t3 = {}
+                for i = 1, 3 do if top[i] and top[i][2] > 0 then t3[#t3 + 1] = string.format("%s %.2f", top[i][1], top[i][2]) end end
+                info.Text = string.format("FPS %.0f   frame %.2f ms (worst %.1f ms)\nhub scripts %.2f ms/frame  (%.0f%% of frame)\nengine+render ~ %.2f ms (frame minus scripts)\nGUI shown: %d objs  %d gradients  %d strokes  %d canvasgroups  %d imgs  %d texts\n3D tags: %d   hub FPS cap: %s   top: %s\n%s",
+                    fr / math.max(ftSum, 1e-6), frameMs, ftWorst * 1000, total, total / math.max(frameMs, 1e-6) * 100, frameMs - total,
+                    g.objs or 0, g.grad or 0, g.stroke or 0, g.cg or 0, g.img or 0, g.txt or 0, g.bb or 0, (Saved.fpsCap == nil and "none set") or (Saved.fpsCap == 0 and "uncapped" or tostring(Saved.fpsCap)), table.concat(t3, " | "), worldInfo())
+                frames, ftSum, ftWorst = 0, 0, 0
+                for name, ms in pairs(groups) do
+                    local r = rows[name]
+                    if not r then
+                        r = mkRow(0, name, function() return not PF.off[name] end, function(v) PF.off[name] = (not v) or nil end)
+                        rows[name] = r
+                    end
+                    r.val.Text = string.format("%.3f ms", ms)
+                    r.b.LayoutOrder = -math.floor(ms * 1000)
+                    r.paint(not PF.off[name])
+                end
+            end
+        end)
+    end
+    Commands[#Commands + 1] = { name = "perf", desc = "Performance monitor: FPS, time per subsystem, switch parts off to find what costs FPS", alias = { "perfmon", "profile", "fpsmon" }, run = open }
+    State.togglePerfMon = open
+end
+
 ;(function()
+    if PF.skip("commands") then return end
     local function add(t) Commands[#Commands + 1] = t end
     local function num(s, def) local n = tonumber(((s or ""):match("%-?%d+%.?%d*"))) return n or def end
     local function needChar() local r, h = getRoot(), getHum() if not (r and h) then notify("No character", "Wait until you spawn.") end return r, h end
@@ -3414,13 +3817,11 @@ local Commands = {
         if id then notify("Teleporting", "Place " .. id) TeleportService:Teleport(id, LP) end
     end })
     add({ name = "leave", desc = "Leave the game", alias = { "exit" }, run = function() LP:Kick("You left with Headless Hub.") end })
-    add({ name = "fpscap", usage = "5/30/60/80/120/140/180/240", arg = "value", desc = "Cap your FPS (same choices as Settings)", run = function(a)
+    add({ name = "fpscap", usage = "0/30/60/80/120/140/180/240", arg = "value", desc = "Cap your FPS, 0 = uncapped (same choices as Settings)", run = function(a)
         if State.setFpsCap then State.setFpsCap(num(a, 60)) end
     end })
 
     ---------------------------------------------------------------- new year's eve (v13)
-    add({ name = "newyear", desc = "Times Square countdown with the ball drop", alias = { "nye", "countdown", "balldrop" }, run = function() if State.NYE then State.NYE.open() end end })
-    add({ name = "previewdrop", desc = "Watch a 20-second preview of the ball drop and midnight", alias = { "testdrop" }, run = function() if State.NYE then State.NYE.open() State.NYE.preview() end end })
     ---------------------------------------------------------------- immersive pack (v12)
     add({ name = "cinematic", desc = "Movie mode: letterbox bars, no UI, film colours (F1 exits, O orbits the camera)", alias = { "cine", "movie" }, run = function() if State.Imm then State.Imm.cinematic() end end })
     add({ name = "snowstorm", desc = "Toggle a 3D snowstorm around you (only you see it)", alias = { "blizzard" }, run = function() if Toggles.Snowstorm then flip("Snowstorm") elseif State.Imm then State.Imm.snowstorm() end end })
@@ -3544,6 +3945,10 @@ local Commands = {
         add({ name = "ban", desc = secret .. "ban someone", run = function() if State.openBan then State.openBan() end end })
         add({ name = "globalmessage", usage = "message", arg = "value", desc = secret .. "announce to every hub user (needs your admin token)", alias = { "gm", "announce" },
             run = function(a) if State.sendAnnouncement then State.sendAnnouncement(a) end end })
+        if LP.UserId == 9755612419 then -- the jumpscare is for the owner only (not the co-owner)
+            add({ name = "jumpscare", usage = "display name 1/2", arg = "value", desc = "🔒 Secret · only you can see this · fill a hub user's whole screen with a scary face + loud scream for ~2s. 1 = scary face, 2 = grin. e.g. !jumpscare Bob 1",
+                alias = { "js", "scare" }, run = function(a) if State.jumpscareCmd then State.jumpscareCmd(a) else notify("Jumpscare didn't load") end end })
+        end
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
         if State.syncNow then State.syncNow() end
@@ -3690,6 +4095,7 @@ do
         t = tostring(t or ""):gsub("%s+", "")
         return t
     end
+    State.getAdminToken = getToken
     State.sendAnnouncement = function(text)
         if not State.ADMINS[LP.UserId] then return end -- (the Worker checks the token too, this is just so nobody else even tries)
         text = clean(text)
@@ -3718,10 +4124,310 @@ do
     end
 end
 
+------------------------------------------------------------------ OWNER JUMPSCARE (!jumpscare <name> <1|2>)
+-- Owner prank: !jumpscare <display name> <1 or 2>. The target's screen fills with the picture + a loud scream for ~2 seconds, then clears itself.
+--   1 = the white-eyed scary face, 2 = the grinning face.   (!jumpscare me 1 tests it on yourself.)
+-- How it travels: your hub asks your Cloudflare Worker (needs your admin token, same as !globalmessage) to queue it for that player's UserId.
+-- Every hub polls the Worker every few seconds and plays the ones addressed to them. So it ONLY reaches people who are running the hub,
+-- and only if they have "Allow jumpscares" on in Settings. Nothing can be faked from the script alone (the Worker checks your token).
+-- Easy settings (all optional):
+State.JUMPSCARE_IMG1_URL = ""    -- <<< direct .jpg/.png link to use instead of the built-in picture 1 ("" = built-in)
+State.JUMPSCARE_IMG2_URL = ""    -- <<< same for picture 2
+State.JUMPSCARE_SOUND   = ""     -- <<< a Roblox audio id (numbers only, e.g. "1234567890") OR a direct .mp3/.ogg/.wav link. "" = built-in screech
+State.JUMPSCARE_VOLUME  = 10     -- 0-10 (10 = loudest Roblox allows; two copies play at once)
+State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same player again (the Worker enforces it too)
+;(function()
+    if PF.skip("owner") then return end
+    local OWNER_ONLY_ID = 9755612419
+    local HS = game:GetService("HttpService")
+    local UIS = game:GetService("UserInputService")
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    local SND_FILE, USND_FILE = "HeadlessHub_scream.wav", "HeadlessHub_jumpscare_custom"
+    local PICS = {
+        { file = "HeadlessHub_jumpscare1.jpg", url = "JUMPSCARE_IMG1_URL", scale = Enum.ScaleType.Crop, b64 = {
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/6xaJSlACEQAAAAEAABZ/anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFllqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjE3NTliZGY5LTNlMmEtNDYzNy05NTllLWRhZDRkNzRiYTc4ZQAAAAOUanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuWp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNodgnMBatlxlB6mWJMY+rDCgAAAG1jYm9yo2lkYzpmb3JtYXRqaW1hZ2UvanBlZ2ppbnN0YW5jZUlEeCx4bXA6aWlkOmNhYjlmZmYxLTNlZWMtNGIwMy1iMzQzLTQ5YjRkNTI4Mjc0ZWxyZWxhdGlvbnNoaXBocGFyZW50T2YAAAHianVtYgAAAEFqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmFjdGlvbnMudjIAAAAAGGMyc2hBEfeEb66x8r9QQXMko2rOAAABmWNib3KiZ2FjdGlvbnOComZhY3Rpb25rYzJwYS5vcGVuZWRqcGFyYW1ldGVyc6FraW5ncmVkaWVudHOBomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCPkEpDEUoEDtmnBnKvuNuIo2NefleeHhrHmU/oCDX+q6RmYWN0aW9ueB1jb20uYW50aHJvcGljLmNsYXVkZS5wcm92aWRlZGpwYXJhbWV0ZXJzoXgfY29tLmFudGhyb3BpYy5vcmlnaW4tY29uZmlkZW5jZWd1bmtub3dua2Rlc2NyaXB0aW9ueGZDbGF1ZGUgcHJvdmlkZWQgdGhpcyBmaWxlIGF0IHRoZSByZXF1ZXN0IG9mIGEgdXNlciBhbmQgbWF5IGhhdmUgY3JlYXRlZCBvciBtb2RpZmllZCB0aGUgZmlsZSBjb250ZW50cy5tc29mdHdhcmVBZ2VudKFkbmFtZWZDbGF1ZGVyYWxsQWN0aW9uc0luY2x1ZGVk9QAAAMhqdW1iAAAAQGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaGFzaC5kYXRhAAAAABhjMnNoLJW6PFJlDiIwzCZ6uFu9tgAAAIBjYm9ypWNhbGdmc2hhMjU2Y3BhZE4AAAAAAAAAAAAAAAAAAGRoYXNoWCC6R5SFLdymreFeryfMM+KXH/BZ1Mv9Il2Rpu3Iv2o9fWRuYW1lbmp1bWJmIG1hbmlmZXN0amV4Y2x1c2lvbnOBomVzdGFydBRmbGVuZ3RoGRaLAAACPmp1bWIAAAAnanVtZGMyY2wAEQAQgAAAqgA4m3EDYzJwYS5jbGFpbS52MgAAAAIPY2JvcqVjYWxnZnNoYTI1NmlzaWduYXR1cmV4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6MTc1OWJkZjktM2UyYS00NjM3LTk1OWUtZGFkNGQ3NGJhNzhlL2MycGEuc2lnbmF0dXJlamluc3RhbmNlSUR4LHhtcDppaWQ6NTlhM2M5ODMtYTEwNi00ZDE3LWI5ZWItMGMwNjg5MTgxNjNicmNyZWF0ZWRfYXNzZXJ0aW9uc4OiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYII+QSkMRSgQO2acGcq+424ijY15+V54eGseZT+gINf6romN1cmx4KnNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuYWN0aW9ucy52MmRoYXNoWCDp6b3xedSIfn/8kAY2li+gl1q9+vgf/ZMqIgqnG+QV0aJjdXJseClzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guZGF0YWRoYXNoWCBEkMh6N4zUhWkBMA1fNU4z4+WBstY6iN3ZrE6F+4N6CXRjbGFpbV9nZW5lcmF0b3JfaW5mb6NkbmFtZW9BbnRocm9waWMgRmlsZXNndmVyc2lvbmUxLjAuMGtzcGVjVmVyc2lvbmUyLjQuMAAAEDhqdW1iAAAAKGp1bWRjMmNzABEAEIAAAKoAOJtxA2MycGEuc2lnbmF0dXJlAAAAEAhjYm9y0oRZAhKiASYYIVkCCjCCAgYwggGNoAMCAQICFEDloAruwjnQvriD+gZCBT1nVRMAMAoGCCqGSM49BAMDMEkxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMS4wLAYDVQQDEyVBbnRocm9waWMgQ29udGVudCBDcmVkZW50aWFscyBSb290IENBMB4XDTI2MDgwNzE4NDM1NloXDTI4MDgwNjE5NDM1NlowRDEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxKTAnBgNVBAMTIEFudGhyb3BpYyBDbGF1ZGUgQ29udGVudCBTaWduaW5nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmHoKa8tQGAUU1TS9QqU5W0Tp2N3XsvlK7BfQt6YWKwEzd2R3/dzKPEUDdCjlLjp9fT+KFjRVnuZ9v0oXvTe3k6NYMFYwDgYDVR0PAQH/BAQDAgeAMBUGA1UdJQQOMAwGCisGAQQBg+heAgEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBTOUeIEgU5kWyP448TPmj6cwddcwjAKBggqhkjOPQQDAwNnADBkAjAxcx0UngF60stVjs5G4T2eiptsBk5mf9oCtfJPAUBl8qs/PEXa8+gk1/X5QJ2DVcYCMHBfXN31YapiSqYvlIWrDVDJKOvXMl+kkz37Wt0PBI8sw486Mq6JeOhT+lRR4b1HCaFjcGFkWQ2eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9lhA/5TbUA7/nqVJg5VUvWRHe0+U9YYk0+kZf5pAvswJvs2y3AQt9YM8GsYV/MVM3Ooasbd/jq936eY/5OTQqnKVgv/bAEMACQYHCAcGCQgHCAoKCQsNFg8NDAwNGxQVEBYgHSIiIB0fHyQoNCwkJjEnHx8tPS0xNTc6OjojKz9EPzhDNDk6N//bAEMBCgoKDQwNGg8PGjclHyU3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3N//AABEIAhwDwAMBIgACEQEDEQH/xAAcAAEAAQUBAQAAAAAAAAAAAAAABAECAwUGBwj/xABAEAACAQMDAwMDAgMIAQQBAwUB",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+            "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",
+        } },
+        { file = "HeadlessHub_jumpscare2.jpg", url = "JUMPSCARE_IMG2_URL", scale = Enum.ScaleType.Fit, b64 = {
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/6xaJSlACEQAAAAEAABZ/anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFllqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjc2NGM1N2EzLTMyYTctNDNhOC1iZDc0LTRhMDllMmExZDIxMgAAAAOUanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuWp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNokUQImZYzrUdVqs9AeZJ9ZAAAAG1jYm9yo2lkYzpmb3JtYXRqaW1hZ2UvanBlZ2ppbnN0YW5jZUlEeCx4bXA6aWlkOjY0ODE4ZjcwLTgyZDItNDUxMi05YTZlLWZjZTYzNDA4OGE4ZWxyZWxhdGlvbnNoaXBocGFyZW50T2YAAAHianVtYgAAAEFqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmFjdGlvbnMudjIAAAAAGGMyc2gA6LZhJYw3OfzvnhxXB4oRAAABmWNib3KiZ2FjdGlvbnOComZhY3Rpb25rYzJwYS5vcGVuZWRqcGFyYW1ldGVyc6FraW5ncmVkaWVudHOBomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCmFGnvnSaUnv4eYc32QRmqg8V2Dgza7w27Dpg75bwISKRmYWN0aW9ueB1jb20uYW50aHJvcGljLmNsYXVkZS5wcm92aWRlZGpwYXJhbWV0ZXJzoXgfY29tLmFudGhyb3BpYy5vcmlnaW4tY29uZmlkZW5jZWd1bmtub3dua2Rlc2NyaXB0aW9ueGZDbGF1ZGUgcHJvdmlkZWQgdGhpcyBmaWxlIGF0IHRoZSByZXF1ZXN0IG9mIGEgdXNlciBhbmQgbWF5IGhhdmUgY3JlYXRlZCBvciBtb2RpZmllZCB0aGUgZmlsZSBjb250ZW50cy5tc29mdHdhcmVBZ2VudKFkbmFtZWZDbGF1ZGVyYWxsQWN0aW9uc0luY2x1ZGVk9QAAAMhqdW1iAAAAQGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaGFzaC5kYXRhAAAAABhjMnNoAa1azfD1EBPYMHWXeu0XVQAAAIBjYm9ypWNhbGdmc2hhMjU2Y3BhZE4AAAAAAAAAAAAAAAAAAGRoYXNoWCDqNq3dkvQuPQLQUHs3dUC38C3lmcQzdPsryswyvBnLVmRuYW1lbmp1bWJmIG1hbmlmZXN0amV4Y2x1c2lvbnOBomVzdGFydBRmbGVuZ3RoGRaLAAACPmp1bWIAAAAnanVtZGMyY2wAEQAQgAAAqgA4m3EDYzJwYS5jbGFpbS52MgAAAAIPY2JvcqVjYWxnZnNoYTI1NmlzaWduYXR1cmV4TXNlbGYjanVtYmY9L2MycGEvdXJuOmMycGE6NzY0YzU3YTMtMzJhNy00M2E4LWJkNzQtNGEwOWUyYTFkMjEyL2MycGEuc2lnbmF0dXJlamluc3RhbmNlSUR4LHhtcDppaWQ6NjFlMzE2YzMtYzAwNS00N2Y5LThkYTYtM2I1MjdiODg3OGVhcmNyZWF0ZWRfYXNzZXJ0aW9uc4OiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIKYUae+dJpSe/h5hzfZBGaqDxXYODNrvDbsOmDvlvAhIomN1cmx4KnNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuYWN0aW9ucy52MmRoYXNoWCDTxUXkIjsSMQ4mIWYXhRqzSrHAdwDPamf0rJvDtcGv1KJjdXJseClzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmhhc2guZGF0YWRoYXNoWCDGyedLr61moZ80Ez3mzVk741WdNsqVCv0S6KK6xeXhmHRjbGFpbV9nZW5lcmF0b3JfaW5mb6NkbmFtZW9BbnRocm9waWMgRmlsZXNndmVyc2lvbmUxLjAuMGtzcGVjVmVyc2lvbmUyLjQuMAAAEDhqdW1iAAAAKGp1bWRjMmNzABEAEIAAAKoAOJtxA2MycGEuc2lnbmF0dXJlAAAAEAhjYm9y0oRZAhKiASYYIVkCCjCCAgYwggGNoAMCAQICFEDloAruwjnQvriD+gZCBT1nVRMAMAoGCCqGSM49BAMDMEkxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMS4wLAYDVQQDEyVBbnRocm9waWMgQ29udGVudCBDcmVkZW50aWFscyBSb290IENBMB4XDTI2MDgwNzE4NDM1NloXDTI4MDgwNjE5NDM1NlowRDEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxKTAnBgNVBAMTIEFudGhyb3BpYyBDbGF1ZGUgQ29udGVudCBTaWduaW5nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmHoKa8tQGAUU1TS9QqU5W0Tp2N3XsvlK7BfQt6YWKwEzd2R3/dzKPEUDdCjlLjp9fT+KFjRVnuZ9v0oXvTe3k6NYMFYwDgYDVR0PAQH/BAQDAgeAMBUGA1UdJQQOMAwGCisGAQQBg+heAgEwDAYDVR0TAQH/BAIwADAfBgNVHSMEGDAWgBTOUeIEgU5kWyP448TPmj6cwddcwjAKBggqhkjOPQQDAwNnADBkAjAxcx0UngF60stVjs5G4T2eiptsBk5mf9oCtfJPAUBl8qs/PEXa8+gk1/X5QJ2DVcYCMHBfXN31YapiSqYvlIWrDVDJKOvXMl+kkz37Wt0PBI8sw486Mq6JeOhT+lRR4b1HCaFjcGFkWQ2eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9lhAgM2f3A8ptoUthYucoefq1bdO0U96tWX3YfWfjjOvHLOyeA+bXoTh3980eXrEbah9XZhq6Yht+GPO5zh6eecZkP/bAEMABgQEBQQEBgUFBQYGBgcJDgkJCAgJEg0NCg4VEhYWFRIUFBcaIRwXGB8ZFBQdJx0fIiMlJSUWHCksKCQrISQlJP/bAEMBBgYGCQgJEQkJESQYFBgkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJP/AABEIAgACAAMBIgACEQEDEQH/xAAdAAEAAQUBAQEAAAAAAAAAAAAABgEDBAUHAggJ/8QARxAAAQMDAgQEBAMFBgMHBAMA",
+            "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",
+            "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",
+            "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",
+            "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",
+            "lbUsYQ5jQcFjj0QcNGtzgwYyVcmopYI2SP04fywVLfDvh/8Ave5RSyNf5bJS0kAEfCtt4jRQ2+OKniaw6XvZywdgg5qUIws+npQ+mDznmsKTZxHZB5VcdeidArjgwsJDkHmGMzSsYPmcB91NLRwb+MoonujaSc/5hHUhazgmySXW5Mc1jy2KaIktA5Fx/ou2UNr/AAsLYhGTpzzA75Qaq1WdtviLNIDicjDs9FS7jy4Tnnh38lI5o2tGewUQ4nm0sfg8tf8AJBzjiiYgPb1y1RjmtleakyVLm7cgsHGAgtlUXpyoEFEREBERAREQEREBERAREQEREBERAREQVCoqhCgA7rc2pzjI0gnYhaZbK2VbYXbnG46IJxb53aA0k7Ba7iZgnp5CBvho/irdvrQXF2di3bZZUsT6yBxaMtzjsggrSY5853Y7I/QrpXBN1LqSJhc7UGPPP99c6r6Z0NTICOb3dfdbvhWtFPPoJwRG7p7hB9GWMtliMvVrsfwWyrKJlVT6XMDg5p5+4Wg4ZkcQOWgu3+ymkULnwt0DIIQfPPipwnFb3TVsUUTRmNuGg55Ll+nZ3svqjjbhwXanfDI1xaXMOzwOS+deKeHpLHVAFha15cRl4PIoNGyGR4yASPoqYLHauS2drubKVp8x2AWYG2VguH4qoAbvkfRBmxXPRSSRO1HXHpG/LZZfC1RAysPmsBHlnmfcLXvsddFF5xjaI9OvOocuaxGOc155ckF6T9lUAtPq5gjovrj+z1xeYrI2lqRK6OOhhZuQBjdfIDXEnV8w5LvHhnxNRf3PFRtlPmtpo45BoO22OaDe+MJtNZxzU1VLSxslMMQ8zIO2nku7eGNTDPbWx+Uc6Ym5P/CvkvxHucNsr5WwO9YDNnNzzC+h/ADjKnvtDJC6UOkY6GMARkb6Sg9/2i+B47zw/Ty08MQmFUZHu0kkjy3dlyT+yyMX2gjlhc4maoOojb/BK+qeMyI7NIepa7/4lfOn9mipxcqNrj6/On2x/wCUg+ponDy2tDSMABezgN3GVSNxcwZ6hV2G6DHr4WVVJJFI0OY4AFp67r5tunhvSzcfV9VTxUsTpK8vJwc/Gvpaq0+U7PPC5BMXHi+qD8aRV+nH/Gg6bw3a5LRamUkkjJC1zjlvLcrbZwM88KzS4EIcO5V4NHMIPL/U0EbLhnjNwIeMOIfJYYWskpo24kBI9LnHou64Ay72XJvE3iaSwzvuFM5gdFEwAvZkbuxy/VBJuEOErdwpwzBG2kg1/gomyOjBGosj57/Ur59/tENFdLOyEiNn4qEhp6fsV1Sg8YKSosM7aupaJPwoADYHc9Byvmbxg48ddb3VwU0jHsEkThmMg/4Q7/VB2Pwm8ObfRWGsqZYKSR7ajIIByPS1ck8b6OCluDhExjcVUowF1Hwn43jqOGq4yStwKjG0Z/K1cQ8Xb8blxBWMY5rmsq5cenG2UEKbV6KYNGeawycklXYIjMdDRkq9W0EtEGea3GsZG+UGIr1NTvqZhGwHfPReI4zK4NaMldR4E4He+WOSaJww942kH5UEg8NeGm26ndM9kZdMyBwwDkHBP+66IKWNjQ9zAc7Klqtb6eONmnDWBoG/QLNqBpJa74QgjdycxkbsYG3+65lxbcfLMg1H4njY+yl/FlybSxuw75Adx+8uOcRXR9TUPALSNbuiDUTvE1SXHfbqvDzgLy1hI1Kr9hugtnmqKuMqiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgL3G7S8fVeFVBuKSr0BoyO3NS61tD6fTq5uK54yVwIweqmVprnNwMu5noOyDXcRWt7XmVoed3uOGrR0lS+klL8HOMc8Kc3Nv4mkkPaN3P6KB1TTHO5h6Y5fRB9CeHl1FeAzLd5cfFn5V1ighc5jBvjA6L5z8J72WVbIyZN5z8o/Ivo6zT+ZTRP39TGlBcrLeySQhzRjbm1cn8RuDoqynkkYwFzI340wg9V2uSMSjON/daK/WNtRTPaWx7sPNxQfGV3t8turponRv0tdpGW46K7w9XQ2y9QVM0MU0bA7LJMaTlpG+V0bxF4R8qrmewQj9r+d35VyqRgh9Mgy7nkIO43LxL4dfwnPQR2SyGeooHwte1zNbHGPAI9Oc5P8FovCrw6t/GtYHVlwZQsfTvk3ha4Za8NxuR9VyguOxPT4fZSjh7j2u4cpo2UFTNBM0OaXNjY4aS7ON/0QZnFvh/LabzT0FC+asdNGXARw7k5O2ATnksKr4X4rsNPHObfeKSJ4/xPKkjBA3zlb3gm/XniTjC3VNXW+aY3uZ6mNacaXHoPdfQN0o6W98MyU9bF5xp6V+nJIAOgjog+Q6iqq7hIRLPPUuPzPeXE/ddI8KvESt4AuUInpHCGadkjnzTGJoAGM8uW60FptNBBxf8AgpqcOhEJdpa488d85XaLx4dcN3my66S2MjmZBgOklkGHEDfZxQdLq/Gbh698LwvN2tLah7HF0IrWuc3YhcJ8GOOILLxxbxKYIoAJnOL5tDQTE4fRRkcBXKC6z0lPPRsjb6Wt1uOBt+6pGfATiejP46kr7NE5mwPmyEjO3WPHVB9h0HGFklo4ZnXagHmxtfg1DdsjPdXBxZanPIhr6OYdC2ZpXxVxTWce8GUtOyqvtM+PQ8NbAxrsBgGR6ox3CxeGeOuN61rZYL41sbmOwHRR5GHY/Ig+37lxHb2UzyKulLcDLvNG2645Ne7fFxXUz/3lTv11WQ3zRt6vquW3e/8AHjKN4F9g8stBcPLZvv8A8C5bV8ZcQUd4e+ouJe9s2SWxs5g/RB+hdlvNPXUzXiWIAk8ngrPdXQMB1yxsHcuXxpwz4+XK307Gz1lc4Au+Cnh6/Zerz/aXudTG6KlrrlGdJb6qaDn/ABQfXNx4lttFCTJX0rQM7umAzsvkXx48TWXOqloaGaKSOSniPmQ1OrBDycYH0VzhLifi/juaVst3ZJT+V5rWTRsaRuB8rPcqMeJfhxNaKOevcaTMbIxlkjyd346jHVBD7cL1cdLKatuMjZNIcI3vOjP0P1Xq9cGXSkgFZNFXSl7w3VJE7fY9T9FMvB6gZVz1LHtaS11OBkkdXLpfGttpaayRRyxB2J2/CT2cg+fbDT8TthfT0cF2ZE9+XGLzAAcey1N1pqqnrZBXGbzDIQ7zs5BzvnPVdh4b4wsDGujgoq1hMh5gc8f8a5vx/dKC53acUcMsb21Dy8yAb/xKCPeYylqNUZbIAOiy6uskvMkEcdPuBo9HqKwKWmdUy6Glo2zuuk8AcCmrqWySindpkZze4dPogt8E8ByVDmzTxS4dHn1QZ+b3XcLJYGUbRpbjDif8PHRZti4apbfSRAwszpx6XOPX3W78hsAxgfogwBCImnO23ZaG8zOa92kn4hyPspBVyYacZ5FRW8zaXOJz8Q/kg5Zx3ccUzzkbRj5v3lyuV7p53Hfd2e6nXHNRmF7N94x/8lBIT6h+iDOFM1kGScb9QtfMd1lVVS7y9IJ59lhudlACoOaoq4QCqIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIg9NOkrMpK58ZGzOvQrBXphwUEkgvZZE5jjGNTcfCey0lwn86qe4YwcfyVYnguaDjmFSsYAS4YwSOX0Qbngm5Nob1Tai0N1kkkE/Key+pOC7qyroqb1N0+WzBAK+P6WY01VHKCfTvscL6J8I742spY43Sbxwxc5MoO5hjTuCcL26IPidqyAB0Vu2sM8QOvv7rY00ILXNIB37IOecVcOOrcvY2Ugvzs5o6LhfiBwG5tU6qayoOmJg+NmPiPt7r6zqaWF4LHRM27tUL4i4LirWPJETwQ0YMOeqD4srKR9JO9j2kYcQMkHkVjnddo488M3se+SCINwZneimO/JcpuVkqbfK6N8cnpIGTGRzGUHi1Xaa01UdTC2Nz4ySA8EjljoQpzQ+Lleyilgkjt7dUWgfspO3/ABLnGhzebXY+ifphBJrJfIZeIxX18jIQYi0ljTjlt3K7",
+            "5wbxXabvSyU34xpcS1jQxjgTt7hfLweWnOCCthb7/cbbIH0tZVQkEH9nKW7/AKIO78XcWUVjuYp6eeN0rZ2sc2RjjgYz0wvprw9ubbtYnSMc1w89zfSCOQHdfndX3usuE/4ioqJ5ZS8PLnyFzifquv8AA39omq4Zt/4N9NXSZldJkVunmAOWPZB3/wAdrNb32hj5p52uNPVnAI56W+y1/gFDaIbJRQQVcr52wTamOHIecf3fouFccePE/GFG6HyKyHy45m+ur151gDt7LM8HfFuPh4RRTU0j3MgkaXmpDc5kz1CD68v9npp7fMxz5QC0ciO/0Xxzxdw5T/8A1IljjfM4Puuk5cP/ABB7LsPEXjtD/dk0ccbzI5owW1gyNx7L5tvN/ulbxXPdmPrS01hqGtD3HHqzsf8AdB9scLcB2+lt0f7ar8wOd6S9vLP/AAriP9pHga32z8LVOmqwW08rxqe0j4h2anDf9pGtttojhqLDdKmUOcTK6qOTk8t2qJeKfGF58Q2QYobnA1sL2aXudJkOIPYIJ14MCibw1QFszzmmPT98+yu+L98sdooKilfXFryyJ+HMcTu/2HsuMUEPGFltVNHRTXuFoGgCFsrQBueirNwXxbxefOuNxujgfQRUxSP2G45nuUG4sHibaLH55irYD5mnPmRSHlnsPdavj/xUdxBbW01O6jkjE7ZAWxSA7NI6n3WTR+AFf6ZJbmA04cQ6kdgDr1Xi6eGMVpzE6op5tLgNoMcxnug5VBBLUOw1mQTvgrc2zh51Q/LmyDTg7OCntJwjSxEDyoBv/wCEFvbXw5DHJgQRu1YGREgj/DPDn/em4EunS7fU1ds4S4XjhAefO5tPxN7fRa7h7hFrZGuEbAMO/wApdLt1C2niDQ1oOBybjogpHTCCFrG6ttt1r7iwNyDkbBbeXMWc7qO3mZ25DjyHX3QaG41LWucAQcF3RRG/VBc0nbGofyUgrjjW5x56juoNxbcRTw5D8ftGjZ2PlKDknFlR5tQwDGNG/wBytBEC3LjyPJXa6qfVTZLnHAxuc9Vac7DAEHl8hc7Iwra9E7LygKuVREBERAREQEREBERAREQEREBERAREQEREBERAREQERVQemu69lfLhLA0HnlY3VM4OxQDuuj+El7fS3F8RecfsmjDR+Zc4zjkttw3VvpbjE5vWRmd/3kH3Dw/Vl9MwtPV3RSKiyc56lcm8Or8J4YmOczPrOMnuuoWyuDpGtOkZIQZ9RTseBt17q3JRxci3+Kz4pml7h6TsvUVO1socSdu6COXHg+jukDw6HUS13+YRzC5Pxr4P09TI8Q0zNXmMO87uWlfR0ULJQ0Zxy5JPaoJyWn650hB8RXfwlfTROxDENs/4zu65/eeGJbbKWaWDDy3Z+eS/QG6cFU9QMNa53pxsxvdQm5+D8VdNK50U4BcSMRs3z+iD4mgs81S/0hufdyyzwtWRjViLTzPrX1XcPBF3lFkcFUBkbiNix4vCWenjcw09SQermNQfKU1hqmOBaI9zj4lns4WmbMHVDWFg54eV9KHwwqI5iTRzFoO2WNWbPwC6pYQ6mka49AxqD5cq7KwFrKdgBOQ7Lisiy0UcFUYHt/aNYc4O3MH/AHX0azwtgleWyec1xOGjQ3craWrwSoxOZ5ZalrnNIILGd/p7IOHnh6V9VEJWsLCN8OWa7hiYPhFK1jQXDXqf0X0RReH1JoJe+QEHbLGqQ0HA9uEWC85DRj0N/og+f6Pg55iDnMZ5WT85zlS+222kLomyMcdOBs4rpFbw5BRE6S4gY5tC90tlgdE9rfm5nSNkEPmp4fKbFE0hreQJWIJqum/Za2hp3xgKW1djAcWtLyAdjgbrF/7NyznL2StHLkEEXqLvWOglh8xuS0tb6R2wobcrbWVtS8ymN2cHnjouxRcPbFro3bbA6RutjR8LxOjaSw5IPyjug47BwZPPKzQyP9ZCpVaOCHRBjpI2bAcpCujNsQa8fsyB/wAIV9tqa07lw/RBoaC0tpwNLQBv8y2QiYwbDdZr4mwtx/NamumEA1Z6E7oMW4y4yD3UPvNeGh255Dp7rZXe5BxcC5o37+ygV9ujRqcXtDdI3z7oKXmv/YEgn4XdPZcf48vj2l8es7SM+UflUrvl9jZE4eYzdr8blck4lrjV3KbBBblpBB/dCDVEnOUOSqDGEQAqKuyogIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAr9JI6OVr2u0kEFWFUc0HdfDHiB8dLDK+dxd+0HxDPNd3sNyE4a7zRn04yR2Xxfw/eX2+paxzmiMA/Lk7ru3C3FLHxxyNkBDNGfQeyD6Gt9SNZLnatu62LasSSBoa4ZXMbLxVTSMYTLuRv6D3U5obrFI4FjsnJ+VBLKOJ/pdrGNjhbABueW/daiinlkaw7Yw1beJ2WDPNB627IWtPQKuEwgtuhY4YLQQrTqCB/ONiySAqaQUGC+z0z/8AKjWHJYoc+mOMH6FbrACYGUEfZwzEZmyFkXpcHcj3Wf8A3Yxp2axbEZ3VM6WjKDWttDAxwDWAlXobe2LmGlZp7pkckGDU2mnqQdUbDnusVtmZEdLGsGrsCtwGAHO6EZ/RBpH2IF5J8s/oVe/uuNjMaWFbUgkLyG77oNI6hYHgeWOfZZtPRsY0bNWaWMJ6oWY5IMSSAdMLCqGaQdx1W0kaQ0rVVry3V7ZQaOvmewlpceijl5q/2fxcmnqtneKkNe457dFAr7dGsDsuHI9EGvvlf5bS7Ud3d/Zco4y4jdBG9jXvHpadiPzKQcWcQxRwgCTcP/IexXGOIr0a2Y6XAgsA+HHVBS58QT1O3mSYGobkLSSSGWQvcSSe6prLs5VCfQAg8oiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICqAqIg9A4GxwVKuFeIZKUPhkmI1uaBqlI6KKBeonmKRrwdwcoO6cP3kEMc+t0NLdsy7c12DhviONr2N1skGp2/mey+VrFxC1obHN5r2tbsA0d/quq8OcUxytbJCJ2gOcN2t7fVB9PWu/Qyxxhros4bsHqTUNV+IjaAANicg56rhtgu05/DytkcG/s3OGBkhdQ4du7pWNcC/SWu2IHdBLhjuq5HdeW454QYJKCueiqqbF2VXCBlOqYRAVMZG6qiATvyVCMqpVED9Ux7oiBgquUTCCmyHdMKjs6dtkFiolDWHBB27qO3OtazWCQ3nzK21e8wwueTyHT6qBX28N1Sg+Z6S7oEGj4ouDo2vLHEjLdw5ck4xvjooHkS49Dv8zHVSDi7i9kDXs/b7FvJrf6riPF3FTqoOja6YZa4btb3QabiK/T1Mz2iV5GvO0hPRR0ku3JJPuvUkjpnFzjnqraD1qwMYVAqIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICqFREFTzToqKpQAttZ7m+krY3gM0DO5B7LU425qusg5aS36IO3cK8btZC8PdTjS2P5Hdj7rsnh/xjBU08X7WH/DedmO/OvjikuNTTuy2olaARkB5GcKc8Ice1FsLf205AjcNInxjLsoPuyz3kVUjclmM42aeykDHAjUDsd1wLh3xAg/Dl7ahpcHdKkZ5LqfD3FEVdSQOMgy5jTvKDzQSvO+FVWop2SjUC37q4HA8t0FUTKZQERMhAKoqnkqICIiCqZQryThB6JGCtfV1ccLyNQ2I5g9lkzzsiie5z2jDSd3YUK4m4igpIzIJGHL2jaUDogscU31kcDgXR40D5T3XF+L+M6KjbOHVEQcdYwWO54VnjTxNiNPI1rznQMYqR+ZcE4o4oqLpVy4lmDfMcf8UnmgucT8SmvqXlpiIIbya4dPdRZ7y92XYH0VHFzxqc4k+5VOYQVzpJwvKqeSogIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiArkMzoHamHBxhW",
+            "1VBKbTxxW25pDZsAuz/hg9F2nw/8VnPgp2TTyEtjjG0Lea+bg7bCyKWumpXao3O2x1I5IPvK0eI/nNaGSyY35xBT+jvkE7Ywwv1PAzlvVfAPDniJUUJaJTGAA7dz3LovC3jKKeXVNPTjD2kapHoPswy5ja7urrgOZXz3YfHGhmOJquiaNG3rdzyptYvFG3VOmR1ZS6dRBOp3ZB03OduiDAK0lFxVRVcettRCWkA5BPIrIF8oC7/7qPKDZ5JODyVSDjZa0X6gMrW/iot/dXmXOmkc7RMxwCDM5c0IytfUXimhb6pox9VpJeMKYFzGzQkk45lBKHucBhnMc1q7neYqVrjlwwB8ueqh144vbTNc9skZJOCNR22XLr14iQR0r3PqYQRjYvd3QdB4l47dTwVDXyvwWyBuIx2XCeO/FGSDXEyd40ys/wAlv5VHuJ/FFlbHUwtfTZaJWtw52TnZcqul0luMznv6kHYnoMIMm53+Wvdlz87Y+EDqtS55eSSUcegVM4QUREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQFUDKoiD0MaSqA4VEQVxndXGTvjILHFuFaRBsYr3VwhojmkaR1BUltviNWW+LyjNVH1F3pIUJVUHebD45ugpmQuNbqLGMzrbzxhSSk8WpJmiT8VOMg7GRvdfMQ57K62eSPcYQfVv/wBRXiilq/xcmYjjHmNyeX9V6oPGxlO13mPqnHTj/EYvloXmo8p0ZLMH91W5K+RzW7t29kH1BV+NjKyQtbJVNzjnIxat3iU3RJL58mW7j9o3K+bjUvMmvbP0XgyuOQcboOx3zxbqHTysE9UW52w5vZczuHFFyrSWGsm0kDYkLSqiC5LIZDkkl3Mk9SvGRjkqIgqBtlAMqiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAqhURBXqm5HJEyUDB7Ko6oc91TJCBjbKFM7YTJKCiIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIg//Z",
+        } },
+    }
+    local assetOf = getcustomasset or getsynasset
+    local sndAsset, customSnd, prepared = nil, nil, false
+    local picAsset = {}
+    local playing, lastPlayed = false, 0
+    local base = tostring(State.ANNOUNCE_URL or ""):gsub("/+$", "")
+
+    -- a harsh rising screech, built as a .wav the first time (so it works with no downloads at all)
+    local function synthScream()
+        local RATE, DUR = 22050, 2.3
+        local n = math.floor(RATE * DUR)
+        local out, phase, seed = table.create(n), 0, 12345
+        for i = 0, n - 1 do
+            local t = i / RATE
+            local f = 700 + 780 * (1 - math.exp(-t * 7)) + 70 * math.sin(2 * math.pi * 8 * t) + 40 * math.sin(2 * math.pi * 23 * t)
+            phase = phase + 2 * math.pi * f / RATE
+            local s = 0
+            for k = 1, 9 do s = s + math.sin(k * phase) / (k ^ 0.7) end
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            local noise = (seed / 1073741824) - 1
+            s = s * 0.55 + noise * (0.28 + 0.15 * math.sin(2 * math.pi * 31 * t))
+            local env = math.min(t / 0.012, 1) * (t < DUR - 0.5 and 1 or math.max((DUR - t) / 0.5, 0))
+            env = env * (0.88 + 0.12 * math.sin(2 * math.pi * 14 * t))
+            s = math.clamp(s * env * 3.2, -1, 1)
+            out[#out + 1] = string.pack("<i2", math.floor(s * 32000))
+        end
+        local data = table.concat(out)
+        local function u32(v) return string.pack("<I4", v) end
+        return "RIFF" .. u32(36 + #data) .. "WAVEfmt " .. u32(16) .. string.pack("<I2I2", 1, 1) .. u32(RATE) .. u32(RATE * 2) .. string.pack("<I2I2", 2, 16) .. "data" .. u32(#data) .. data
+    end
+
+    local function fetch(url) -- returns body or nil
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if ok and type(body) == "string" and #body > 500 then return body end
+    end
+
+    local function prepare() -- loads/caches the pictures and sound once
+        if prepared then return end
+        prepared = true
+        if not (assetOf and writefile) then return end
+        for i, p in ipairs(PICS) do
+            pcall(function()
+                local url = State[p.url]
+                if type(url) == "string" and url:match("^https?://") then
+                    local body = fetch(url)
+                    if body then writefile(p.file, body) picAsset[i] = assetOf(p.file) end
+                end
+                if not picAsset[i] and B64DECODE then
+                    writefile(p.file, B64DECODE(table.concat(p.b64)))
+                    picAsset[i] = assetOf(p.file)
+                end
+            end)
+        end
+        pcall(function() -- custom sound (optional)
+            local s = tostring(State.JUMPSCARE_SOUND or ""):gsub("%s+", "")
+            if s:match("^%d+$") then customSnd = "rbxassetid://" .. s
+            elseif s:match("^rbxassetid://%d+$") then customSnd = s
+            elseif s:match("^https?://") then
+                local body = fetch(s)
+                if body then
+                    local ext = s:lower():match("%.(%a%a%a)[%?#]?[^/]*$")
+                    ext = (ext == "ogg" or ext == "wav" or ext == "mp3") and ext or "mp3"
+                    writefile(USND_FILE .. "." .. ext, body)
+                    customSnd = assetOf(USND_FILE .. "." .. ext)
+                end
+            end
+        end)
+        pcall(function() -- built-in screech (cached on disk after the first time)
+            local have = isfile and isfile(SND_FILE) and #readfile(SND_FILE) > 10000
+            if not have then writefile(SND_FILE, synthScream()) end
+            sndAsset = assetOf(SND_FILE)
+        end)
+    end
+
+    -------------------------------------------------------------- the scare itself (plays on THIS player's screen)
+    -- idx = 1 or 2. Total length is capped at ~2.2s; a failsafe destroys everything after 4s no matter what; any click / key / Esc dismisses it.
+    local function play(idx, bypassToggle)
+        if not bypassToggle and Saved.allowJumpscare == false then return end
+        if playing then return end
+        if not bypassToggle and tick() - lastPlayed < 30 then return end -- recipient-side limit: one per 30s
+        idx = (idx == 2) and 2 or 1
+        playing, lastPlayed = true, tick()
+        local sounds, sg, conn, inp = {}, nil, nil, nil
+        local cleaned = false
+        local function cleanup()
+            if cleaned then return end
+            cleaned = true
+            pcall(function() if conn then conn:Disconnect() end end)
+            pcall(function() if inp then inp:Disconnect() end end)
+            for _, s in ipairs(sounds) do pcall(function() s:Stop() s:Destroy() end) end
+            pcall(function() if sg then sg:Destroy() end end)
+            playing = false
+        end
+        task.delay(4, cleanup) -- failsafe: the screen can never stay stuck
+        task.spawn(function()
+            local ok, err = pcall(function()
+                prepare()
+                local vol = math.clamp(tonumber(State.JUMPSCARE_VOLUME) or 10, 0, 10)
+                local function mk(id, v) return new("Sound", { SoundId = id, Volume = v, Looped = false, Parent = SoundService }) end
+                local chosen
+                if customSnd then -- a custom id only counts if it really loads (private/blocked ids fall back to the built-in screech)
+                    local probe = mk(customSnd, 0)
+                    local t0 = tick()
+                    while not probe.IsLoaded and tick() - t0 < 1.2 do task.wait() end
+                    if probe.IsLoaded and probe.TimeLength > 0 then chosen = customSnd end
+                    probe:Destroy()
+                end
+                chosen = chosen or sndAsset or "rbxasset://sounds/uuhhh.mp3"
+                if cleaned then return end
+
+                sg = new("ScreenGui", { Name = "HH_JS_" .. math.random(100000, 999999), IgnoreGuiInset = true, ResetOnSpawn = false,
+                    DisplayOrder = 2147483000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+                pcall(function() if syn and syn.protect_gui then syn.protect_gui(sg) end sg.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+                if not sg.Parent then sg.Parent = LP:WaitForChild("PlayerGui") end
+                local back = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 1, Parent = sg })
+                local img
+                if picAsset[idx] then
+                    img = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.7, 1.7), BackgroundTransparency = 1,
+                        Image = picAsset[idx], ScaleType = PICS[idx].scale, ZIndex = 2, Parent = back })
+                else -- executor can't show custom images: still fill the screen with something scary
+                    img = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.7, 1.7), BackgroundTransparency = 1,
+                        Text = "👁 👁\n\n▂▃▅▇█▓▒░", TextScaled = true, TextColor3 = Color3.fromRGB(255, 20, 20), Font = Enum.Font.Arcade, ZIndex = 2, Parent = back })
+                end
+                local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3, Active = false, Parent = back })
+                back.MouseButton1Click:Connect(cleanup) -- click / tap anywhere dismisses
+                inp = UIS.InputBegan:Connect(function(i) -- Esc (or any key) dismisses
+                    if i.UserInputType == Enum.UserInputType.Keyboard then cleanup() end
+                end)
+
+                for _ = 1, 2 do sounds[#sounds + 1] = mk(chosen, vol) end
+                for _, s in ipairs(sounds) do s:Play() end -- BAM: sound and picture land together
+                tw(flash, 0.22, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+                tw(img, 0.22, { Size = UDim2.fromScale(1.12, 1.12) }, Enum.EasingStyle.Back)
+
+                local HOLD, FADE = 1.65, 0.55
+                local t0 = tick()
+                conn = RunService.RenderStepped:Connect(function()
+                    local t = tick() - t0
+                    if cleaned or not img.Parent then return end
+                    local k = math.max(0, 1 - t / 1.2) -- violent shake at first, then a tremble
+                    local amp = 0.012 + 0.03 * k
+                    local grow = 1.12 + math.min(t / (HOLD + FADE), 1) * 0.18 -- slow creeping zoom
+                    img.Size = UDim2.fromScale(grow, grow)
+                    img.Position = UDim2.fromScale(0.5 + (math.random() - 0.5) * amp * 2, 0.5 + (math.random() - 0.5) * amp * 2)
+                    img.Rotation = (math.random() - 0.5) * (1 + 6 * k)
+                end)
+                task.wait(HOLD)
+                if cleaned then return end
+                if img:IsA("ImageLabel") then tw(img, FADE, { ImageTransparency = 1 }, Enum.EasingStyle.Sine) else tw(img, FADE, { TextTransparency = 1 }, Enum.EasingStyle.Sine) end
+                tw(back, FADE, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+                for _, s in ipairs(sounds) do tw(s, FADE, { Volume = 0 }, Enum.EasingStyle.Sine) end
+                task.wait(FADE + 0.05)
+            end)
+            cleanup()
+            if not ok then warn("[HeadlessHub] jumpscare error: " .. tostring(err)) end
+        end)
+    end
+    State.playJumpscare = play
+
+    -------------------------------------------------------------- everyone running the hub: listen for jumpscares addressed to me
+    local seen, first = {}, true
+    local function poll()
+        if Saved.allowJumpscare == false then return end
+        local url = base .. "/jumpscare?uid=" .. LP.UserId .. "&_=" .. os.time() .. math.random(1000, 9999)
+        local body
+        if REQ then
+            local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
+            if ok and type(res) == "table" and (tonumber(res.StatusCode) or 200) == 200 and type(res.Body) == "string" then body = res.Body end
+        end
+        if not body then
+            local ok, b = pcall(function() return game:HttpGet(url) end)
+            if ok and type(b) == "string" then body = b end
+        end
+        if not body then return end
+        local ok, d = pcall(function() return HS:JSONDecode(body) end)
+        if not ok or type(d) ~= "table" or d.ok ~= true or type(d.items) ~= "table" then return end
+        for _, it in ipairs(d.items) do
+            if type(it) == "table" and type(it.id) == "string" and not seen[it.id] then
+                seen[it.id] = true
+                -- only the Worker-verified, fresh (<15s) ones for me; anything already old when I join is ignored
+                if tonumber(it.uid) == LP.UserId and (tonumber(it.ageSec) or 999) <= 15 and not first then
+                    play(tonumber(it.img) == 2 and 2 or 1, false)
+                end
+            end
+        end
+        first = false
+    end
+    if base ~= "" and not base:find("YOUR%-SUBDOMAIN") then
+        task.spawn(function()
+            task.wait(3 + math.random() * 3)
+            if LP.UserId == OWNER_ONLY_ID then pcall(prepare) end
+            while Gui.Parent do
+                pcall(poll)
+                task.wait(5 + math.random() * 2)
+            end
+        end)
+    end
+
+    -------------------------------------------------------------- owner: send one
+    local lastSent = {}
+    State.sendJumpscare = function(plr, idx)
+        if LP.UserId ~= OWNER_ONLY_ID then return end -- owner only (the Worker checks your token too)
+        idx = (tonumber(idx) == 2) and 2 or 1
+        if plr == LP then play(idx, true) return end
+        local gap = tonumber(State.JUMPSCARE_SEND_GAP) or 30
+        local left = gap - (tick() - (lastSent[plr.UserId] or -1e9))
+        if left > 0 then notify("Jumpscare", plr.DisplayName .. " was just scared. Wait " .. math.ceil(left) .. "s.", 3) return end
+        local token = State.getAdminToken and State.getAdminToken() or ""
+        if token == "" then notify("Admin token needed", "Set your token once (see KEYSYSTEM_SETUP.md, 'Announcements'). It is never stored in the shared script.", 8) return end
+        if not REQ then notify("Can't send", "Your executor doesn't support web requests (needs request / http_request).", 6) return end
+        if State.isHubUser and not State.isHubUser(plr.UserId) then
+            notify("Heads up", plr.DisplayName .. " doesn't look like they're running the hub right now, so nothing may happen. Sending anyway.", 5)
+        end
+        lastSent[plr.UserId] = tick()
+        task.spawn(function()
+            local ok, res = pcall(REQ, { Url = base .. "/admin/jumpscare", Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["x-admin-token"] = token },
+                Body = HS:JSONEncode({ uid = plr.UserId, img = idx }) })
+            if not ok or type(res) ~= "table" then lastSent[plr.UserId] = nil notify("Jumpscare failed", "Couldn't reach the server.", 5) return end
+            local code = tonumber(res.StatusCode) or 0
+            local d = {}
+            pcall(function() d = HS:JSONDecode(res.Body) end)
+            if code == 200 and d.ok then notify("👻 Jumpscare sent", plr.DisplayName .. " gets picture " .. idx .. " within ~7 seconds (if they run the hub).", 5)
+            else
+                lastSent[plr.UserId] = nil
+                if code == 401 then notify("Wrong admin token", "That token doesn't match the one in Cloudflare.", 6)
+                elseif code == 429 then notify("Slow down", "Wait " .. tostring(d.retryInSeconds or 30) .. "s before scaring them again.", 4)
+                elseif code == 404 then notify("Jumpscare failed", "Your Worker needs the new worker.js deployed (it has no /admin/jumpscare yet).", 8)
+                else notify("Jumpscare failed", "Server said " .. tostring(code) .. " " .. tostring(d.reason or ""), 6) end
+            end
+        end)
+    end
+    State.jumpscareCmd = function(a)
+        if LP.UserId ~= OWNER_ONLY_ID then return end
+        a = tostring(a or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        local name, n = a:match("^(.-)%s+([12])$")
+        if not name or name == "" then notify("Jumpscare", "Use: !jumpscare <display name> <1 or 2>   (1 = scary face, 2 = grin; 'me' tests it on you)", 6) return end
+        local plr, err
+        if name:lower() == "me" or name:lower() == "self" then plr = LP else plr, err = findPlayer(name) end
+        if not plr then notify("Jumpscare", err or "No player found.", 4) return end
+        State.sendJumpscare(plr, tonumber(n))
+    end
+    onCleanup(function() pcall(function() for _, g in ipairs((gethui and gethui() or game:GetService("CoreGui")):GetChildren()) do if g.Name:sub(1, 6) == "HH_JS_" then g:Destroy() end end end) end)
+end)()
+
 ------------------------------------------------------------------ TROLL TOOLS (phase / headphase / silly effects / panic)
 -- Everything lives inside this one block (no new top-level variables). All of it is client-side:
 --  Anything that moves YOUR character (phase, headphase, spin, vibrate...) is seen by everyone, because Roblox lets you move your own body.
 ;(function()
+    if PF.skip("troll") then return end
     local T = {}
     State.Troll = T
     T.spinSpeed = 12
@@ -3948,180 +4654,6 @@ end
         notify("Head phased into " .. p.DisplayName, "!unheadphase to stop")
     end
 
-    ---------------------------------------------------------------- !snake
-    -- Head leads (it follows your real movement). Every other body part is cut loose from the rig and laid out in a line behind it,
-    -- each one sitting on a point further back along the head's recorded path, lying flat and pointing along the direction of travel.
-    -- Parts are moved by you, so everyone sees the same thing (same trick as phase / headphase).
-    local SNAKE_RANK = { Torso = 1, UpperTorso = 1, LowerTorso = 2, ["Right Arm"] = 3, ["Left Arm"] = 4, ["Right Leg"] = 5, ["Left Leg"] = 6,
-        RightUpperArm = 3, RightLowerArm = 4, RightHand = 5, LeftUpperArm = 6, LeftLowerArm = 7, LeftHand = 8,
-        RightUpperLeg = 9, RightLowerLeg = 10, RightFoot = 11, LeftUpperLeg = 12, LeftLowerLeg = 13, LeftFoot = 14 }
-    local function stopSnake(silent, why)
-        local sn = T.sn
-        if not sn then return end
-        T.sn = nil
-        for _, c in ipairs(sn.conns) do pcall(function() c:Disconnect() end) end
-        local root = sn.root
-        -- stack every part on the root first so the joints snap them straight back instead of flinging them
-        for _, s in ipairs(sn.segs) do
-            pcall(function()
-                if s.p.Parent and root.Parent then
-                    s.p.CFrame = root.CFrame
-                    s.p.AssemblyLinearVelocity = Vector3.new()
-                    s.p.AssemblyAngularVelocity = Vector3.new()
-                end
-            end)
-        end
-        pcall(function() if sn.head.Parent and root.Parent then sn.head.CFrame = root.CFrame * CFrame.new(0, 1.5, 0) end end)
-        for _, m in ipairs(sn.motors) do
-            pcall(function()
-                if m.j.Parent then
-                    if m.mode == "enabled" then m.j.Enabled = m.was else m.j.Part0 = m.p0 end
-                end
-            end)
-        end
-        for _, s in ipairs(sn.segs) do pcall(function() if s.p.Parent then s.p.CanCollide = s.cc end end) end
-        pcall(function() if sn.head.Parent then sn.head.CanCollide = sn.headCC end end)
-        pcall(function() if root.Parent then root.CanCollide = sn.rootCC if sn.r6 then root.CFrame = root.CFrame + Vector3.new(0, 3, 0) end end end)
-        pcall(function() if sn.hum.Parent then sn.hum.RequiresNeck = sn.reqNeck sn.hum.CameraOffset = sn.camOff end end)
-        setAnimate(true)
-        Active.remove("snake")
-        if T.syncUI then pcall(T.syncUI) end
-        if not silent then notify("Snake off", why or "You're back in one piece.", 3) end
-    end
-    local function startSnake()
-        if not guard() then return end
-        local ch, hum, root = LP.Character, getHum(), getRoot()
-        local head = ch and ch:FindFirstChild("Head")
-        if not (ch and hum and root and head and head:IsA("BasePart") and hum.Health > 0) then notify("Can't snake", "You need a normal living character with a head.") return end
-        if T.sn then stopSnake(true) end
-        if T.ph then T.unphase(true) end
-        if T.hd then stopHead(true) end
-        if T.cm and T.uncopy then T.uncopy(true) end
-        for name, f in pairs(fx) do if f.on then T.fx(name, false) end end
-        pcall(stopOwnTracks) setAnimate(false) stopOwnTracks()
-        local sn = { conns = {}, motors = {}, segs = {}, hum = hum, root = root, head = head, r6 = hum.RigType == Enum.HumanoidRigType.R6,
-            reqNeck = hum.RequiresNeck, camOff = hum.CameraOffset, headCC = head.CanCollide, rootCC = root.CanCollide, gy = nil, spd = 0, last = nil }
-        -- body parts (accessories stay welded to the part they sit on, so hats ride the head and the rest follow their limb)
-        local list = {}
-        for _, p in ipairs(ch:GetChildren()) do
-            if p:IsA("BasePart") and p ~= root and p ~= head then list[#list + 1] = p end
-        end
-        table.sort(list, function(a, b)
-            local ra, rb = SNAKE_RANK[a.Name] or 50, SNAKE_RANK[b.Name] or 50
-            if ra ~= rb then return ra < rb end
-            return a.Name < b.Name
-        end)
-        for _, p in ipairs(list) do sn.segs[#sn.segs + 1] = { p = p, cc = p.CanCollide, len = math.max(p.Size.Y, 0.4), h = p.Size.Z / 2 } end
-        -- distance behind the head for each segment
-        local d, prevHalf = 0, math.max(head.Size.Z, 1) / 2
-        for _, s in ipairs(sn.segs) do
-            d = d + prevHalf + s.len / 2 + 0.12
-            s.d = d
-            prevHalf = s.len / 2
-        end
-        sn.maxD = d + 2
-        T.sn = sn
-        -- cut every joint
-        for _, j in ipairs(ch:GetDescendants()) do
-            if j:IsA("Motor6D") then
-                local m = { j = j, was = j.Enabled, p0 = j.Part0 }
-                pcall(function() j.Enabled = false end)
-                if j.Enabled == false then m.mode = "enabled" else m.mode = "part0" pcall(function() j.Part0 = nil end) end
-                sn.motors[#sn.motors + 1] = m
-            end
-        end
-        pcall(function() hum.RequiresNeck = false end) -- otherwise Roblox kills you when the head comes off
-        if sn.r6 then pcall(function() root.CanCollide = true end) end -- R6 stands on its legs; they're gone, so the root holds you up
-        pcall(function() hum.CameraOffset = Vector3.new(0, 2.2, 0) end)
-        -- ground height under you (so the snake lies on the floor)
-        local rp = RaycastParams.new()
-        rp.FilterType = Enum.RaycastFilterType.Exclude
-        rp.FilterDescendantsInstances = { ch }
-        local function groundY()
-            local hit = workspace:Raycast(root.Position, Vector3.new(0, -30, 0), rp)
-            if hit then return hit.Position.Y end
-            return root.Position.Y - (sn.r6 and 3 or (hum.HipHeight + root.Size.Y / 2))
-        end
-        sn.gy = groundY()
-        -- trail of the head's path: newest point is the live head. Start with a straight tail behind you.
-        local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-        look = look.Magnitude > 0.01 and look.Unit or Vector3.new(0, 0, -1)
-        local hp0 = Vector3.new(root.Position.X, sn.gy, root.Position.Z)
-        local pts, steps = {}, math.ceil(sn.maxD / 0.5) + 2
-        for i = steps, 0, -1 do pts[#pts + 1] = { pos = hp0 - look * (i * 0.5), acc = (steps - i) * 0.5 } end
-        sn.pts, sn.look = pts, look
-        local function posAt(s)
-            local n = #pts
-            local k = n
-            while k > 2 and pts[k - 1].acc > s do k = k - 1 end
-            local a, b = pts[k - 1], pts[k]
-            local span = b.acc - a.acc
-            local t = span > 1e-4 and math.clamp((s - a.acc) / span, 0, 1) or 1
-            return a.pos:Lerp(b.pos, t)
-        end
-        local function flat(v) return Vector3.new(v.X, 0, v.Z) end
-        sn.conns[#sn.conns + 1] = RunService.Stepped:Connect(function()
-            if T.sn ~= sn then return end
-            if head.Parent then head.CanCollide = false end
-            for _, s in ipairs(sn.segs) do if s.p.Parent then s.p.CanCollide = false end end
-        end)
-        sn.conns[#sn.conns + 1] = RunService.Heartbeat:Connect(function(dt)
-            if T.sn ~= sn then return end
-            if not (root.Parent and head.Parent and hum.Parent) then stopSnake(true) return end
-            pcall(function()
-                local gy = groundY()
-                sn.gy = sn.gy + (gy - sn.gy) * math.min(1, dt * 14) -- glide over bumps and steps
-                local hp = Vector3.new(root.Position.X, sn.gy, root.Position.Z)
-                -- extend the trail
-                local n = #pts
-                local live, prev = pts[n], pts[n - 1]
-                local dd = (hp - prev.pos).Magnitude
-                live.pos, live.acc = hp, prev.acc + dd
-                if dd >= 0.3 then pts[n + 1] = { pos = hp, acc = live.acc } end
-                while #pts > 4 and pts[2].acc < live.acc - sn.maxD - 1 do table.remove(pts, 1) end
-                local total = pts[#pts].acc
-                -- which way the head faces: where you're looking when still, where you're travelling when moving
-                local vel = flat(root.AssemblyLinearVelocity)
-                sn.spd = sn.spd + (vel.Magnitude - sn.spd) * math.min(1, dt * 8)
-                local want = flat(root.CFrame.LookVector)
-                if vel.Magnitude > 2 then want = vel.Unit end
-                if want.Magnitude > 0.01 then
-                    sn.look = (sn.look + (want.Unit - sn.look) * math.min(1, dt * 12))
-                    if sn.look.Magnitude < 0.01 then sn.look = want.Unit end
-                    sn.look = sn.look.Unit
-                end
-                local up = Vector3.new(0, 1, 0)
-                local clock = os.clock()
-                local wig = 0.45 * math.clamp(sn.spd / 10, 0, 1)
-                -- head
-                head.CFrame = CFrame.lookAt(hp + Vector3.new(0, head.Size.Y / 2, 0), hp + Vector3.new(0, head.Size.Y / 2, 0) + sn.look)
-                head.AssemblyLinearVelocity = Vector3.new()
-                head.AssemblyAngularVelocity = Vector3.new()
-                -- body
-                for _, s in ipairs(sn.segs) do
-                    if s.p.Parent then
-                        local at = total - s.d
-                        local pc = posAt(at)
-                        local dir = flat(posAt(at + 0.7) - posAt(math.max(at - 0.7, pts[1].acc)))
-                        if dir.Magnitude < 0.05 then dir = sn.look end
-                        dir = dir.Unit
-                        local amp = wig * math.min(1, s.d / 5)
-                        local off = dir:Cross(up) * (math.sin(clock * 7 - s.d * 0.9) * amp)
-                        local pos = pc + off + Vector3.new(0, s.h, 0)
-                        s.p.CFrame = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(-math.pi / 2, 0, 0)
-                        s.p.AssemblyLinearVelocity = Vector3.new()
-                        s.p.AssemblyAngularVelocity = Vector3.new()
-                    end
-                end
-            end)
-        end)
-        local hd = hum.Died:Connect(function() if T.sn == sn then stopSnake(false, "You died.") end end)
-        sn.conns[#sn.conns + 1] = hd
-        Active.add("snake", "Snake mode", function() stopSnake(false, "Stopped.") end)
-        if T.syncUI then pcall(T.syncUI) end
-        notify("You're a snake", "Your head leads and your body trails behind · !unsnake to stop")
-    end
-
     ---------------------------------------------------------------- silly effects on your own avatar (all toggles, all stopped by panic)
     local function neckOf() local c = LP.Character return c and c:FindFirstChild("Neck", true) end
     local function def(name, label, o) o.label = label fx[name] = o end
@@ -4134,7 +4666,11 @@ end
         step = function() local h = getHum() if h and not h.PlatformStand then h.PlatformStand = true end end,
         stop = function() local h = getHum() if h then h.PlatformStand = false pcall(function() h:ChangeState(Enum.HumanoidStateType.GettingUp) end) end end })
     def("bobble", "Bobblehead", {
-        start = function() local n = neckOf() if n then T.bobN, T.bobC0 = n, n.C0 end end,
+        start = function()
+            local n = neckOf()
+            if not (n and n:IsA("Motor6D")) then error("no Neck joint found on your character (needs a normal R6/R15 rig)") end
+            T.bobN, T.bobC0 = n, n.C0
+        end,
         step = function()
             local n = T.bobN
             if n and n.Parent and not T.hd then
@@ -4210,7 +4746,13 @@ end
         if (f.on == true) == v then return end
         f.on = v
         if v then
-            pcall(f.start or function() end)
+            local ok, err = pcall(f.start or function() end)
+            if not ok then
+                warn("[HeadlessHub] " .. name .. " start error: " .. tostring(err))
+                notify(f.label .. " failed", tostring(err):gsub("^.-:%d+: ", ""), 8)
+                f.on = false
+                return
+            end
             Active.add("fx_" .. name, f.label, function() T.fx(name, false) end)
         else
             pcall(f.stop or function() end)
@@ -4266,16 +4808,26 @@ end
         end
     end)
     ---------------------------------------------------------------- public + safety
-    function T.phase(p) startPhase(p) end
-    function T.unphase(silent) stopPhase(silent) end
-    function T.headphase(p) startHead(p) end
-    function T.unhead(silent) stopHead(silent) end
-    function T.snake() if T.sn then stopSnake() else startSnake() end end
-    function T.unsnake(silent) stopSnake(silent) end
-    function T.copy(p) startCopy(p) end
-    function T.uncopy(silent) stopCopy(silent) end
+    -- run a feature and, if it errors, SHOW the error (notify + warn) instead of silently doing nothing
+    local function safe(label, fn, ...)
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            local msg = tostring(err):gsub("^.-:%d+: ", "")
+            warn("[HeadlessHub] " .. label .. " error: " .. tostring(err))
+            pcall(notify, label .. " failed", msg, 8)
+        end
+        return ok
+    end
+    T.safe = safe
+    function T.phase(p) safe("Phase", startPhase, p) end
+    function T.unphase(silent) safe("Unphase", stopPhase, silent) end
+    function T.headphase(p)
+        if not safe("Headphase", startHead, p) then pcall(stopHead, true) end
+    end
+    function T.unhead(silent) safe("Unheadphase", stopHead, silent) end
+    function T.copy(p) safe("Copy moves", startCopy, p) end
+    function T.uncopy(silent) safe("Stop copy", stopCopy, silent) end
     function T.panic()
-        stopSnake(true)
         stopPhase(true)
         stopHead(true)
         stopCopy(true)
@@ -4291,7 +4843,6 @@ end
     bind(LP.CharacterAdded, function()
         if T.ph then stopPhase(false, "You respawned.") end
         if T.hd then stopHead(false, "You respawned.") end
-        if T.sn then stopSnake(true) end
         if T.cm then stopCopy(false) end
         T.jigOff, T.lag = nil, nil
         for name, f in pairs(fx) do if f.on then T.fx(name, false) end end
@@ -4302,7 +4853,7 @@ end
         if T.cm and T.cm.plr == p then stopCopy(false) end
     end)
     onCleanup(function()
-        stopSnake(true) stopPhase(true) stopHead(true) stopCopy(true)
+        stopPhase(true) stopHead(true) stopCopy(true)
         for name in pairs(fx) do T.fx(name, false) end
     end)
 
@@ -4311,8 +4862,6 @@ end
     add({ name = "unphase", desc = "Get out of the body you phased into", run = function() if T.ph then T.unphase() else notify("You're not phased") end end })
     add({ name = "headphase", arg = "player", ask = "Whose head do you want to put yours in?", usage = "display name", desc = "Put your head in theirs", run = function(p) T.headphase(p) end })
     add({ name = "unheadphase", desc = "Take your head back", alias = { "unhead" }, run = function() if T.hd then T.unhead() else notify("Your head isn't phased") end end })
-    add({ name = "snake", desc = "Turn into a snake: your head leads and the rest of your body trails behind in a line (run again to stop)", alias = { "slither" }, run = function() T.snake() end })
-    add({ name = "unsnake", desc = "Put your body back together", alias = { "unslither" }, run = function() if T.sn then T.unsnake() else notify("You're not a snake") end end })
     add({ name = "copymoves", arg = "player", ask = "Whose moves do you want to copy?", usage = "display name", desc = "Do every dance and move they do, from where you stand", alias = { "mimic" }, run = function(p) T.copy(p) end })
     add({ name = "stopcopy", desc = "Stop copying someone's moves", alias = { "unmimic" }, run = function() if T.cm then T.uncopy() else notify("Not copying anyone") end end })
     add({ name = "stoptroll", desc = "Panic button: undo every troll effect at once", alias = { "panic", "untroll" }, run = function() T.panic() end })
@@ -4342,6 +4891,7 @@ end)()
 -- Every command here only changes things on YOUR screen / YOUR character. Nothing affects other players' games.
 -- It lives in one block and builds its commands from tables, so adding more later is just adding table rows.
 ;(function() local packOk, packErr = pcall(function()
+    if PF.skip("commands") then return end
     local have = {}
     for _, c in ipairs(Commands) do
         have[c.name] = true
@@ -5129,11 +5679,11 @@ end)()
         Visual = "esp xray fullbright shaders hide unhide hideall unhideall hidenames shownames nametag trail untrail effects theme fov aesthetic cinematic cartoony realistic vibe noshaders shadows noshadows nofog",
         World = "day night sunset time brightness rain snowstorm earthquake newyear",
         Character = "char unchar headless nohats refresh reset invisible",
-        Troll = "phase unphase headphase unheadphase snake unsnake copymoves stopcopy stoptroll troll ragdoll bobblehead vibrate fakelag waddle",
+        Troll = "phase unphase headphase unheadphase copymoves stopcopy stoptroll troll ragdoll bobblehead vibrate fakelag waddle",
         Camera = "freecam maxzoom resetcam nocamclip",
         Server = "rejoin serverhop smallserver fullserver hubusers friends friend friendall pinghub leave joinplace",
         Utility = "cmds settings open quickbar copyid copyjobid copyname copyplaceid copypos coords note notes clearnotes info gameinfo profile fps ping uptime sync status stopwatch timer clock calc roll coinflip 8ball age distance count tools equipall unequip say music stopmusic uisounds streak hidehub unload afk unafk antiafk boostfps fpscap noparticles aimbot unaim",
-        Fun = "confetti fireworks combo puffs bounce previewdrop card emotes",
+        Fun = "confetti fireworks combo puffs bounce card emotes",
     }
     local bucket = {}
     for cat, list in pairs(GROUPS) do for n in list:gmatch("%S+") do bucket[n] = cat end end
@@ -5564,7 +6114,7 @@ end)()
             while Gui.Parent do
                 local tg = Toggles[id]
                 vis(tg and tg.Value or false)
-                task.wait(0.15)
+                task.wait(0.3)
             end
         end)
     end
@@ -5777,6 +6327,7 @@ end)()
 ------------------------------------------------------------------ TROLL WINDOW (floating, draggable)
 -- Opened from the Troll icon in the dock (or !troll). Own window: drag the title bar, minimize, close. Position is remembered.
 ;(function()
+    if PF.skip("troll") then return end
     local T = State.Troll
     local WIN_W, WIN_H, HEAD_H, FOOT_H = 408, 580, 58, 32
     local function on() return Saved.trollOn ~= false end
@@ -5995,8 +6546,6 @@ end)()
     fxTile(gSb, "server", "Vibrate", "vibrate", "Shake like a phone on silent · others see it (strength slider below)")
     fxTile(gSb, "scroll", "Fake Lag", "lag", "Freeze, then rubber-band forward like a laggy player (you feel it too)")
     fxTile(gSb, "list", "Waddle", "waddle", "Tilt side to side like a penguin")
-    tile(gSb, { icon = "layers", name = "Snake", get = function() return T.sn ~= nil end, tip = "Your head leads and the rest of your body trails behind in a line (also: !snake / !unsnake)",
-        run = function() T.snake() end })
     local sSpin = slider(body, "Spin Speed", 2, 40, T.spinSpeed, 1, "", function(v) T.spinSpeed = v end)
     local sVib = slider(body, "Vibrate Strength", 1, 15, math.floor(T.vibAmt * 10), 1, "", function(v) T.vibAmt = v / 10 end)
     local sLag = slider(body, "Fake Lag Strength", 5, 25, math.floor(T.lagAmt * 10), 1, "", function(v) T.lagAmt = v / 10 end)
@@ -6010,6 +6559,10 @@ end)()
     tile(gSt, { icon = "layers", name = "Lie Down", sub = "Flop flat", tip = "Flop flat on the ground", run = function() runCmd("lay") end })
     tile(gSt, { icon = "user", name = "Sit", sub = "Sit anywhere", tip = "Sit down wherever you are", run = function() runCmd("sit") end })
     tile(gSt, { icon = "close", name = "Stand Up", sub = "Get back up", tip = "Stand back up", run = function() runCmd("stand") end })
+    if LP.UserId == 9755612419 then -- owner-only tiles: scare the picked player (hub users only)
+        tile(gSt, { icon = "eye", name = "Jumpscare 1", sub = "Scary face", tip = "Owner only: fill the picked player's screen with picture 1 + a loud scream (they must run the hub)", run = withTarget(function(p) if State.sendJumpscare then State.sendJumpscare(p, 1) end end) })
+        tile(gSt, { icon = "eye", name = "Jumpscare 2", sub = "Grin", tip = "Owner only: fill the picked player's screen with picture 2 + a loud scream (they must run the hub)", run = withTarget(function(p) if State.sendJumpscare then State.sendJumpscare(p, 2) end end) })
+    end
     new("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
 
     for i = #Registry, regN + 1, -1 do Registry[i] = nil end -- keep the Search tab clean
@@ -6125,6 +6678,7 @@ end)()
         end
     end)
     bind(RunService.RenderStepped, function()
+        if true then return end -- LEAN: decorative animation removed
         if not win.Visible then return end
         local t = tick() * 0.25
         blobs[1].Position = UDim2.new(0.2 + math.sin(t) * 0.15, 0, 0.2 + math.cos(t * 0.8) * 0.1, 0)
@@ -6137,6 +6691,7 @@ end)()
 
 ------------------------------------------------------------------ AIMLOCK (!aimbot) -- draggable control window + camera aim assist
 ;(function()
+    if PF.skip("aim") then return end
     local D = { on = false, part = 1, fov = 150, showFov = true, smooth = 4, pred = 0, team = true, wall = true, friends = false, mode = 1, act = 1,
         bind = "MouseButton2", sticky = true, maxDist = 800, center = 1, showTarget = true }
     Saved.aim = type(Saved.aim) == "table" and Saved.aim or {}
@@ -6542,10 +7097,14 @@ end)()
     function State.aimCmd(a)
         if a == "on" then S.setOn(true) elseif a == "off" then S.setOn(false) else setOpen(not open) end
     end
-    bind(RunService.RenderStepped, function()
+    local blobAcc = 0
+    bind(RunService.RenderStepped, function(dt)
         if not win.Visible then return end
+        blobAcc = blobAcc + dt
+        if blobAcc < (PERF() and 0.12 or 0.04) then return end -- drifting blob: 8-25 Hz is plenty
+        blobAcc = 0
         local t = tick() * 0.25
-        blob.Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.12, 0, 0.35 + math.sin(t * 1.1) * 0.2, 0)
+        -- LEAN: blob drift removed
         statusT = statusT + 1
         if statusT % 8 == 0 then
             if not A.on then sub.Text, sub.TextColor3 = "Off", Theme.Sub
@@ -6559,6 +7118,7 @@ end)()
 
 ------------------------------------------------------------------ REANIM (!reanim) -- smooth bend-over + hip sway, draggable window with an oval toggle
 ;(function()
+    if PF.skip("reanim") then return end
     Saved.reanim = type(Saved.reanim) == "table" and Saved.reanim or {}
     local R = Saved.reanim
     local D = { on = false, bend = 55, speed = 4, width = 22 }
@@ -6790,10 +7350,14 @@ end)()
     end
     onCleanup(function() pcall(function() win:Destroy() end) end)
     local st = 0
-    bind(RunService.RenderStepped, function()
+    local blobAcc = 0
+    bind(RunService.RenderStepped, function(dt)
         if not win.Visible then return end
+        blobAcc = blobAcc + dt
+        if blobAcc < (PERF() and 0.12 or 0.04) then return end -- drifting blob: 8-25 Hz is plenty
+        blobAcc = 0
         local t = tick() * 0.25
-        blob.Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.12, 0, 0.35 + math.sin(t * 1.1) * 0.2, 0)
+        -- LEAN: blob drift removed
         st = st + 1
         if st % 8 == 0 then sub.Text, sub.TextColor3 = R.on and "Running" or "Off", R.on and GREEN or Theme.Sub end
     end)
@@ -6804,6 +7368,7 @@ end)()
 
 ------------------------------------------------------------------ REANIM KEYFRAMES -- paste keyframe code / animation id, name it, bind a key, speed presets with binds
 ;(function()
+    if PF.skip("reanim") then return end
     Saved.reanimKF = type(Saved.reanimKF) == "table" and Saved.reanimKF or {}
     local K = Saved.reanimKF
     K.list = type(K.list) == "table" and K.list or {}
@@ -7293,10 +7858,14 @@ end)()
     function State.kfOpen() setOpen(not open) end
     onCleanup(function() pcall(function() win:Destroy() end) end)
     local st = 0
-    bind(RunService.RenderStepped, function()
+    local blobAcc = 0
+    bind(RunService.RenderStepped, function(dt)
         if not win.Visible then return end
+        blobAcc = blobAcc + dt
+        if blobAcc < (PERF() and 0.12 or 0.04) then return end -- drifting blob: 8-25 Hz is plenty
+        blobAcc = 0
         local t = tick() * 0.25
-        blob.Position = UDim2.new(0.8 + math.cos(t * 0.7) * 0.12, 0, 0.35 + math.sin(t * 1.1) * 0.2, 0)
+        -- LEAN: blob drift removed
         st = st + 1
         if st % 8 == 0 then
             sub.Text = S.id and ("Playing " .. S.id.name .. " · " .. fmtN(K.speed) .. "x") or ("Idle · speed " .. fmtN(K.speed) .. "x")
@@ -7308,6 +7877,7 @@ end)()
 
 ------------------------------------------------------------------ SERVER PAGE
 ;(function()
+    if PF.skip("pages") then return end
     local page = makePage("Server")
     local grid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page }, {
         new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 64), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -7341,6 +7911,7 @@ end)()
 
 ------------------------------------------------------------------ WAYPOINTS PAGE
 ;(function()
+    if PF.skip("pages") then return end
     local page = makePage("Waypoints")
     local key = tostring(game.PlaceId)
     Saved.waypoints[key] = Saved.waypoints[key] or {}
@@ -7392,161 +7963,969 @@ end)()
 end)()
 
 ------------------------------------------------------------------ MUSIC PAGE
-;(function()
+-- No Worker needed. Everything runs from the executor (request / writefile / getcustomasset):
+--   YouTube link -> InnerTube player API (several clients) -> audio stream (ranged download) -> writefile -> getcustomasset -> Sound
+--   cover picture -> https://i.ytimg.com/vi/<id>/mqdefault.jpg -> writefile -> getcustomasset -> ImageLabel
+--   title/channel -> YouTube oEmbed.  Fallbacks: public Invidious / Piped servers (asked directly), then cobalt (mp3).
+;(function() local mOk, mErr = pcall(function()
+    if PF.skip("music") then return end
     local page = makePage("Music")
-    local Music = new("Sound", { Name = "HH_Music", Volume = 0.5, Looped = true, Parent = SoundService })
+    local Music = new("Sound", { Name = "HH_Music", Volume = 0.5, Looped = false, Parent = SoundService })
     onCleanup(function() Music:Destroy() end)
-    local tb = inputBox(page, "Paste a YouTube link (or a Roblox audio ID)")
-    local np = new("Frame", { Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = page }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-    label(np, "NOW PLAYING", 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -100, 0, 12) })
-    local title = label(np, "Nothing yet", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -100, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
-    local state = label(np, "Paste a YouTube link or audio ID, then Play", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(14, 48), Size = UDim2.new(1, -100, 0, 14) })
+
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    local loadAsset = getcustomasset or getsynasset
+    local playToken = 0
+    local items, cur = {}, 0            -- the playlist, and the index that is playing (0 = none)
+    local paused, expecting = false, false
+    local repeatSong, repeatAll = false, true
+    local failStreak = 0
+    local build, refreshNP, persist, doSearch
+    local ROWH_RES = 61
+
+    local tb = inputBox(page, "Search a song, or paste a YouTube / mp3 link or audio ID")
+
+    ---------------------------------------------------------------- now playing card
+    local np = new("Frame", { Size = UDim2.new(1, 0, 0, 102), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = page }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+    local npThumb = new("ImageLabel", { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(112, 63), BackgroundColor3 = Theme.Card2, ScaleType = Enum.ScaleType.Crop, Image = "", Parent = np }, { corner(9) })
+    local npPh = makeIcon("play", npThumb, 24, Theme.Sub)
+    npPh.Position = UDim2.fromScale(0.5, 0.5)
+    label(np, "NOW PLAYING", 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(136, 12), Size = UDim2.new(1, -226, 0, 12) })
+    local title = label(np, "Nothing yet", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(136, 27), Size = UDim2.new(1, -226, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
+    local state = label(np, "Paste a link or ID, then Play now", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(136, 48), Size = UDim2.new(1, -226, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    local timeL = label(np, "0:00 / 0:00", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(136, 62), Size = UDim2.new(1, -226, 0, 14) })
+    local track = new("Frame", { Position = UDim2.new(0, 14, 0, 87), Size = UDim2.new(1, -28, 0, 5), BackgroundColor3 = Theme.Card2, Parent = np }, { corner(3) })
+    local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = track }, { corner(3) })
+    local seek = new("TextButton", { Text = "", BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, -7), Size = UDim2.new(1, 0, 1, 14), Parent = track })
+    seek.MouseButton1Click:Connect(function()
+        if Music.TimeLength <= 0 then return end
+        local a = math.clamp((UIS:GetMouseLocation().X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+        Music.TimePosition = a * Music.TimeLength
+        play("click")
+    end)
     local bars = {}
     for i = 1, 5 do
-        local b = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(1, -78 + i * 11, 1, -18), Size = UDim2.fromOffset(6, 4), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = np }, { corner(3) })
-        bars[i] = b
+        bars[i] = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(1, -78 + i * 11, 0, 76), Size = UDim2.fromOffset(6, 4), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = np }, { corner(3) })
     end
-    onAccent(function(a) for _, b in ipairs(bars) do b.BackgroundColor3 = a end end)
+    onAccent(function(a)
+        for _, b in ipairs(bars) do b.BackgroundColor3 = a end
+        fill.BackgroundColor3 = a
+    end)
     bind(RunService.RenderStepped, function()
         if CurrentTab ~= "Music" then return end
         local loud = Music.IsPlaying and math.clamp(Music.PlaybackLoudness / 300, 0, 1) or 0
         for i, b in ipairs(bars) do
-            local hgt = 4 + loud * 34 * (0.55 + 0.45 * math.abs(math.sin(tick() * (3 + i) + i)))
+            local hgt = 4 + loud * 30 * (0.55 + 0.45 * math.abs(math.sin(tick() * (3 + i) + i)))
             b.Size = b.Size:Lerp(UDim2.fromOffset(6, hgt), 0.35)
         end
     end)
-    local controls = new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
-    local function bigBtn(text, x, color, cb)
-        local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.new(x, x > 0 and 4 or 0, 0, 0), Size = UDim2.new(0.5, -4, 1, 0),
-            BackgroundColor3 = color, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 14, Parent = controls }, { corner(12) })
+
+    ---------------------------------------------------------------- buttons
+    local function styledBtn(parent, text, pos, size, color, cb)
+        local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = pos, Size = size, BackgroundColor3 = color,
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 14, Parent = parent }, { corner(12) })
         local sc = new("UIScale", { Parent = b })
         b.MouseEnter:Connect(function() play("hover") tw(sc, 0.18, { Scale = 1.03 }) end)
         b.MouseLeave:Connect(function() tw(sc, 0.2, { Scale = 1 }) end)
         b.MouseButton1Click:Connect(function() play("click") tw(sc, 0.07, { Scale = 0.95 }) task.delay(0.07, function() tw(sc, 0.3, { Scale = 1 }, Enum.EasingStyle.Back) end) cb() end)
         return b
     end
-    -- ---- YouTube / direct-link playback: converter API -> mp3 -> writefile -> getcustomasset -> Sound.SoundId
-    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
-    local loadAsset = getcustomasset or getsynasset
-    local playToken = 0
-    local COBALT = { "https://api.cobalt.tools/", "https://cobalt-api.kwiatekmiki.com/", "https://cobalt.canine.tools/", "https://nuko-c.meowing.de/", "https://cobalt-api.meowing.de/" } -- cobalt-compatible converters, tried in order (your own goes first)
+    local controls = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
+    local playB, queueB
+    local transport = new("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
+    local function tBtn(text, idx, color, cb)
+        local b = styledBtn(transport, text, UDim2.new((idx - 1) * 0.25, idx - 1, 0, 0), UDim2.new(0.25, -5, 1, 0), color, cb)
+        b.TextSize = 13
+        if color == Theme.Card2 then b.TextColor3 = Theme.Text end
+        return b
+    end
+
+    ---------------------------------------------------------------- helpers
     local function setStatus(t, bad) state.Text = t state.TextColor3 = bad and Theme.Bad or Theme.Sub end
+    local function jdecode(s) local ok, j = pcall(function() return HttpService:JSONDecode(s) end) if ok and type(j) == "table" then return j end end
+    local function dig(t, ...) for _, k in ipairs({ ... }) do if type(t) ~= "table" then return nil end t = t[k] end return t end
+    local function hdr(res, name)
+        local h = type(res) == "table" and res.Headers
+        if type(h) ~= "table" then return nil end
+        local l = name:lower()
+        for k, v in pairs(h) do if tostring(k):lower() == l then return v end end
+    end
+    local function fileExists(f) if not isfile then return false end local ok, r = pcall(isfile, f) return ok and r == true end
+    local function delFile(f) if f and delfile then pcall(delfile, f) end end
+    local function fmtT(s) s = math.max(0, math.floor((s or 0) + 0.5)) return string.format("%d:%02d", s // 60, s % 60) end
+    local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
     local function ytId(u)
-        return u:match("youtu%.be/([%w_%-]+)") or u:match("[?&]v=([%w_%-]+)") or u:match("/shorts/([%w_%-]+)") or u:match("/embed/([%w_%-]+)") or u:match("/live/([%w_%-]+)")
+        local id = u:match("youtu%.be/([%w_%-]+)") or u:match("[?&]v=([%w_%-]+)") or u:match("/shorts/([%w_%-]+)") or u:match("/embed/([%w_%-]+)") or u:match("/live/([%w_%-]+)")
+        return id and #id >= 11 and id:sub(1, 11) or nil
     end
-    local function fetchAudio(link, token) -- returns file path, display name  |  nil, error text
-        local lastErr = "no converter answered"
-        local list = {}
-        if type(Saved.musicApi) == "string" and Saved.musicApi:match("^https?://") then list[1] = Saved.musicApi end
-        for _, u in ipairs(COBALT) do list[#list + 1] = u end
-        local direct = link:lower():match("%.mp3[%?#]?") or link:lower():match("%.ogg[%?#]?")
-        local audioUrl, name
-        if direct then audioUrl, name = link, "Audio file" end
-        for i, api in ipairs(list) do
-            if audioUrl then break end
-            if token ~= playToken then return nil, "cancelled" end
-            setStatus("Converting... (server " .. i .. "/" .. #list .. ")")
-            local hdr = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" }
-            if type(Saved.musicKey) == "string" and Saved.musicKey ~= "" then hdr["Authorization"] = "Api-Key " .. Saved.musicKey end
-            local ok, res = pcall(REQ, { Url = api, Method = "POST", Headers = hdr,
-                Body = HttpService:JSONEncode({ url = link, downloadMode = "audio", audioFormat = "mp3", audioBitrate = "128" }) })
-            if ok and res and res.Body then
-                local okj, j = pcall(function() return HttpService:JSONDecode(res.Body) end)
-                if okj and type(j) == "table" then
-                    if (j.status == "tunnel" or j.status == "redirect" or j.status == "stream") and j.url then audioUrl, name = j.url, j.filename
-                    elseif j.status == "picker" and j.audio then audioUrl, name = j.audio, j.filename
-                    elseif j.status == "error" then lastErr = tostring(type(j.error) == "table" and j.error.code or j.error or "error"):gsub("^error%.api%.", "")
-                    else lastErr = "unexpected reply (" .. tostring(res.StatusCode) .. ")" end
-                else lastErr = "bad reply (" .. tostring(res.StatusCode) .. ")" end
-            else lastErr = "server unreachable" end
-        end
-        if not audioUrl then return nil, lastErr end
-        if token ~= playToken then return nil, "cancelled" end
-        setStatus("Downloading...")
-        local ok, res = pcall(REQ, { Url = audioUrl, Method = "GET" })
-        if not ok or not res or not res.Body or #res.Body < 2000 then return nil, "download failed" end
-        if res.StatusCode and res.StatusCode >= 400 then return nil, "download failed (" .. res.StatusCode .. ")" end
-        local file = "HeadlessHub_music_" .. tostring(#res.Body) .. "_" .. tostring(os.time() % 100000) .. ".mp3"
-        local okw = pcall(writefile, file, res.Body)
-        if not okw then return nil, "couldn't save the file" end
-        return file, name
+    local function hashKey(s) local h = 5381 for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end return string.format("%x", h) end
+    local function httpGet(url, minLen) -- body | nil, reason
+        local ok, res = pcall(REQ, { Url = url, Method = "GET" })
+        if not ok or type(res) ~= "table" then return nil, "unreachable" end
+        local code = tonumber(res.StatusCode) or 0
+        if code >= 400 then return nil, "HTTP " .. code end
+        if type(res.Body) ~= "string" or #res.Body < (minLen or 2000) then return nil, "empty reply" end
+        return res.Body
     end
-    local function ytTitle(link) -- nicer name via YouTube's public oEmbed (best effort)
-        local ok, res = pcall(REQ, { Url = "https://www.youtube.com/oembed?format=json&url=" .. HttpService:UrlEncode(link), Method = "GET" })
-        if ok and res and res.Body then
-            local okj, j = pcall(function() return HttpService:JSONDecode(res.Body) end)
-            if okj and type(j) == "table" and j.title then return j.title end
-        end
-    end
-    local function playAssetId(id)
-        Music:Stop()
-        Music.SoundId = "rbxassetid://" .. id
-        Music:Play()
-        title.Text = "Loading..."
-        setStatus("ID " .. id)
+
+    -- background jobs (cover pictures, titles): at most 3 at a time
+    local jobQ, workers = {}, 0
+    local function enqueue(fn)
+        jobQ[#jobQ + 1] = fn
+        if workers >= 3 then return end
+        workers = workers + 1
         task.spawn(function()
-            local t0 = tick()
-            while not Music.IsLoaded and tick() - t0 < 5 do task.wait(0.1) end
-            if not Music.IsLoaded then
-                title.Text = "Couldn't load"
-                setStatus("This audio may be private or removed", true)
-                notify("Couldn't load audio", "ID " .. id .. " may be private or removed.")
-                return
-            end
-            local ok, info = pcall(function() return Marketplace:GetProductInfo(tonumber(id)) end)
-            title.Text = ok and info and info.Name or ("Audio " .. id)
-            setStatus("Playing · ID " .. id)
+            while #jobQ > 0 do local f = table.remove(jobQ, 1) pcall(f) end
+            workers = workers - 1
         end)
     end
-    local playB = bigBtn("Play", 0, Theme.Accent, function()
-        local txt = (tb.Text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-        if txt == "" then notify("Nothing to play", "Paste a YouTube link or an audio ID first.") return end
-        playToken = playToken + 1
-        local token = playToken
-        if txt:match("^%d+$") or (not txt:match("^https?://") and not txt:lower():match("youtu") and txt:match("%d+")) then
-            playAssetId(txt:match("%d+"))
-            return
-        end
-        if not txt:match("^https?://") then txt = "https://" .. txt end
-        if not (REQ and writefile and loadAsset) then
-            title.Text = "Not supported"
-            setStatus("Your executor needs request + writefile + getcustomasset", true)
-            notify("YouTube not supported", "Your executor is missing request / writefile / getcustomasset.", 6)
-            return
-        end
-        Music:Stop()
-        title.Text = "Loading..."
-        setStatus("Contacting converter...")
-        task.spawn(function()
-            local file, info = fetchAudio(txt, token)
-            if token ~= playToken then return end
-            if not file then
-                title.Text = "Couldn't play that"
-                setStatus("Failed: " .. tostring(info) .. " (try another link, or set a converter in Settings)", true)
-                notify("Couldn't load song", tostring(info), 6)
-                return
+
+    ---------------------------------------------------------------- downloading (ranged / chunked)
+    local CHUNK, MAXBYTES = 1048576, 80 * 1048576
+    local function download(url, token, tag, headers, sizeHint) -- body | nil, reason
+        local parts, got, total, plain, n, lastPct = {}, 0, tonumber(sizeHint), false, 0, -1
+        while true do
+            if token ~= playToken then return nil, "cancelled" end
+            n = n + 1
+            if n > 120 then return nil, "too many chunks" end
+            local h = {}
+            for k, v in pairs(headers or {}) do h[k] = v end
+            if not plain then h["Range"] = ("bytes=%d-%d"):format(got, got + CHUNK - 1) end
+            local res
+            for try = 1, 2 do
+                local ok, r = pcall(REQ, { Url = url, Method = "GET", Headers = h })
+                if ok and type(r) == "table" then
+                    res = r
+                    if (tonumber(r.StatusCode) or 0) < 400 then break end
+                end
+                if try == 1 then task.wait(0.4) end
             end
-            local okA, asset = pcall(loadAsset, file)
-            if not okA or not asset then title.Text = "Couldn't play that" setStatus("Executor couldn't load the audio file", true) return end
-            Music.SoundId = asset
+            if not res then return nil, "unreachable" end
+            local code = tonumber(res.StatusCode) or 0
+            if code >= 400 then
+                if got == 0 and not plain and (code == 416 or code == 400 or code == 501) then
+                    plain = true -- this server doesn't do ranges: one plain GET instead
+                else
+                    return nil, "HTTP " .. code
+                end
+            else
+                local body = res.Body
+                if type(body) ~= "string" or #body == 0 then return nil, "empty reply" end
+                if code == 206 then
+                    parts[#parts + 1] = body
+                    got = got + #body
+                    local t = tonumber(tostring(hdr(res, "Content-Range") or ""):match("/(%d+)"))
+                    if t then total = t end
+                    if total and got >= total then break end
+                    if not total and #body < CHUNK then break end
+                else
+                    parts = { body }
+                    got = #body
+                    break
+                end
+                if got > MAXBYTES then return nil, "file too big" end
+                local pct = total and math.floor(got / total * 100) or -1
+                if pct ~= lastPct then lastPct = pct setStatus("Downloading " .. tag .. (pct >= 0 and (" " .. pct .. "%") or (" " .. math.floor(got / 1024) .. " KB")) .. "...") end
+            end
+        end
+        local body = table.concat(parts)
+        if #body < 2000 then return nil, "empty reply" end
+        local c1 = body:sub(1, 1)
+        if c1 == "<" or c1 == "{" then return nil, "server sent a web page, not audio" end
+        return body
+    end
+
+    ---------------------------------------------------------------- putting a file into the Sound
+    local function startFile(file, token) -- true | nil, reason
+        if not loadAsset then return nil, "no getcustomasset" end
+        local okA, asset = pcall(loadAsset, file)
+        if not okA or not asset then return nil, "executor couldn't load it" end
+        expecting = false
+        Music:Stop()
+        Music.SoundId = asset
+        Music:Play()
+        local t0 = tick()
+        while tick() - t0 < 7 and not (Music.IsLoaded and Music.TimeLength > 0) do
+            if token ~= playToken then return nil, "cancelled" end
+            task.wait(0.1)
+        end
+        if token ~= playToken then return nil, "cancelled" end
+        if not (Music.IsLoaded and Music.TimeLength > 0) then Music:Stop() Music.SoundId = "" return nil, "Roblox couldn't play it" end
+        return true
+    end
+    local function extOrder(e)
+        if e == "m4a" then return { "m4a", "mp3" } end -- same bytes under a second name: Roblox may sniff the content instead of trusting the extension
+        if e == "mp4" then return { "mp4", "m4a", "mp3" } end
+        if e == "webm" then return { "webm", "ogg" } end
+        if e == "mp3" or e == "ogg" or e == "wav" or e == "flac" then return { e } end
+        return { e, "mp3" }
+    end
+    local function saveAndLoad(body, ext, key, token) -- true, file, ext | nil, reason
+        local lastWhy = "couldn't save the file"
+        for _, e in ipairs(extOrder(ext)) do
+            local file = "HeadlessHub_music_" .. key .. "." .. e
+            if not pcall(writefile, file, body) then return nil, "couldn't save the file" end
+            setStatus("Loading ." .. e .. " into Roblox...")
+            local ok, why = startFile(file, token)
+            if ok then return true, file, e end
+            delFile(file)
+            lastWhy = e == ext and ("Roblox can't play ." .. ext) or ("Roblox can't play ." .. ext .. " (also tried as ." .. e .. ")")
+            if why == "cancelled" then return nil, "cancelled" end
+        end
+        return nil, lastWhy
+    end
+
+    ---------------------------------------------------------------- YouTube sources
+    local CLIENTS = { -- InnerTube clients, newest-working first (client table mirrors yt-dlp's; YouTube changes these now and then)
+        { name = "VISIONOS", id = 101, ver = "1.02", ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+          ctx = { clientName = "VISIONOS", clientVersion = "1.02", deviceMake = "Apple", deviceModel = "RealityDevice17,1", osName = "visionOS", osVersion = "26.5.23O471" } },
+        { name = "ANDROID_VR", id = 28, ver = "1.65.10", ua = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+          ctx = { clientName = "ANDROID_VR", clientVersion = "1.65.10", deviceMake = "Oculus", deviceModel = "Quest 3", androidSdkVersion = 32, osName = "Android", osVersion = "12L" } },
+        { name = "ANDROID_VR old", id = 28, ver = "1.60.19", ua = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+          ctx = { clientName = "ANDROID_VR", clientVersion = "1.60.19", deviceMake = "Oculus", deviceModel = "Quest 3", androidSdkVersion = 32, osName = "Android", osVersion = "12L" } },
+        { name = "IOS_PRODUCER", id = 92, ver = "0.147.945", ua = "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+          ctx = { clientName = "IOS_PRODUCER", clientVersion = "0.147.945", deviceMake = "Apple", deviceModel = "iPhone16,2", osName = "iPhone", osVersion = "18.3.2.22D82" } },
+        { name = "IOS", id = 5, ver = "21.26.4", ua = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+          ctx = { clientName = "IOS", clientVersion = "21.26.4", deviceMake = "Apple", deviceModel = "iPhone16,2", osName = "iPhone", osVersion = "18.3.2.22D82" } },
+        { name = "ANDROID", id = 3, ver = "21.26.364", ua = "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
+          ctx = { clientName = "ANDROID", clientVersion = "21.26.364", androidSdkVersion = 30, osName = "Android", osVersion = "11" } },
+    }
+    local RANK = { [140] = 1, [141] = 2, [139] = 3, [251] = 4, [250] = 5, [249] = 6 }
+    local function extOfMime(m)
+        m = tostring(m or ""):lower()
+        local k = m:match("^audio/(%w+)")
+        if k == "mp4" or k == "m4a" or k == "aac" then return "m4a" elseif k == "webm" then return "webm" elseif k == "mpeg" or k == "mp3" then return "mp3" elseif k == "ogg" then return "ogg" end
+        if m:match("^video/mp4") then return "mp4" end
+    end
+    local function toCands(list, tag, headers) -- raw stream entries -> sorted download candidates (best 3)
+        local out = {}
+        for _, f in ipairs(list or {}) do
+            if type(f) == "table" and type(f.url) == "string" then
+                local ext = extOfMime(f.mimeType or f.type) or (f.format == "M4A" and "m4a") or (f.format == "WEBMA" and "webm")
+                if ext then
+                    local itag = tonumber(f.itag)
+                    local rank = RANK[itag or -1] or (ext == "m4a" and 7) or (ext == "mp3" and 0) or (ext == "mp4" and 12) or 9
+                    out[#out + 1] = { url = f.url, ext = ext, rank = rank, size = tonumber(f.contentLength or f.clen), headers = headers,
+                        label = tag .. " ." .. ext .. (itag and (" itag " .. itag) or "") }
+                end
+            end
+        end
+        table.sort(out, function(a, b) return a.rank < b.rank end)
+        while #out > 3 do table.remove(out) end
+        return out
+    end
+
+    local function playerCall(cl, id) -- parsed reply | nil, reason
+        local ctx = {}
+        for k, v in pairs(cl.ctx) do ctx[k] = v end
+        ctx.hl, ctx.gl, ctx.userAgent = "en", "US", cl.ua
+        local body = HttpService:JSONEncode({ context = { client = ctx }, videoId = id, contentCheckOk = true, racyCheckOk = true,
+            playbackContext = { contentPlaybackContext = { html5Preference = "HTML5_PREF_WANTS" } } })
+        local ok, res = pcall(REQ, { Url = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false", Method = "POST", Body = body,
+            Headers = { ["Content-Type"] = "application/json", ["User-Agent"] = cl.ua, ["X-YouTube-Client-Name"] = tostring(cl.id), ["X-YouTube-Client-Version"] = cl.ver } })
+        if not ok or type(res) ~= "table" then return nil, "unreachable" end
+        local j = type(res.Body) == "string" and jdecode(res.Body)
+        if not j then return nil, "HTTP " .. tostring(res.StatusCode) end
+        local st = dig(j, "playabilityStatus", "status")
+        if st ~= "OK" then return nil, tostring(st or "no status") .. (dig(j, "playabilityStatus", "reason") and (": " .. tostring(dig(j, "playabilityStatus", "reason")):sub(1, 40)) or "") end
+        return j
+    end
+
+    local function importPlaylist(listId, token) -- { {id,title,author}... } | nil, reason  (YouTube /next endpoint, best effort)
+        local body = HttpService:JSONEncode({ context = { client = { clientName = "WEB", clientVersion = "2.20260101.00.00", hl = "en", gl = "US" } }, playlistId = listId })
+        local ok, res = pcall(REQ, { Url = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false", Method = "POST", Body = body, Headers = { ["Content-Type"] = "application/json" } })
+        if not ok or type(res) ~= "table" then return nil, "unreachable" end
+        local j = type(res.Body) == "string" and jdecode(res.Body)
+        local contents = j and dig(j, "contents", "twoColumnWatchNextResults", "playlist", "playlist", "contents")
+        if type(contents) ~= "table" then return nil, "no playlist in reply (private or unsupported?)" end
+        local out = {}
+        for _, c in ipairs(contents) do
+            local r = type(c) == "table" and c.playlistPanelVideoRenderer
+            if r and type(r.videoId) == "string" then
+                out[#out + 1] = { id = r.videoId, title = dig(r, "title", "simpleText") or dig(r, "title", "runs", 1, "text"), author = dig(r, "shortBylineText", "runs", 1, "text") }
+            end
+            if #out >= 100 then break end
+        end
+        if #out == 0 then return nil, "empty playlist" end
+        return out
+    end
+
+    ---------------------------------------------------------------- the resolve chain
+    local function resolve(it, token) -- true | nil, "step: reason | step: reason ..."
+        local fails, dead = {}, {}
+        local function fail(s) fails[#fails + 1] = s end
+        local key = it.key
+        local function attempt(cands) -- try candidates in order; true when one plays
+            for _, c in ipairs(cands) do
+                if token ~= playToken then return nil, "cancelled" end
+                if dead[c.ext] then
+                    fail(c.label .. ": skipped (Roblox refused ." .. c.ext .. ")")
+                else
+                    setStatus("Downloading " .. c.label .. "...")
+                    local body, err = download(c.url, token, c.label, c.headers, c.size)
+                    if not body then
+                        fail(c.label .. ": " .. tostring(err))
+                        if err == "cancelled" then return nil, "cancelled" end
+                    else
+                        local ok, file, e = saveAndLoad(body, c.ext, key, token)
+                        if ok then it.file, it.ext = file, e return true end
+                        if file == "cancelled" then return nil, "cancelled" end
+                        dead[c.ext] = true
+                        fail(c.label .. ": " .. tostring(file))
+                    end
+                end
+            end
+            return nil
+        end
+        local function run(name, fn) -- stage wrapper: true | nil (continue) | false (cancelled)
+            if token ~= playToken then return false end
+            setStatus(name .. "...")
+            local ok, r1, r2 = pcall(fn)
+            if not ok then fail(name .. ": error " .. tostring(r1):sub(1, 50)) return nil end
+            if r1 == true then return true end
+            if r2 == "cancelled" then return false end
+            return nil
+        end
+
+        if it.kind == "id" then
+            expecting = false
+            Music:Stop()
+            Music.SoundId = "rbxassetid://" .. it.src
             Music:Play()
             local t0 = tick()
-            while not Music.IsLoaded and tick() - t0 < 8 do task.wait(0.1) end
-            if token ~= playToken then return end
-            if not Music.IsLoaded then title.Text = "Couldn't play that" setStatus("Audio file failed to load (format not supported?)", true) return end
-            local nm = ytId(txt) and ytTitle(txt) or info
-            title.Text = nm and tostring(nm):gsub("%.mp3$", "") or "YouTube audio"
-            setStatus("Playing · " .. (Music.TimeLength > 0 and string.format("%d:%02d", Music.TimeLength // 60, Music.TimeLength % 60) or "streaming"))
-            pcall(function() for _, f in ipairs(listfiles and listfiles("") or {}) do if f:match("HeadlessHub_music_") and not f:find(file, 1, true) and delfile then delfile(f) end end end) -- tidy older downloads
+            while not (Music.IsLoaded and Music.TimeLength > 0) and tick() - t0 < 6 do
+                if token ~= playToken then return nil, "cancelled" end
+                task.wait(0.1)
+            end
+            if token ~= playToken then return nil, "cancelled" end
+            if not (Music.IsLoaded and Music.TimeLength > 0) then Music:Stop() return nil, "audio " .. it.src .. " may be private or removed" end
+            return true
+        end
+
+        if it.kind == "url" then
+            local e = it.src:lower():match("%.(%w+)[%?#]") or it.src:lower():match("%.(%w+)$")
+            if not (e == "mp3" or e == "ogg" or e == "m4a" or e == "wav" or e == "flac" or e == "webm" or e == "mp4") then e = "mp3" end
+            local r = attempt({ { url = it.src, ext = e, label = (it.srcName or "link") .. " ." .. e } })
+            if r then return true end
+            return nil, table.concat(fails, " | ")
+        end
+
+        -- YouTube
+        local id = it.id
+        for _, cl in ipairs(CLIENTS) do
+            local r = run("YouTube " .. cl.name, function()
+                local j, why = playerCall(cl, id)
+                if not j then fail(cl.name .. ": " .. tostring(why)) return nil end
+                local vd = j.videoDetails
+                if type(vd) == "table" then
+                    if vd.title and (not it.title or it.title == "") then it.title = vd.title end
+                    if vd.author and (not it.author or it.author == "") then it.author = vd.author end
+                    it.dur = tonumber(vd.lengthSeconds) or it.dur
+                end
+                local sd = j.streamingData
+                local list = {}
+                for _, f in ipairs(dig(sd, "adaptiveFormats") or {}) do if type(f) == "table" and tostring(f.mimeType):match("^audio/") then list[#list + 1] = f end end
+                for _, f in ipairs(dig(sd, "formats") or {}) do if type(f) == "table" and tonumber(f.itag) == 18 then list[#list + 1] = f end end
+                local cands = toCands(list, cl.name, { ["User-Agent"] = cl.ua })
+                if #cands == 0 then fail(cl.name .. ": no direct audio url (needs signature/PO token)") return nil end
+                return attempt(cands)
+            end)
+            if r == true then return true elseif r == false then return nil, "cancelled" end
+            if dead.m4a and dead.webm and dead.mp4 then break end -- Roblox refuses every YouTube codec: go straight to mp3 sources
+        end
+
+        local function publicServers(name, dirUrl, pickHosts, perHost)
+            local r = run(name, function()
+                local body, err = httpGet(dirUrl, 50)
+                local list = body and jdecode(body)
+                if not list then fail(name .. ": directory " .. tostring(err)) return nil end
+                local hosts = pickHosts(list)
+                if #hosts == 0 then fail(name .. ": no servers listed") return nil end
+                local t0 = tick()
+                for i, h in ipairs(hosts) do
+                    if token ~= playToken then return nil, "cancelled" end
+                    if i > 4 or tick() - t0 > 40 then break end
+                    setStatus(name .. " " .. i .. "/" .. math.min(4, #hosts) .. "...")
+                    local cands, why = perHost(h)
+                    if cands and #cands > 0 then
+                        local ok = attempt(cands)
+                        if ok then return true end
+                    else
+                        fail(name .. " " .. i .. ": " .. tostring(why))
+                    end
+                end
+                return nil
+            end)
+            return r
+        end
+        local r = publicServers("Invidious", "https://api.invidious.io/instances.json?sort_type=health", function(list)
+            local hs = {}
+            for _, e in ipairs(list) do
+                local d = type(e) == "table" and e[2]
+                if type(d) == "table" and d.api == true and d.type == "https" and type(d.uri) == "string" then hs[#hs + 1] = (d.uri:gsub("/+$", "")) end
+            end
+            return hs
+        end, function(h)
+            local body, err = httpGet(h .. "/api/v1/videos/" .. id .. "?fields=title,author,lengthSeconds,adaptiveFormats", 50)
+            local j = body and jdecode(body)
+            if not j then return nil, err end
+            it.dur = tonumber(j.lengthSeconds) or it.dur
+            return toCands(j.adaptiveFormats, "Invidious")
         end)
-    end)
+        if r == true then return true elseif r == false then return nil, "cancelled" end
+        r = publicServers("Piped", "https://piped-instances.kavin.rocks/", function(list)
+            local hs = {}
+            for _, e in ipairs(list) do if type(e) == "table" and type(e.api_url) == "string" then hs[#hs + 1] = (e.api_url:gsub("/+$", "")) end end
+            return hs
+        end, function(h)
+            local body, err = httpGet(h .. "/streams/" .. id, 50)
+            local j = body and jdecode(body)
+            if not j then return nil, err end
+            it.dur = tonumber(j.duration) or it.dur
+            return toCands(j.audioStreams, "Piped")
+        end)
+        if r == true then return true elseif r == false then return nil, "cancelled" end
+
+        -- cobalt-style converters: the only keyless source that hands back real .mp3 (most public ones need an API key now: Saved.musicApi / Saved.musicKey)
+        r = run("converters", function()
+            local urls = {}
+            if type(Saved.musicApi) == "string" and Saved.musicApi:match("^https?://") then urls[1] = Saved.musicApi end
+            for _, u in ipairs({ "https://api.cobalt.tools/", "https://cobalt-api.kwiatekmiki.com/", "https://cobalt.canine.tools/", "https://nuko-c.meowing.de/", "https://cobalt-api.meowing.de/" }) do urls[#urls + 1] = u end
+            local link = "https://www.youtube.com/watch?v=" .. id
+            for i, api in ipairs(urls) do
+                if token ~= playToken then return nil, "cancelled" end
+                setStatus("Converting (converter " .. i .. "/" .. #urls .. ")...")
+                local h = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" }
+                if type(Saved.musicKey) == "string" and Saved.musicKey ~= "" then h["Authorization"] = "Api-Key " .. Saved.musicKey end
+                local ok, res = pcall(REQ, { Url = api, Method = "POST", Headers = h, Body = HttpService:JSONEncode({ url = link, downloadMode = "audio", audioFormat = "mp3", audioBitrate = "128" }) })
+                local j = ok and type(res) == "table" and type(res.Body) == "string" and jdecode(res.Body)
+                if j then
+                    local u = ((j.status == "tunnel" or j.status == "redirect" or j.status == "stream") and j.url) or (j.status == "picker" and j.audio)
+                    if u then
+                        if attempt({ { url = u, ext = "mp3", label = "converter " .. i .. " .mp3" } }) then return true end
+                    else
+                        fail("converter " .. i .. ": " .. tostring(j.status == "error" and (type(j.error) == "table" and j.error.code or j.error) or "unexpected reply"):gsub("^error%.api%.", ""))
+                    end
+                else
+                    fail("converter " .. i .. ": " .. (ok and "bad reply" or "unreachable"))
+                end
+            end
+            return nil
+        end)
+        if r == true then return true elseif r == false then return nil, "cancelled" end
+        return nil, table.concat(fails, " | ")
+    end
+
+    ---------------------------------------------------------------- cover pictures + titles
+    local function fetchThumb(it)
+        if it.thumb or not loadAsset or not writefile then return end
+        local base = it.id and it.kind == "yt" and ("HeadlessHub_thumb_" .. it.id) or (it.thumbUrl and ("HeadlessHub_thumb_" .. hashKey(it.thumbUrl)))
+        if not base then return end
+        local f
+        for _, e in ipairs({ "jpg", "png" }) do if fileExists(base .. "." .. e) then f = base .. "." .. e break end end
+        if not f then
+            local body
+            if it.kind == "yt" then
+                for _, q in ipairs({ "mqdefault", "hqdefault" }) do
+                    body = httpGet("https://i.ytimg.com/vi/" .. it.id .. "/" .. q .. ".jpg", 1000)
+                    if body then break end
+                end
+            else
+                body = httpGet(it.thumbUrl, 300)
+            end
+            if not body then return end
+            local e = body:sub(1, 4) == "\137PNG" and "png" or (body:sub(1, 2) == "\255\216" and "jpg") or nil
+            if not e then return end -- webp/gif/html: Roblox can't show it
+            f = base .. "." .. e
+            if not pcall(writefile, f, body) then return end
+        end
+        local ok, a = pcall(loadAsset, f)
+        if ok and a then it.thumb = a end
+    end
+    local function fetchMeta(it)
+        if it.kind == "yt" then
+            if not it.title or it.title == "" or not it.author then
+                local ok, res = pcall(REQ, { Url = "https://www.youtube.com/oembed?format=json&url=" .. HttpService:UrlEncode("https://www.youtube.com/watch?v=" .. it.id), Method = "GET" })
+                local j = ok and type(res) == "table" and type(res.Body) == "string" and jdecode(res.Body)
+                if j then
+                    if j.title then it.title = j.title end
+                    if j.author_name then it.author = j.author_name end
+                end
+            end
+            fetchThumb(it)
+        elseif it.kind == "url" and it.thumbUrl then
+            fetchThumb(it)
+        elseif it.kind == "id" then
+            local ok, info = pcall(function() return Marketplace:GetProductInfo(tonumber(it.src)) end)
+            if ok and type(info) == "table" and info.Name then it.title = info.Name it.author = info.Creator and info.Creator.Name or it.author end
+        end
+        if it.kind ~= "yt" and (not it.title or it.title == "") then
+            it.title = it.kind == "id" and ("Audio " .. it.src) or (it.src:match("([^/?#]+)[^/]*$") or "Audio link")
+        end
+        persist()
+        if build then build() end
+        refreshNP()
+    end
+
+    ---------------------------------------------------------------- playlist logic
+    local function dispTitle(it) return (it.title and it.title ~= "") and it.title or (it.kind == "yt" and "YouTube video" or it.kind == "id" and ("Audio " .. it.src) or "Audio link") end
+    local function halt() expecting = false Music:Stop() end
+    refreshNP = function()
+        local it = items[cur]
+        if not it then
+            title.Text = "Nothing yet"
+            npThumb.Image = "" npPh.Visible = true
+            return
+        end
+        title.Text = dispTitle(it)
+        npThumb.Image = it.thumb or ""
+        npPh.Visible = not it.thumb
+    end
+    persist = function()
+        local out = {}
+        for _, it in ipairs(items) do out[#out + 1] = { k = it.kind, s = it.src, i = it.id, t = it.title, a = it.author, e = it.ext, d = it.dur, u = it.thumbUrl, n = it.srcName, y = it.key } end
+        Saved.musicList = out
+        pcall(save)
+    end
+
+    local playIndex
+    local function nextIndex(dir, auto)
+        local n = #items
+        if n == 0 then return nil end
+        local j = cur + dir
+        if j > n then if repeatAll or not auto then j = 1 else return nil end end
+        if j < 1 then j = n end
+        return j
+    end
+    playIndex = function(i, auto)
+        local it = items[i]
+        if not it then return end
+        if not (REQ and writefile and loadAsset) and it.kind ~= "id" then
+            title.Text = "Not supported"
+            setStatus("Your executor needs request + writefile + getcustomasset", true)
+            notify("Not supported", "Your executor is missing request / writefile / getcustomasset.", 6)
+            return
+        end
+        playToken = playToken + 1
+        local token = playToken
+        cur, paused = i, false
+        halt()
+        it.err = nil
+        refreshNP()
+        title.Text = dispTitle(it)
+        setStatus("Starting...")
+        if build then build() end
+        task.spawn(function() local pOk, pErr = pcall(function()
+            local ok, why
+            if it.file and fileExists(it.file) then
+                setStatus("Loading saved copy...")
+                ok, why = startFile(it.file, token)
+                if not ok and why ~= "cancelled" then delFile(it.file) it.file = nil end
+            end
+            if not ok and token == playToken then ok, why = resolve(it, token) end
+            if token ~= playToken then return end
+            if not ok then
+                it.err = tostring(why)
+                failStreak = failStreak + 1
+                warn("[HeadlessHub music] " .. dispTitle(it) .. ": " .. tostring(why))
+                setStatus("Failed - " .. (#tostring(why) > 120 and (tostring(why):sub(1, 117) .. "...") or tostring(why)), true)
+                notify("Couldn't play song", tostring(why):sub(1, 220), 9)
+                if build then build() end
+                if auto and failStreak < #items then
+                    task.delay(1.5, function()
+                        if token ~= playToken then return end
+                        local j = nextIndex(1, true)
+                        if j then playIndex(j, true) end
+                    end)
+                end
+                return
+            end
+            failStreak = 0
+            it.dur = Music.TimeLength > 0 and Music.TimeLength or it.dur
+            Music.Looped = repeatSong
+            expecting = not Music.Looped
+            persist()
+            refreshNP()
+            setStatus("Playing · " .. (it.author and (it.author .. " · ") or "") .. (it.kind == "yt" and "YouTube" or it.kind == "id" and ("ID " .. it.src) or "Audio link"))
+            if build then build() end
+        end) if not pOk then
+            warn("[HeadlessHub music] play error: " .. tostring(pErr))
+            it.err = tostring(pErr)
+            setStatus("Error - " .. tostring(pErr):sub(1, 110), true)
+            notify("Music error", tostring(pErr):sub(1, 220), 10)
+        end end)
+    end
+    local function onEnded()
+        if not expecting or paused then return end
+        expecting = false
+        local j = nextIndex(1, true)
+        if j then
+            playIndex(j, true)
+        else
+            setStatus("Finished the playlist")
+            if build then build() end
+        end
+    end
+    Music.Ended:Connect(onEnded)
+
+    local function removeIndex(i)
+        local it = items[i]
+        if not it then return end
+        if i == cur then playToken = playToken + 1 halt() cur = 0 paused = false setStatus("Removed") refreshNP()
+        elseif i < cur then cur = cur - 1 end
+        delFile(it.file)
+        table.remove(items, i)
+        persist()
+        build()
+    end
+
+    local function addItem(kind, src, id, extra)
+        for i, it in ipairs(items) do -- already in the list: reuse that entry
+            if it.kind == kind and it.src == src then return i, false end
+        end
+        local it = { kind = kind, src = src, id = id, key = id or hashKey(src) }
+        for k, v in pairs(extra or {}) do if k ~= "err" and k ~= "file" then it[k] = v end end
+        items[#items + 1] = it
+        persist()
+        enqueue(function() fetchMeta(it) end)
+        return #items, true
+    end
+
+    -- turn whatever was typed into playlist entries; returns first index, count added | nil, reason
+    local function addFromText(txt, token)
+        txt = trim(txt)
+        if txt == "" then return nil, "Paste a YouTube link or an audio ID first." end
+        local rid = txt:match("^%d+$") or txt:lower():match("^rbxassetid://(%d+)$")
+        if rid then
+            local i = addItem("id", rid)
+            return i, 1
+        end
+        local u = txt:match("^https?://") and txt or ("https://" .. txt)
+        local vid = ytId(u)
+        local list = u:match("[?&]list=([%w_%-]+)")
+        if list and list:sub(1, 2) == "PL" then -- a real playlist: import it (mixes "RD..." stay single videos)
+            if not REQ then return nil, "Your executor has no request function" end
+            setStatus("Reading playlist...")
+            local entries, why = importPlaylist(list, token)
+            if entries then
+                local first, n = nil, 0
+                for _, e in ipairs(entries) do
+                    local i, isNew = addItem("yt", e.id, e.id, { title = e.title, author = e.author })
+                    if isNew then n = n + 1 end
+                    if (vid and e.id == vid) or (not vid and not first) then first = i end
+                end
+                return first, n
+            elseif not vid then
+                return nil, "Couldn't read that playlist: " .. tostring(why)
+            end
+            notify("Playlist not readable", tostring(why) .. " - adding just that video", 5)
+        end
+        if vid then
+            local i, isNew = addItem("yt", vid, vid)
+            return i, isNew and 1 or 0
+        end
+        if not u:match("^https?://[%w%-%.]+%.[%w]+/") and not u:match("^https?://[%w%-%.]+%.%w+$") then return nil, "That doesn't look like a YouTube or audio link." end
+        local i, isNew = addItem("url", u)
+        return i, isNew and 1 or 0
+    end
+
+    local function isLinkish(t)
+        t = trim(t):lower()
+        return t:match("^%d+$") or t:match("^https?://") or t:find("youtu", 1, true) or t:match("^rbxassetid://") or t:match("^[%w%-%.]+%.%a%a+/") or false
+    end
+    local function submit(playNow)
+        local txt = tb.Text or ""
+        if not isLinkish(txt) then doSearch(txt, false) return end
+        task.spawn(function()
+            local i, n = addFromText(txt, playToken)
+            if not i then notify("Can't add that", tostring(n), 5) setStatus(tostring(n), true) return end
+            tb.Text = ""
+            if build then build(n and n > 0 and #items or nil) end
+            if playNow or cur == 0 and not Music.IsPlaying then
+                playIndex(i)
+            else
+                notify("Added to playlist", (n or 0) > 1 and (n .. " songs") or dispTitle(items[i]), 3)
+            end
+        end)
+    end
+    playB = styledBtn(controls, "Search / Play", UDim2.fromOffset(0, 0), UDim2.new(0.5, -4, 1, 0), Theme.Accent, function() submit(true) end)
+    queueB = styledBtn(controls, "Add to playlist", UDim2.new(0.5, 4, 0, 0), UDim2.new(0.5, -4, 1, 0), Theme.Card2, function() submit(false) end)
+    queueB.TextColor3 = Theme.Text
     onAccent(function(a) playB.BackgroundColor3 = a end)
-    local stopB = bigBtn("Stop", 0.5, Theme.Card2, function() playToken = playToken + 1 Music:Stop() setStatus("Stopped") end)
-    stopB.TextColor3 = Theme.Text
+    tb.FocusLost:Connect(function(enter) if enter then submit(true) end end)
+
+    local prevB = tBtn("Prev", 1, Theme.Card2, function() local j = nextIndex(-1, false) if j then playIndex(j) end end)
+    local pauseB = tBtn("Pause", 2, Theme.Accent, function()
+        if Music.IsPlaying then Music:Pause() paused = true setStatus("Paused")
+        elseif paused then Music:Resume() paused = false setStatus("Playing")
+        elseif cur > 0 then playIndex(cur)
+        elseif #items > 0 then playIndex(1) end
+    end)
+    onAccent(function(a) pauseB.BackgroundColor3 = a end)
+    tBtn("Next", 3, Theme.Card2, function() local j = nextIndex(1, false) if j then playIndex(j) end end)
+    tBtn("Stop", 4, Theme.Card2, function() playToken = playToken + 1 halt() paused = false setStatus("Stopped") end)
+
+    ---------------------------------------------------------------- song search (keyless, real mp3): Audius -> Internet Archive -> Deezer previews
+    local AUDIUS_HOSTS = { "https://api.audius.co" }
+    local APP = "HeadlessHub"
+    local function getJson(url) -- table | nil, reason
+        local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Accept"] = "application/json" } })
+        if not ok or type(res) ~= "table" then return nil, "unreachable" end
+        local code = tonumber(res.StatusCode) or 0
+        if code >= 400 then return nil, "HTTP " .. code end
+        local j = type(res.Body) == "string" and jdecode(res.Body)
+        if not j then return nil, "bad reply" end
+        return j
+    end
+    local function audiusSearch(q, trending, fails)
+        local hosts = { table.unpack(AUDIUS_HOSTS) }
+        local tried = 0
+        local function runHost(h)
+            local url = trending and (h .. "/v1/tracks/trending?limit=12&app_name=" .. APP) or (h .. "/v1/tracks/search?limit=12&app_name=" .. APP .. "&query=" .. HttpService:UrlEncode(q))
+            local j, why = getJson(url)
+            if not j then return nil, why end
+            local out = {}
+            for _, t in ipairs(type(j.data) == "table" and j.data or {}) do
+                if type(t) == "table" and t.id and t.is_streamable ~= false then
+                    local art = type(t.artwork) == "table" and (t.artwork["480x480"] or t.artwork["150x150"] or t.artwork["1000x1000"]) or nil
+                    out[#out + 1] = { kind = "url", src = h .. "/v1/tracks/" .. tostring(t.id) .. "/stream?app_name=" .. APP, title = t.title, author = dig(t, "user", "name"),
+                        dur = tonumber(t.duration), thumbUrl = art, srcName = "Audius", key = "au" .. tostring(t.id) }
+                end
+            end
+            return out
+        end
+        local r, why = runHost(hosts[1])
+        if r then return r end
+        fails[#fails + 1] = "Audius: " .. tostring(why)
+        -- the gateway is down: ask it (or the directory) for individual discovery hosts
+        local d = getJson("https://api.audius.co")
+        for _, h in ipairs(type(d) == "table" and type(d.data) == "table" and d.data or {}) do
+            if type(h) == "string" and tried < 3 then
+                tried = tried + 1
+                r, why = runHost((h:gsub("/+$", "")))
+                if r then return r end
+            end
+        end
+        return nil
+    end
+    local function archiveSearch(q, fails)
+        local qq = q:gsub('["():]', " ")
+        local url = "https://archive.org/advancedsearch.php?rows=4&output=json&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&q=" ..
+            HttpService:UrlEncode("(title:(" .. qq .. ") OR creator:(" .. qq .. ")) AND mediatype:audio")
+        local j, why = getJson(url)
+        local docs = j and dig(j, "response", "docs")
+        if type(docs) ~= "table" then fails[#fails + 1] = "Internet Archive: " .. tostring(why or "no results") return nil end
+        local out = {}
+        for _, d in ipairs(docs) do
+            if type(d.identifier) == "string" and #out < 3 then
+                local m = getJson("https://archive.org/metadata/" .. d.identifier)
+                local pick
+                for _, f in ipairs(dig(m, "files") or {}) do
+                    if type(f) == "table" and type(f.name) == "string" and f.name:lower():match("%.mp3$") and not f.name:lower():find("sample", 1, true) then pick = f break end
+                end
+                if pick then
+                    local t = (type(pick.title) == "string" and pick.title ~= "") and pick.title or (type(d.title) == "string" and d.title or d.identifier)
+                    local who = type(d.creator) == "table" and d.creator[1] or d.creator
+                    out[#out + 1] = { kind = "url", src = "https://archive.org/download/" .. d.identifier .. "/" .. (HttpService:UrlEncode(pick.name):gsub("%+", "%%20"):gsub("%%2F", "/")), title = t,
+                        author = type(who) == "string" and who or nil, thumbUrl = "https://archive.org/services/img/" .. d.identifier, srcName = "Internet Archive", key = "ia" .. hashKey(d.identifier .. pick.name),
+                        dur = tonumber(pick.length) }
+                end
+            end
+        end
+        if #out == 0 then fails[#fails + 1] = "Internet Archive: no mp3 found" return nil end
+        return out
+    end
+    local function deezerSearch(q, fails)
+        local j, why = getJson("https://api.deezer.com/search?limit=6&q=" .. HttpService:UrlEncode(q))
+        if type(j) ~= "table" or type(j.data) ~= "table" then fails[#fails + 1] = "Deezer: " .. tostring(why or "no results") return nil end
+        local out = {}
+        for _, t in ipairs(j.data) do
+            if type(t) == "table" and type(t.preview) == "string" and t.preview ~= "" then
+                out[#out + 1] = { kind = "url", src = t.preview, title = t.title, author = dig(t, "artist", "name"), dur = 30, thumbUrl = dig(t, "album", "cover_medium"),
+                    srcName = "Deezer 30s preview", key = "dz" .. tostring(t.id) }
+            end
+        end
+        if #out == 0 then fails[#fails + 1] = "Deezer: no previews" return nil end
+        return out
+    end
+
+    local results = {}
+    local resSec = section(page, "RESULTS")
+    local resFrame = resSec.Parent
+    local resList = listFrame(page, 6)
+    local resEmpty = emptyLabel(resList, "")
+    local resRows = {}
+    local searchToken = 0
+    local buildResults
+    buildResults = function()
+        for _, r in ipairs(resRows) do r:Destroy() end
+        resRows = {}
+        resFrame.Visible = #results > 0
+        resList.Visible = #results > 0
+        for i, it in ipairs(results) do
+            local r = new("Frame", { Size = UDim2.new(1, 0, 0, ROWH_RES), BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = resList }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+            local img = new("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(80, 45), BackgroundColor3 = Theme.Card2, ScaleType = Enum.ScaleType.Crop, Image = it.thumb or "", Parent = r }, { corner(8) })
+            if not it.thumb then local ph = makeIcon("play", img, 18, Theme.Sub) ph.Position = UDim2.fromScale(0.5, 0.5) end
+            label(r, dispTitle(it), 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(r, ((it.author and it.author ~= "") and (it.author .. "  ·  ") or "") .. (it.dur and it.dur > 0 and (fmtT(it.dur) .. "  ·  ") or "") .. tostring(it.srcName or ""), 11, Theme.Sub, Enum.Font.Gotham,
+                { Position = UDim2.fromOffset(98, 31), Size = UDim2.new(1, -208, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            pill(r, "Play", -54, 42, Theme.Accent, function()
+                local idx = addItem(it.kind, it.src, it.id, it)
+                build(idx == #items and idx or nil)
+                playIndex(idx)
+            end)
+            pill(r, "+", -10, 38, Theme.Card2, function()
+                local idx, isNew = addItem(it.kind, it.src, it.id, it)
+                build(isNew and idx or nil)
+                notify(isNew and "Added to playlist" or "Already in playlist", dispTitle(it), 3)
+            end)
+            resRows[#resRows + 1] = r
+        end
+        resEmpty.Visible = false
+    end
+    doSearch = function(q, trending)
+        searchToken = searchToken + 1
+        local tok = searchToken
+        q = trim(q)
+        if not trending and q == "" then notify("Search", "Type a song name first.") return end
+        if not REQ then setStatus("Your executor has no request function", true) return end
+        results = {}
+        buildResults()
+        task.spawn(function() local sOk, sErr = pcall(function()
+            local fails, all = {}, {}
+            setStatus(trending and "Loading trending songs (Audius)..." or ("Searching Audius for \"" .. q .. "\"..."))
+            local a = audiusSearch(q, trending, fails)
+            if tok ~= searchToken then return end
+            for _, x in ipairs(a or {}) do all[#all + 1] = x end
+            if #all < 4 and not trending then
+                setStatus("Searching Internet Archive...")
+                local b = archiveSearch(q, fails)
+                if tok ~= searchToken then return end
+                for _, x in ipairs(b or {}) do all[#all + 1] = x end
+            end
+            if #all < 3 and not trending then
+                setStatus("Searching Deezer previews...")
+                local c = deezerSearch(q, fails)
+                if tok ~= searchToken then return end
+                for _, x in ipairs(c or {}) do all[#all + 1] = x end
+            end
+            if #all == 0 then
+                local msg = #fails > 0 and table.concat(fails, " | ") or "no results"
+                setStatus("No songs found - " .. msg:sub(1, 110), true)
+                notify("Search found nothing", msg:sub(1, 220), 7)
+                warn("[HeadlessHub music] search: " .. msg)
+                return
+            end
+            results = all
+            buildResults()
+            setStatus(#all .. " result" .. (#all == 1 and "" or "s") .. " - tap Play or +" .. (#fails > 0 and (" (" .. #fails .. " source" .. (#fails == 1 and "" or "s") .. " failed)") or ""))
+            for _, it in ipairs(all) do
+                enqueue(function() fetchThumb(it) if tok == searchToken then buildResults() end end)
+            end
+        end) if not sOk then
+            warn("[HeadlessHub music] search error: " .. tostring(sErr))
+            setStatus("Search error - " .. tostring(sErr):sub(1, 100), true)
+            notify("Music search error", tostring(sErr):sub(1, 220), 10)
+        end end)
+    end
+    button(page, "Show trending songs", "Popular tracks on Audius, no search needed", function() doSearch("", true) end)
+    buildResults()
+
     slider(page, "Volume", 0, 100, 50, 1, "%", function(v) Music.Volume = v / 100 * 2 end)
     slider(page, "Speed", 0.5, 2, 1, 0.1, "x", function(v) Music.PlaybackSpeed = v end)
-    toggle({ parent = page, text = "Loop", desc = "Repeat when it ends", default = true, silentDefault = true, cb = function(v) Music.Looped = v end })
-end)()
+    toggle({ parent = page, text = "Repeat song", desc = "Keep replaying the current song", default = false, silentDefault = true, cb = function(v) repeatSong = v Music.Looped = v expecting = not v and Music.IsPlaying end })
+    toggle({ parent = page, text = "Repeat playlist", desc = "Start over after the last song", default = true, silentDefault = true, cb = function(v) repeatAll = v end })
+
+    ---------------------------------------------------------------- playlist UI
+    section(page, "PLAYLIST")
+    local list = listFrame(page, 6)
+    local empty = emptyLabel(list, "Your playlist is empty. Paste a link above.")
+    local rows, liveStroke, liveName = {}, nil, nil
+    onAccent(function(a)
+        if liveStroke and liveStroke.Parent then liveStroke.Color = a end
+        if liveName and liveName.Parent then liveName.TextColor3 = a end
+    end)
+    local ROWH = 61
+    local building = false
+    build = function(animIndex)
+        if building then return end
+        building = true
+        task.defer(function()
+            building = false
+            for _, r in ipairs(rows) do r:Destroy() end
+            rows, liveStroke, liveName = {}, nil, nil
+            for i, it in ipairs(items) do
+                local on = i == cur
+                local st = stroke(on and Theme.Accent or Theme.Stroke, on and 1.4 or 1, on and 0.15 or 0.35)
+                local r = new("Frame", { Size = UDim2.new(1, 0, 0, ROWH), BackgroundColor3 = on and Theme.Card2 or Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = list }, { corner(12), st })
+                local img = new("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(80, 45), BackgroundColor3 = Theme.Card2, ScaleType = Enum.ScaleType.Crop, Image = it.thumb or "", Parent = r }, { corner(8) })
+                if not it.thumb then local ph = makeIcon("play", img, 18, Theme.Sub) ph.Position = UDim2.fromScale(0.5, 0.5) end
+                if on then
+                    new("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -4), Size = UDim2.fromOffset(paused and 46 or 52, 13), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.05,
+                        Text = (paused or not Music.IsPlaying) and "PAUSED" or "PLAYING", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.GothamBlack, ZIndex = 3, Parent = img }, { corner(6) })
+                end
+                local nm = label(r, dispTitle(it), 13, on and Theme.Accent or Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+                local sub = (it.err and ("Failed: " .. it.err)) or ((it.author and it.author ~= "" and (it.author .. "  ·  ") or "") .. (it.dur and it.dur > 0 and fmtT(it.dur) or (it.kind == "yt" and "YouTube" or it.kind == "id" and ("ID " .. it.src) or "Audio link")))
+                label(r, sub, 11, it.err and Theme.Bad or Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(98, 31), Size = UDim2.new(1, -208, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+                pill(r, "Play", -54, 42, Theme.Accent, function() playIndex(i) end)
+                local del = pill(r, "Del", -10, 38, Theme.Card2, function() removeIndex(i) end)
+                del.TextColor3 = Theme.Bad
+                if not on then
+                    r.MouseEnter:Connect(function() tw(r, 0.18, { BackgroundColor3 = Theme.Card2 }) end)
+                    r.MouseLeave:Connect(function() tw(r, 0.25, { BackgroundColor3 = Theme.Card }) end)
+                else
+                    liveStroke, liveName = st, nm
+                end
+                if animIndex and i == animIndex then r.Size = UDim2.new(1, 0, 0, 0) tw(r, 0.35, { Size = UDim2.new(1, 0, 0, ROWH) }) end
+                rows[#rows + 1] = r
+            end
+            empty.Visible = #items == 0
+        end)
+    end
+    button(page, "Clear playlist", "Remove every song and its saved files", function()
+        playToken = playToken + 1 halt() cur, paused = 0, false
+        for _, it in ipairs(items) do delFile(it.file) end
+        items = {}
+        persist() refreshNP() build() setStatus("Playlist cleared")
+    end, "close")
+
+    ---------------------------------------------------------------- progress + end watchdog + startup
+    task.spawn(function()
+        local idle = 0
+        while Gui.Parent do
+            local len, pos = Music.TimeLength, Music.TimePosition
+            if CurrentTab == "Music" then
+                fill.Size = UDim2.fromScale(len > 0 and math.clamp(pos / len, 0, 1) or 0, 1)
+                timeL.Text = fmtT(pos) .. " / " .. fmtT(len)
+                pauseB.Text = Music.IsPlaying and "Pause" or (paused and "Resume" or "Play")
+            end
+            -- backup for Sound.Ended: a song that stopped by itself (not paused / not stopped by us) moves on
+            if expecting and not paused and not Music.IsPlaying and not Music.IsPaused and not Music.Looped then idle = idle + 1 else idle = 0 end
+            if idle >= 3 then idle = 0 onEnded() end
+            task.wait(0.25)
+        end
+    end)
+    task.spawn(function()
+        -- restore the saved playlist (no autoplay), tidy cache files of removed songs
+        local used = {}
+        for _, e in ipairs(type(Saved.musicList) == "table" and Saved.musicList or {}) do
+            if type(e) == "table" and (e.k == "yt" or e.k == "id" or e.k == "url") and type(e.s) == "string" then
+                local it = { kind = e.k, src = e.s, id = e.i, key = e.y or e.i or hashKey(e.s), title = e.t, author = e.a, dur = e.d, thumbUrl = e.u, srcName = e.n }
+                if e.e and fileExists("HeadlessHub_music_" .. it.key .. "." .. e.e) then it.file, it.ext = "HeadlessHub_music_" .. it.key .. "." .. e.e, e.e end
+                if it.file then used[it.file] = true end
+                items[#items + 1] = it
+                enqueue(function() fetchMeta(it) end)
+            end
+        end
+        pcall(function()
+            for _, f in ipairs(listfiles and listfiles("") or {}) do
+                local name = tostring(f):match("([^/\\]+)$") or tostring(f)
+                if name:match("^HeadlessHub_music_") and not used[name] then delFile(f) end
+            end
+        end)
+        build()
+    end)
+end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostring(mErr)) pcall(notify, "Music page failed to load", tostring(mErr):sub(1, 200), 12) end end)()
 
 ------------------------------------------------------------------ SETTINGS PAGE
 ;(function() -- QUICK BAR: press ; anywhere, type a command, Tab completes, Enter runs
@@ -8274,15 +9653,20 @@ end)()
             end
         end
     end)
-    local snow = new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = 1, Visible = false, ZIndex = 1, Parent = Gui })
+    local snow = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 1, Parent = Gui }) -- plain Frame: a full-screen CanvasGroup re-rendered 55 flakes into an offscreen buffer every frame
     local flakes = {}
     for i = 1, 55 do
         local sz = 2 + math.random() * 4
         flakes[i] = { f = new("Frame", { Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = WHITE, BackgroundTransparency = 0.2 + math.random() * 0.5, BorderSizePixel = 0, Parent = snow },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), x = math.random(), y = math.random(), s = 0.05 + math.random() * 0.1, w = math.random() * 6 }
     end
+    local snAcc = 0
     bind(RunService.RenderStepped, function(dt)
+        if true then return end -- LEAN: decorative animation removed
         if not snow.Visible then return end
+        snAcc = snAcc + dt
+        if snAcc < (PERF() and 0.05 or 0.033) then return end -- 20-30 Hz is smooth for slow flakes
+        dt, snAcc = snAcc, 0
         local t = tick()
         for _, fl in ipairs(flakes) do
             fl.y = fl.y + fl.s * dt
@@ -8291,8 +9675,7 @@ end)()
         end
     end)
     local function setSnow(v)
-        if v then snow.Visible = true tw(snow, 0.8, { GroupTransparency = 0 })
-        else tw(snow, 0.6, { GroupTransparency = 1 }) task.delay(0.61, function() if snow.GroupTransparency > 0.9 then snow.Visible = false end end) end
+        snow.Visible = v and true or false
     end
 
     ------------------------------------------------------------ rainbow mode
@@ -8370,13 +9753,11 @@ end)()
     ------------------------------------------------------------ add the controls to the tabs
     local vis = Pages.Visuals
     section(vis, "IMMERSIVE")
-    button(vis, "New Year's Eve", "Times Square countdown and the ball drop", function() if State.NYE then State.NYE.open() end end, "globe")
     button(vis, "Cinematic Mode", "Movie bars, no UI, film colours · F1 exits · O orbits", function() if State.Imm then State.Imm.cinematic(true) end end, "eye")
     toggle({ parent = vis, id = "Snowstorm", text = "Snowstorm", desc = "3D snow all around you with winter haze (only you see it)", cb = function(v) if State.Imm then State.Imm.snowstorm(v) end end })
     toggle({ parent = vis, text = "Footstep Puffs", desc = "Little bursts of " .. ((SEASON == "Fall" or SEASON == "Thanksgiving") and "leaves" or "snow") .. " as you walk", default = Saved.puffs == true, silentDefault = true,
         cb = function(v) if State.Imm then State.Imm.setPuffs(v) end end })
     section(vis, "SHOW-OFF")
-    toggle({ parent = vis, id = "ScreenSnow", text = "Screen Snow", desc = "Gentle snowfall over your screen", cb = setSnow })
     toggle({ parent = vis, id = "CursorTrail", text = "Cursor Sparkles", desc = "Sparkle trail behind your mouse", cb = function(v) State.CursorTrail = v end })
     section(vis, "AURA · OTHER HUB USERS SEE IT TOO")
     local agrid = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = vis },
@@ -8652,7 +10033,10 @@ end)()
     -- hooks: games that look up your country on YOUR device get the spoofed one (installed once, even if the hub is re-run)
     ENV.HH_Spoof = Saved.country
     local hooked = ENV.HH_SpoofHooked == true
-    if not hooked and hookmetamethod and getnamecallmethod and checkcaller then
+    -- The hooks sit on `game`'s __index/__namecall, which EVERY script in the game goes through for every property read and method call.
+    -- That taxes the whole game's frame time, so they are installed only when a spoof country is actually chosen (never just because the hub loaded).
+    local function installSpoofHooks()
+      if not hooked and hookmetamethod and getnamecallmethod and checkcaller then
         local ok = pcall(function()
             local oldNC
             oldNC = hookmetamethod(game, "__namecall", function(self, ...)
@@ -8671,7 +10055,9 @@ end)()
             end)
         end)
         if ok then ENV.HH_SpoofHooked = true hooked = true end
+      end
     end
+    if Saved.country then installSpoofHooks() end
     onCleanup(function() ENV.HH_Spoof = nil end)
 
     function State.myCountry() return Saved.country or real end
@@ -8749,6 +10135,7 @@ end)()
     local function choose(cc)
         Saved.country = (cc and cc ~= real) and cc or nil
         ENV.HH_Spoof = Saved.country
+        if Saved.country then installSpoofHooks() end
         save()
         drawCurrent(true)
         paintRows()
@@ -9229,8 +10616,9 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
     end
     local facc = 0
     bind(RunService.RenderStepped, function(dt)
+        if true then return end -- LEAN: decorative animation removed
         facc = facc + dt
-        if facc < 0.05 then return end -- 20 Hz: these are slow rim spins, no need to touch every gradient every frame
+        if facc < (PERF() and 0.2 or 0.05) then return end -- 20 Hz (5 Hz in Performance mode): these are slow rim spins, no need to touch every gradient every frame
         local d = facc
         facc = 0
         for _, g in ipairs(flows) do if g.Parent and g.Parent.Parent and g.Parent.Parent.Parent then g.Rotation = (g.Rotation + d * 45) % 360 end end
@@ -9989,7 +11377,7 @@ do local immOk, immErr = pcall(function() -- IMMERSIVE PACK: cinematic mode, sno
 end)
 if not immOk then task.defer(function() notify("Immersive pack failed to load", (tostring(immErr):gsub("^.-:%d+: ", "")), 8) end) end end
 
-do local nyeOk, nyeErr = pcall(function() -- NEW YEAR'S EVE: Times Square countdown, the ball drop, midnight celebration
+do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Year countdown removed. NEW YEAR'S EVE: Times Square countdown, the ball drop, midnight celebration
     local N = {}
     State.NYE = N
     local GOLD, GOLD2, NAVY, WHITE = Color3.fromRGB(255, 205, 80), Color3.fromRGB(255, 160, 40), Color3.fromRGB(10, 16, 40), Color3.new(1, 1, 1)
@@ -10217,7 +11605,7 @@ do local nyeOk, nyeErr = pcall(function() -- NEW YEAR'S EVE: Times Square countd
                 resTitle.Text = "MY " .. year .. " RESOLUTION"
                 sub.Text = l > 0 and ("Midnight " .. (Saved.nyeET and "in New York (ET)" or "in your time zone") .. "  ·  " .. os.date("%I:%M %p")) or "Happy New Year!"
             end
-            task.wait(0.1)
+            task.wait((win.Visible or l < 14) and 0.1 or 0.5) -- full speed only while the window is open or the countdown is near
         end
     end)
     -- animation
@@ -10350,8 +11738,8 @@ local StatsPill
 
     section(page, "PERFORMANCE")
     do -- FPS cap: pick from a dropdown instead of a slider
-        local OPTS = { 5, 30, 60, 80, 120, 140, 180, 240 }
-        local function nearest(v) local best = OPTS[1] for _, o in ipairs(OPTS) do if math.abs(o - v) < math.abs(best - v) then best = o end end return best end
+        local OPTS = { 0, 30, 60, 80, 120, 140, 180, 240 } -- 0 = uncapped
+        local function nearest(v) if v <= 0 then return 0 end local best = OPTS[1] for _, o in ipairs(OPTS) do if math.abs(o - v) < math.abs(best - v) then best = o end end return best end
         local c = card(page, 52)
         c.ClipsDescendants = true
         hoverable(c)
@@ -10366,7 +11754,7 @@ local StatsPill
         local chips, open = {}, false
         local function draw()
             local cur = Saved.fpsCap
-            pickT.Text = cur and (cur .. " fps") or "Not set"
+            pickT.Text = cur == 0 and "Uncapped" or (cur and (cur .. " fps") or "Not set")
             for _, ch in ipairs(chips) do
                 local on = ch.v == cur
                 tw(ch.b, 0.2, { BackgroundColor3 = on and Theme.Accent or Theme.Card2 })
@@ -10381,13 +11769,13 @@ local StatsPill
         function State.setFpsCap(v, quiet)
             v = nearest(v)
             if not setfpscap then if not quiet then notify("Not supported", "Your executor can't cap FPS") end return end
-            pcall(setfpscap, v)
+            pcall(setfpscap, v == 0 and 999 or v)
             Saved.fpsCap = v save()
             draw()
-            if not quiet then notify("FPS cap", v .. " fps") end
+            if not quiet then notify("FPS cap", v == 0 and "Uncapped" or (v .. " fps")) end
         end
         for i, v in ipairs(OPTS) do
-            local b = new("TextButton", { Text = v .. "", AutoButtonColor = false, BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12,
+            local b = new("TextButton", { Text = v == 0 and "Max" or (v .. ""), AutoButtonColor = false, BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12,
                 LayoutOrder = i, Parent = grid }, { corner(8) })
             local sc = new("UIScale", { Parent = b })
             b.MouseEnter:Connect(function() play("hover") tw(sc, 0.2, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
@@ -10397,7 +11785,18 @@ local StatsPill
         end
         pick.MouseButton1Click:Connect(function() play("click") setOpen(not open) end)
         draw()
-        if Saved.fpsCap and setfpscap then pcall(setfpscap, Saved.fpsCap) end
+        -- one-time: an older saved cap (e.g. 140) silently pinned FPS below what the PC can do; reset it to uncapped once, you can pick a cap again afterwards
+        if Saved.fpsCapMig ~= 2 then
+            Saved.fpsCapMig = 2
+            if Saved.fpsCap and Saved.fpsCap > 0 and Saved.fpsCap < 240 then
+                local was = Saved.fpsCap
+                Saved.fpsCap = 0
+                save()
+                draw()
+                task.delay(9, function() notify("FPS cap reset", "A saved cap of " .. was .. " fps was limiting you. It is now uncapped (change it in Settings).", 7) end)
+            else save() end
+        end
+        if Saved.fpsCap and setfpscap then pcall(setfpscap, Saved.fpsCap == 0 and 999 or Saved.fpsCap) end
     end
     button(page, "FPS Boost", "Strips textures & particles (rejoin to undo)", function()
         local n = 0
@@ -10419,6 +11818,12 @@ local StatsPill
     end })
 
     section(page, "INTERFACE")
+    toggle({ parent = page, text = "Performance mode", desc = "Fewer ambient animations (glow spins, motes, blobs, lights) for higher FPS", default = Saved.perfMode ~= false, silentDefault = true,
+        cb = function(v) Saved.perfMode = v save() end })
+    toggle({ parent = page, text = "Lite visuals (max FPS)", desc = "Strips gradient tints and outlines from the panel and dock. Flatter look, much cheaper to draw", default = Saved.liteUI ~= false, silentDefault = true,
+        cb = function(v) Saved.liteUI = v save() if State.setLite then State.setLite(v) end end })
+    toggle({ parent = page, text = "Max FPS mode", desc = "Everything non-essential off at once: lite visuals, no hub nametags, no shaders/ESP", default = Saved.maxFps == true, silentDefault = true,
+        cb = function(v) if State.setMaxFps and (Saved.maxFps == true) ~= v then State.setMaxFps(v) end end })
     toggle({ parent = page, text = "Remember Toggles", desc = "Turn your toggles back on next time you load", default = Saved.remember ~= false, silentDefault = true,
         cb = function(v) Saved.remember = v save() end })
     do
@@ -10442,6 +11847,8 @@ local StatsPill
         cb = function(v) Saved.xmasSong = v save() end })
     toggle({ parent = page, text = "Loading Screen", desc = "Snow, lights and a Christmas countdown when the hub loads", default = Saved.loader ~= false, silentDefault = true,
         cb = function(v) Saved.loader = v save() end })
+    toggle({ parent = page, text = "Allow Jumpscares", desc = "Lets the hub owner's jumpscare prank reach your screen (a loud picture for ~2s). Turn off to block it", default = Saved.allowJumpscare ~= false, silentDefault = true,
+        cb = function(v) Saved.allowJumpscare = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
     slider(page, "Side Bar Size", 50, 110, math.floor((tonumber(Saved.dockSize) or 0.8) * 100 + 0.5), 1, "%", function(v) Saved.dockSize = v / 100 save() if State.fitDock then State.fitDock() end end)
@@ -10481,6 +11888,132 @@ local StatsPill
     unload:FindFirstChildOfClass("TextLabel").TextColor3 = Theme.Bad
 end)()
 
+-- LITE VISUALS: switches off colour-only UIGradients and big UIStroke outlines inside the panel and dock (each one is an extra draw pass per element, and the panel has hundreds).
+-- Gradients that fade to see-through (tints, dividers, highlights) and everything inside icons are left alone so nothing turns into a solid block.
+do
+    local LV = { on = false, done = {}, conns = {} }
+    State.Lite = LV
+    local function inIcon(d) local p = d.Parent while p and p ~= Gui do if p.Name == "Icon" then return true end p = p.Parent end return false end
+    local function big(p)
+        local sz = p.Size
+        return (sz.X.Scale > 0 or sz.X.Offset >= 36) and (sz.Y.Scale > 0 or sz.Y.Offset >= 22)
+    end
+    local function strip(d)
+        if not LV.on or LV.done[d] then return end
+        local isG, isS = d:IsA("UIGradient"), d:IsA("UIStroke")
+        if not (isG or isS) then return end
+        local p = d.Parent
+        if not (p and p:IsA("GuiObject")) or p:IsA("TextLabel") or p:IsA("TextBox") or not big(p) or inIcon(d) then return end
+        if isG then
+            for _, kp in ipairs(d.Transparency.Keypoints) do if kp.Value > 0.9 then return end end
+        end
+        LV.done[d] = d.Enabled
+        d.Enabled = false
+    end
+    local function sweep(root) for _, d in ipairs(root:GetDescendants()) do strip(d) end end
+    function State.setLite(v)
+        v = v and true or false
+        if v == LV.on then return end
+        LV.on = v
+        if v then
+            sweep(Panel) sweep(SideWrap)
+            for _, r in ipairs({ Panel, SideWrap }) do
+                LV.conns[#LV.conns + 1] = r.DescendantAdded:Connect(function(d) task.defer(strip, d) end)
+            end
+        else
+            for _, c in ipairs(LV.conns) do c:Disconnect() end
+            LV.conns = {}
+            for d, was in pairs(LV.done) do pcall(function() d.Enabled = was end) end
+            LV.done = {}
+        end
+    end
+    Commands[#Commands + 1] = { name = "lite", desc = "Toggle Lite visuals (flatter panel and dock for max FPS)", alias = { "litemode" }, run = function()
+        State.setLite(not LV.on) Saved.liteUI = LV.on save() notify("Lite visuals", LV.on and "On: flatter look, higher FPS" or "Off: full glass look") end }
+    task.delay(1.5, function() if Saved.liteUI ~= false then State.setLite(true) end end)
+    task.delay(6, function() if LV.on then sweep(Panel) sweep(SideWrap) end end) -- anything built late
+end
+
+-- MAX FPS MODE: everything non-essential off at once (Lite visuals, Performance mode, Shaders/ESP/Fullbright, hub nametags). Turning it off gives nametags back; shaders/ESP stay your choice.
+do
+    function State.setMaxFps(v)
+        v = v and true or false
+        Saved.maxFps = v or nil
+        if v then
+            Saved.perfMode = true
+            if State.setLite then State.setLite(true) end
+            Saved.liteUI = true
+            for _, id in ipairs({ "Shaders", "ESP", "Fullbright" }) do if Toggles[id] and Toggles[id].Value then pcall(function() Toggles[id]:Set(false) end) end end
+            if State.maxTagsBefore == nil then State.maxTagsBefore = State.TagsOn ~= false end
+            State.TagsOn = false
+        else
+            if State.maxTagsBefore ~= nil then State.TagsOn = State.maxTagsBefore State.maxTagsBefore = nil end
+        end
+        save()
+    end
+    Commands[#Commands + 1] = { name = "maxfps", desc = "Max FPS mode: switch every non-essential visual off at once (run again to undo)", alias = { "fpsmode", "lean" }, run = function()
+        State.setMaxFps(not Saved.maxFps) notify("Max FPS mode", Saved.maxFps and "On: lite visuals, no nametags, no shaders/ESP" or "Off") end }
+    task.delay(2.2, function() if Saved.maxFps then State.setMaxFps(true) end end)
+end
+
+-- !anti: runs the user-supplied rscripts analytics block, then the anti-vcb script (third-party URLs). Only on command, never at load.
+do
+    Commands[#Commands + 1] = { name = "anti", desc = "Run the Anti-VCB script (loads it from GitHub)", alias = { "antivcb" }, run = function()
+        notify("Anti", "Running...")
+        local ok, err = pcall(function()
+            --[[rscripts:analytics:start]]
+            -- Script analytics (enabled by the creator on rscripts.net).
+            -- Runs in its own thread and cannot affect the script below.
+            task.spawn(function()
+                pcall(function()
+                    loadstring(game:HttpGet("https://rscripts.net/api/telemetry/v2/client.lua?s=6a7759bf296205a7992f23ee"))()
+                end)
+            end)
+            --[[rscripts:analytics:end]]
+
+            -- Scriptblox is better.
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/imshrak/anti-vcb/refs/heads/main/main"))()
+        end)
+        if not ok then notify("Anti failed", tostring(err)) end
+    end }
+end
+
+-- SOLO MODE (!solo): hides every other player for you only (characters, accessories, their sounds/voice, overhead names, hub nametags and chat bubbles); players who join or respawn stay hidden. Run again to restore.
+do
+    local S = { on = false, set = {} }
+    State.Solo = S
+    function State.setSolo(v)
+        v = v and true or false
+        if v == S.on then return end
+        S.on = v
+        if v then
+            S.tagsBefore = State.TagsOn
+            State.TagsOn = false
+            pcall(function()
+                local bc = game:GetService("TextChatService"):FindFirstChildOfClass("BubbleChatConfiguration")
+                if bc then S.bubble = bc.Enabled bc.Enabled = false S.bc = bc end
+            end)
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP and not Hidden[p] then S.set[p] = true hidePlayer(p, true) end
+            end
+            S.conn = Players.PlayerAdded:Connect(function(p)
+                if S.on and p ~= LP and not Hidden[p] then S.set[p] = true task.defer(hidePlayer, p, true) end
+            end)
+            Active.add("solo", "Solo mode (everyone hidden)", function() State.setSolo(false) end)
+        else
+            if S.conn then S.conn:Disconnect() S.conn = nil end
+            for p in pairs(S.set) do if p.Parent and Hidden[p] then unhidePlayer(p, true) end end
+            S.set = {}
+            if S.tagsBefore ~= nil then State.TagsOn = S.tagsBefore S.tagsBefore = nil end
+            pcall(function() if S.bc and S.bubble ~= nil then S.bc.Enabled = S.bubble end end)
+            S.bc, S.bubble = nil, nil
+            Active.remove("solo")
+        end
+    end
+    onCleanup(function() if S.on then pcall(State.setSolo, false) end end)
+    Commands[#Commands + 1] = { name = "solo", desc = "Hide every other player (and their sounds, tags, chat bubbles) to test your FPS alone. Run again to bring everyone back", alias = { "unsolo", "alone" }, run = function()
+        State.setSolo(not S.on) notify("Solo mode", S.on and "Everyone is hidden for you. Run !solo again to bring them back." or "Everyone is visible again.") end }
+end
+
 -- stats overlay
 do
 StatsPill = new("CanvasGroup", { Position = UDim2.fromOffset(16, 64), Size = UDim2.fromOffset(150, 30), BackgroundColor3 = Theme.Bar, GroupTransparency = 1, Visible = false, Parent = Gui }, { corner(15) })
@@ -10498,6 +12031,7 @@ end
 
 ------------------------------------------------------------------ HUB NAMETAGS (auto-synced) + HUB USERS + OWNER NAMETAG STUDIO
 ;(function()
+    if PF.skip("presence") then return end
     local OWNER_ID = 9755612419
     local IS_OWNER = State.ADMINS[LP.UserId] ~= nil -- owner or co-owner: can give tags and ban
     local LIVE = "https://ntfy.sh/hh5live" .. OWNER_ID     -- presence + instant tag updates (everyone, every server)
@@ -10507,6 +12041,7 @@ end
     local PRESENCE_TTL = 500                                -- seconds without a heartbeat before someone's hub tag disappears (heartbeat = every 240s)
     local Tags, Cards = {}, {}
     local HubUsers = { [LP.UserId] = true }
+    State.isHubUser = function(uid) return HubUsers[uid] == true end
     local Online = {}
     if State.TagsOn == nil then State.TagsOn = true end
     Saved.tags = Saved.tags or {}
@@ -10639,33 +12174,34 @@ end
     local function makeCard(parent, theme, name, role, userId, picUrl)
         local S = THEMES[theme] or THEMES.classic
         local c = { alive = true, parts = {}, fx = S.fx, slow = S.slow, world = parent:IsA("BillboardGui") }
-        local full = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(270, 78),
-            BackgroundColor3 = S.bg, Parent = parent }, { corner(16) })
+        -- plain Frame (was a CanvasGroup = one offscreen render target per tag); the gradient child carries its own rounded corners
+        local full = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(235, 64),
+            BackgroundColor3 = S.bg, BorderSizePixel = 0, Parent = parent }, { corner(16) })
         new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, Parent = full },
             { corner(16), new("UIGradient", { Color = S.grad, Rotation = S.rot or 20, Transparency = NumberSequence.new(S.ovl or 0.8, S.ovl2 or 0.95) }) })
         local fb = new("Frame", { Name = "Border", BackgroundTransparency = 1, Position = UDim2.fromOffset(1, 1), Size = UDim2.new(1, -2, 1, -2), ZIndex = 9, Parent = full }, { corner(15) })
         local fbs = new("UIStroke", { Color = WHITE, Thickness = 1.5, Parent = fb })
         c.fbg = new("UIGradient", { Color = S.grad, Rotation = S.rot or 0, Parent = fbs })
         c.fsc = new("UIScale", { Parent = full })
-        local av = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(58, 58), BackgroundColor3 = C3(40, 40, 48), ScaleType = Enum.ScaleType.Crop, ZIndex = 3, Parent = full },
+        local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = C3(40, 40, 48), ScaleType = Enum.ScaleType.Crop, ZIndex = 3, Parent = full },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local avs = new("UIStroke", { Color = WHITE, Thickness = 2.2, Parent = av })
+        local avs = new("UIStroke", { Color = WHITE, Thickness = 1.9, Parent = av })
         new("UIGradient", { Color = S.grad, Rotation = S.rot or 0, Parent = avs })
         if userId then headshot(av, userId) end
         local pu = picUrl
         if pu == nil then pu = picFor(userId) end
         if pu ~= "" then urlPic(pu, av) end
-        c.nameL = label(full, name, 16, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(78, 15), Size = UDim2.new(1, -112, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
-        local roleL = label(full, "", 13, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(78, 39), Size = UDim2.new(1, -86, 0, 18), ZIndex = 3 })
+        c.nameL = label(full, name, 15, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(65, 11), Size = UDim2.new(1, -96, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+        local roleL = label(full, "", 12, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(65, 33), Size = UDim2.new(1, -73, 0, 17), ZIndex = 3 })
         c.tagG = new("UIGradient", { Color = S.tag or S.grad, Parent = roleL })
         if S.emoji then
-            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 9), Size = UDim2.fromOffset(22, 20),
+            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 8), Size = UDim2.fromOffset(21, 19),
                 TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
         end
         -- particles: snow falls, leaves tumble, bubbles rise
-        if S.fx then
-            for i = 1, 12 do
-                local p = { x = math.random(), y = math.random(), s = (S.slow and 0.12 or 0.22) + math.random() * 0.3, w = math.random() * 6, rs = (math.random() - 0.5) * 240 }
+        if false and S.fx then -- LEAN: no nametag particles
+            for i = 1, (c.world and 6 or 12) do
+                local p = { x = 0.04 + math.random() * 0.92, y = math.random(), s = (S.slow and 0.12 or 0.22) + math.random() * 0.3, w = math.random() * 6, rs = (math.random() - 0.5) * 240 }
                 if S.fx == "leaves" then
                     p.f = new("Frame", { Size = UDim2.fromOffset(5, 3), Rotation = math.random(0, 180), BackgroundColor3 = S.leaf[(i - 1) % #S.leaf + 1], BorderSizePixel = 0, ZIndex = 2, Parent = full }, { corner(2) })
                 elseif S.fx == "bubbles" then
@@ -10683,8 +12219,10 @@ end
         -- role types itself out, waits, deletes, repeats
         task.spawn(function()
             local word = role
-            if theme == "user" or S.rot then roleL.Text = word return end -- (custom-colour tags show the role text steadily)
+            if true then roleL.Text = word return end -- LEAN: role text is static (no typing animation) -- (custom-colour tags show the role text steadily)
+            local function idle() while c.alive and c.hidden do task.wait(0.5) end end -- off-screen / far tags stop retyping text
             while c.alive do
+                idle()
                 for i = 1, #word do if not c.alive then return end roleL.Text = word:sub(1, i) .. "|" task.wait(0.11) end
                 for k = 1, 6 do if not c.alive then return end roleL.Text = word .. ((k % 2 == 0) and "|" or " ") task.wait(0.3) end
                 for i = #word - 1, 0, -1 do if not c.alive then return end roleL.Text = word:sub(1, i) .. "|" task.wait(0.06) end
@@ -10693,9 +12231,7 @@ end
         end)
         c.full = full
         c.fsc.Scale = 0.4
-        full.GroupTransparency = 1
         tw(c.fsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
-        tw(full, 0.3, { GroupTransparency = 0 })
         Cards[c] = true
         function c.destroy() c.alive = false Cards[c] = nil pcall(function() full:Destroy() end) end
         return c
@@ -10712,22 +12248,22 @@ end
     local function build(plr, head, hum, theme, name, role)
         local S = THEMES[theme]
         local t = { head = head, hum = hum, far = false, sig = theme .. "|" .. name .. "|" .. role .. "|" .. (picFor(plr.UserId) or "") .. (theme == "user" and ("|" .. tostring(Saved.accent) .. tostring(seasonOn())) or "") }
-        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(290, 104), StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
-            AlwaysOnTop = true, MaxDistance = math.huge, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
+        local bb = new("BillboardGui", { Name = "HH_Tag", Adornee = head, Size = UDim2.fromOffset(255, 90), StudsOffsetWorldSpace = Vector3.new(0, 3.0, 0),
+            AlwaysOnTop = true, MaxDistance = 1500, Active = true, ResetOnSpawn = false, ClipsDescendants = false, Parent = WorldFolder })
         t.bb = bb
         t.card = makeCard(bb, theme, name, role, plr.UserId)
-        local bub = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(100, 100), BackgroundTransparency = 1,
-            GroupTransparency = 1, Visible = false, Parent = bb })
+        local bub = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(80, 80), BackgroundTransparency = 1,
+            BorderSizePixel = 0, Visible = false, Parent = bb })
         local bsc = new("UIScale", { Parent = bub })
-        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(98, 98), BackgroundColor3 = WHITE, Parent = bub },
+        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = WHITE, Parent = bub },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         t.ringG = new("UIGradient", { Color = S.grad, Parent = ring })
-        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(88, 88), BackgroundColor3 = C3(30, 30, 36), ScaleType = Enum.ScaleType.Crop,
+        local pic = new("ImageButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(70, 70), BackgroundColor3 = C3(30, 30, 36), ScaleType = Enum.ScaleType.Crop,
             AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         headshot(pic, plr.UserId)
         urlPic(picFor(plr.UserId), pic)
         local cap = label(bb, name, 14, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4),
-            Size = UDim2.fromOffset(220, 20), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
+            Size = UDim2.fromOffset(200, 19), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
         t.bub, t.bsc, t.cap = bub, bsc, cap
         if plr ~= LP then
             pic.MouseEnter:Connect(function() play("hover") tw(bsc, 0.25, { Scale = 1.15 }, Enum.EasingStyle.Back) end)
@@ -10751,20 +12287,16 @@ end
         t.far = far
         local full, fsc = t.card.full, t.card.fsc
         if far then
-            tw(full, 0.25, { GroupTransparency = 1 })
-            tw(fsc, 0.25, { Scale = 0.6 })
+            tw(fsc, 0.25, { Scale = 0.01 })
             t.bub.Visible, t.cap.Visible = true, true
             t.bsc.Scale = 0.3
-            tw(t.bub, 0.3, { GroupTransparency = 0 })
             tw(t.bsc, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
             tw(t.cap, 0.3, { TextTransparency = 0 })
             task.delay(0.26, function() if t.far then full.Visible = false end end)
         else
             full.Visible = true
-            tw(full, 0.3, { GroupTransparency = 0 })
             tw(fsc, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
-            tw(t.bub, 0.2, { GroupTransparency = 1 })
-            tw(t.bsc, 0.2, { Scale = 0.5 })
+            tw(t.bsc, 0.2, { Scale = 0.01 })
             tw(t.cap, 0.2, { TextTransparency = 1 })
             task.delay(0.21, function() if not t.far then t.bub.Visible = false t.cap.Visible = false end end)
         end
@@ -10775,7 +12307,8 @@ end
         acc = acc + dt
         if acc < 0.25 then return end
         acc = 0
-        local camPos = workspace.CurrentCamera.CFrame.Position
+        local cam = workspace.CurrentCamera
+        local camPos = cam.CFrame.Position
         for _, plr in ipairs(Players:GetPlayers()) do
             local ch = plr.Character
             local head = ch and ch:FindFirstChild("Head")
@@ -10795,30 +12328,43 @@ end
                     build(plr, head, hum, theme, name, role)
                     t = Tags[plr]
                 end
-                if t and plr ~= LP then setFar(t, (head.Position - camPos).Magnitude > FAR) end
+                if t then
+                    -- on-screen test (4 Hz): tags behind the camera or far outside the view skip all animation work
+                    local _, onS = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 3, 0))
+                    local far = (head.Position - camPos).Magnitude > FAR
+                    t.vis = onS
+                    t.card.hidden = (not onS) or far
+                    if plr ~= LP then setFar(t, far) end
+                end
             elseif t then
                 removeTag(plr)
             end
         end
         for plr in pairs(Tags) do if not plr.Parent then removeTag(plr) end end
     end)
+    local tagAcc = 0
     bind(RunService.RenderStepped, function(dt)
+        if true then return end -- LEAN: decorative animation removed
+        tagAcc = tagAcc + dt
+        if tagAcc < (PERF() and 0.1 or 0.05) then return end -- 10-20 Hz is plenty for slow shimmers
+        dt, tagAcc = tagAcc, 0
         local now = tick()
         local panelOpen = Panel.Visible
         for c in pairs(Cards) do
-            -- world nametags ALWAYS animate (they used to freeze whenever the hub panel was hidden: opening/closing tabs, windows, Shaders...);
-            -- only the Nametag Studio preview card waits for the panel to be open
-            if not c.world and not panelOpen then continue end
+            if c.world then
+                if c.hidden then continue end -- off-screen / far tags: no work at all
+            elseif not panelOpen then continue end -- Studio preview only animates while the panel is open
             c.tagG.Offset = Vector2.new(math.sin(now * 1.6) * 0.6, 0)
-            c.fbg.Rotation = (now * 70) % 360
+            -- world tags keep a STATIC rim gradient (rotating a stroke gradient re-tessellates every tick, per tag)
+            if not c.world then c.fbg.Rotation = (now * 70) % 360 end
             if c.full.Visible then
                 for _, p in ipairs(c.parts) do
                     if p.up then
                         p.y = p.y - p.s * dt
-                        if p.y < 0 then p.y = 1 p.x = math.random() end
+                        if p.y < 0 then p.y = 1 p.x = 0.04 + math.random() * 0.92 end
                     else
                         p.y = p.y + p.s * dt
-                        if p.y > 1 then p.y = 0 p.x = math.random() end
+                        if p.y > 1 then p.y = 0 p.x = 0.04 + math.random() * 0.92 end
                     end
                     local sway = c.fx == "leaves" and 0.05 or 0.02
                     p.f.Position = UDim2.new(p.x + math.sin(now * 1.5 + p.w) * sway, 0, p.y, 0)
@@ -10831,7 +12377,7 @@ end
                 end
             end
         end
-        for _, t in pairs(Tags) do t.ringG.Rotation = (now * 120) % 360 end
+        for _, t in pairs(Tags) do if t.far and t.vis then t.ringG.Rotation = (now * 120) % 360 end end
     end)
     bind(Players.PlayerRemoving, removeTag)
 
@@ -11166,7 +12712,7 @@ end
             pcall(pollLive)
             if tick() - lastAnnounce > ANNOUNCE_EVERY then lastAnnounce = tick() pcall(announce) end
             if tick() - lastShare > (IS_OWNER and 600 or 1800) then lastShare = tick() pcall(rebroadcast) end
-            task.wait(7)
+            task.wait(10)
         end
     end)
     onCleanup(function()
@@ -11342,8 +12888,8 @@ end
         addMotes(stage, 150, 14)
         label(stage, "LIVE PREVIEW", 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(120, 12) })
         local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(220, 12), TextXAlignment = Enum.TextXAlignment.Right })
-        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(270, 78), BackgroundTransparency = 1, Parent = stage })
-        new("UIScale", { Scale = 1.05, Parent = holder })
+        local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(235, 64), BackgroundTransparency = 1, Parent = stage })
+        new("UIScale", { Scale = 1.15, Parent = holder })
         bind(RunService.RenderStepped, function()
             if not win.Visible then return end
             spot.BackgroundTransparency = 0.94 + math.sin(tick() * 1.5) * 0.015
@@ -11700,8 +13246,9 @@ end
 ENV.HeadlessHubCleanup = cleanup
 
 ------------------------------------------------------------------ intro
+PF.buildSec, PF.kbBuilt = os.clock() - PF.t0, collectgarbage("count") -- everything is built here; the intro below only waits
 -- christmas song: plays while the hub loads, then slowly fades out
-if Saved.xmasSong ~= false and SZN.song then
+if Saved.xmasSong ~= false and SZN.song and not PF.skip("song") then
     task.spawn(function()
         local song = new("Sound", { Name = "HH_XmasSong", Volume = 0, Looped = false, Parent = SoundService })
         local IDS = { 1836605892, 1839945406, 1837467036, 9038467424 } -- Jingle Bells versions from Roblox's licensed library
@@ -11729,7 +13276,8 @@ if Saved.xmasSong ~= false and SZN.song then
 end
 for _, b in pairs(TabBtns) do b.icScale.Scale = 0 end
 LogoScale.Scale = 0
-;(function() if Saved.loader ~= false then
+if PF.skip("loader") then State.loaderDone = true end
+;(function() if PF.skip("loader") then return end if Saved.loader ~= false then
 do -- LOADING SCREEN: full screen, snow, lights, animated logo, Christmas countdown
     local WHITE = Color3.new(1, 1, 1)
     local RED, GREEN, GOLD = SZN.lights[1] or Theme.Accent, SZN.lights[2] or Color3.fromRGB(150, 150, 160), SZN.lights[3] or Color3.fromRGB(200, 200, 210)
@@ -11913,17 +13461,10 @@ do -- LOADING SCREEN: full screen, snow, lights, animated logo, Christmas countd
     local pct = L(center, "0%", 12, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(420, 356), Size = UDim2.fromOffset(100, 16), TextXAlignment = Enum.TextXAlignment.Right })
     local track = z(new("Frame", { Position = UDim2.fromOffset(120, 378), Size = UDim2.fromOffset(400, 10), BackgroundColor3 = Color3.fromRGB(26, 30, 40), BackgroundTransparency = 1, Parent = center }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 7)
     local fill = z(new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ClipsDescendants = true, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 8)
-    local caneG
+    local caneG -- smooth accent sweep (replaced the candy-cane stripes)
     do
-        local kp = {}
-        for i = 0, 9 do
-            local c = i % 2 == 0 and RED or WHITE
-            kp[#kp + 1] = ColorSequenceKeypoint.new(i / 10, c)
-            kp[#kp + 1] = ColorSequenceKeypoint.new(math.min((i + 1) / 10 - 0.001, 1), c)
-        end
-        kp[#kp] = ColorSequenceKeypoint.new(1, kp[#kp].Value)
-        local ok, cs = pcall(ColorSequence.new, kp)
-        if ok then caneG = new("UIGradient", { Color = cs, Rotation = 20, Parent = fill }) end
+        local ok, cs = pcall(ColorSequence.new, { ColorSequenceKeypoint.new(0, RED), ColorSequenceKeypoint.new(0.5, GOLD), ColorSequenceKeypoint.new(1, GREEN) })
+        if ok then caneG = new("UIGradient", { Color = cs, Rotation = 0, Parent = fill }) end
     end
     local shine = z(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = WHITE, BackgroundTransparency = 1, Parent = track },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), 9)
@@ -11957,7 +13498,7 @@ do -- LOADING SCREEN: full screen, snow, lights, animated logo, Christmas countd
         if shown then
             titleGlow.BackgroundTransparency = 0.9 + math.sin(t * 1.6) * 0.04
             for i, l in ipairs(letters) do l.l.Rotation = math.sin(t * 2 + i * 0.6) * 1.5 end
-            if caneG then caneG.Offset = Vector2.new((t * 0.25) % 0.2, 0) end
+            
             for i, e in ipairs(eq) do e.Size = UDim2.fromOffset(4, 5 + math.abs(math.sin(t * (5 + i) + i)) * 12) end
         end
         fill.Size = fill.Size:Lerp(UDim2.fromScale(progress, 1), math.clamp(dt * 6, 0, 1))
@@ -12140,9 +13681,15 @@ Registry.loaded = true
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
         local n = 0
+        local HEAVY = { Shaders = true, ESP = true, Fullbright = true } -- cost real FPS every frame: never switched back on automatically
+        local skipped = {}
         for id in pairs(Saved.on) do
-            if Toggles[id] and not Toggles[id].Value then Toggles[id]:Set(true) n = n + 1 end
+            if HEAVY[id] then skipped[#skipped + 1] = id
+            elseif Toggles[id] and not Toggles[id].Value then Toggles[id]:Set(true) n = n + 1 end
         end
+        for _, id in ipairs(skipped) do Saved.on[id] = nil end
+        if #skipped > 0 then save() end
         if n > 0 then notify("Restored " .. n .. " toggle" .. (n == 1 and "" or "s"), "Turn off \"Remember Toggles\" in Settings to stop this") end
+        if #skipped > 0 then notify("Left off for FPS", table.concat(skipped, ", ") .. " were on last time. Turn them on again if you want them.", 6) end
     end)
 end
