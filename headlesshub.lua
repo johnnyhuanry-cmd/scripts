@@ -422,7 +422,7 @@ local PF = { recs = {}, off = {}, on = false, names = {} }
 PF.t0, PF.kb0 = os.clock(), collectgarbage("count")
 -- load-time bisect: set getgenv().HH_SKIP = { troll = true, aim = true, ... } BEFORE running the hub to skip whole sections (see fps-test.lua)
 function PF.skip(k) local t = ENV.HH_SKIP return type(t) == "table" and t[k] == true end
-PF.names = {[1168]={"active-effects-dots","toasts"},[1507]={"fps-counter","core"},[1520]={"noclip","features"},[1553]={"fly","features"},[1626]={"player-stats","features"},[1727]={"hidden-players","features"},[1825]={"esp","features"},[1850]={"fullbright","features"},[2013]={"shader-sun","shaders"},[2153]={"dock-logo-halo","dock"},[2170]={"dock-logo-spin","dock"},[2215]={"glow-border-sync","glowborder"},[2244]={"motes","panel"},[2280]={"panel-blobs","panel"},[2304]={"panel-xmas-lights","lights"},[2356]={"panel-footer-pulse","panel"},[2605]={"dock-layout","dock"},[2772]={"dock-xmas-lights","lights"},[2880]={"shader-window","windows"},[2954]={"shader-orbs","windows"},[3364]={"attach-loop","features"},[4854]={"fx-loop","commands"},[5005]={"loop-commands","commands"},[6047]={"search-list","search"},[6797]={"troll-window","windows"},[7218]={"window-blob","windows"},[7292]={"reanim","reanim"},[7471]={"window-blob","windows"},[7676]={"reanim-keyframes","reanim"},[7979]={"window-blob","windows"},[8131]={"music-bars","music"},[9667]={"antivoid","features"},[9775]={"cursor-trail","effects"},[9811]={"snow","snow"},[10765]={"window-rim-spin","windows"},[11201]={"misc-window-spin","windows"},[11408]={"cine-orbit","effects"},[11502]={"footstep-puffs","effects"},[11759]={"newyear-anim","windows"},[12509]={"nametag-poll","nametags"},[12549]={"nametag-anim","nametags"},[13136]={"nametag-studio","nametags"}} --NAMES
+PF.names = {[1168]={"active-effects-dots","toasts"},[1507]={"fps-counter","core"},[1520]={"noclip","features"},[1553]={"fly","features"},[1626]={"player-stats","features"},[1727]={"hidden-players","features"},[1825]={"esp","features"},[1850]={"fullbright","features"},[2013]={"shader-sun","shaders"},[2153]={"dock-logo-halo","dock"},[2170]={"dock-logo-spin","dock"},[2215]={"glow-border-sync","glowborder"},[2244]={"motes","panel"},[2280]={"panel-blobs","panel"},[2304]={"panel-xmas-lights","lights"},[2356]={"panel-footer-pulse","panel"},[2605]={"dock-layout","dock"},[2772]={"dock-xmas-lights","lights"},[2880]={"shader-window","windows"},[2954]={"shader-orbs","windows"},[3364]={"attach-loop","features"},[4854]={"fx-loop","commands"},[5005]={"loop-commands","commands"},[6047]={"search-list","search"},[6797]={"troll-window","windows"},[7218]={"window-blob","windows"},[7292]={"reanim","reanim"},[7471]={"window-blob","windows"},[7676]={"reanim-keyframes","reanim"},[7979]={"window-blob","windows"},[8131]={"music-bars","music"},[9698]={"antivoid","features"},[9806]={"cursor-trail","effects"},[9842]={"snow","snow"},[10796]={"window-rim-spin","windows"},[11232]={"misc-window-spin","windows"},[11439]={"cine-orbit","effects"},[11533]={"footstep-puffs","effects"},[11790]={"newyear-anim","windows"},[12540]={"nametag-poll","nametags"},[12580]={"nametag-anim","nametags"},[13167]={"nametag-studio","nametags"}} --NAMES
 local PF_BEGIN = (debug and debug.profilebegin) or function() end
 local PF_END = (debug and debug.profileend) or function() end
 local function bind(sig, fn)
@@ -4205,6 +4205,8 @@ end
                 run = function(a) if State.BanAdmin then State.BanAdmin.cmdUnban(a) else notify("Ban Manager didn't load") end end })
             add({ name = "suspend", usage = "name time [reason]", arg = "value", desc = own .. "suspend someone for hours/minutes: 30m, 2h, 1h30m, 90m, 1d. e.g. !suspend Bob 1h30m spamming",
                 run = function(a) if State.BanAdmin then State.BanAdmin.cmdSuspend(a) else notify("Ban Manager didn't load") end end })
+            add({ name = "stats", desc = own .. "how many people use the hub: total, online now, active 24h / 7d (from the Worker)", alias = { "users", "usage" },
+                run = function() if State.UsageStats then State.UsageStats.show() else notify("Usage stats didn't load") end end })
             add({ name = "jumpscare", usage = "display name 1/2", arg = "value", desc = "🔒 Secret · only you can see this · fill a hub user's whole screen with a scary face + loud scream for ~5s. 1 = scary face, 2 = grin. e.g. !jumpscare Bob 1",
                 alias = { "js", "scare" }, run = function(a) if State.jumpscareCmd then State.jumpscareCmd(a) else notify("Jumpscare didn't load") end end })
         end
@@ -8414,7 +8416,7 @@ end)()
     end
 
     ---------------------------------------------------------------- helpers
-    local function setStatus(t, bad) state.Text = t state.TextColor3 = bad and Theme.Bad or Theme.Sub end
+    local function setStatus(t, bad) if State.ytQuiet then return end state.Text = t state.TextColor3 = bad and Theme.Bad or Theme.Sub end
     local function jdecode(s) local ok, j = pcall(function() return HttpService:JSONDecode(s) end) if ok and type(j) == "table" then return j end end
     local function dig(t, ...) for _, k in ipairs({ ... }) do if type(t) ~= "table" then return nil end t = t[k] end return t end
     local function hdr(res, name)
@@ -9298,6 +9300,37 @@ end)()
         end)
         build()
     end)
+    ---------------------------------------------------------------- hook for the !trailer background song: reuses the resolver above (InnerTube clients + ranged download) without touching the Music tab's sound, queue or status line
+    State.ytFetchAudio = function(id, try, maxSecs) -- try(body, ext) must return true when Roblox can play that audio; returns true | nil, reason
+        if not (REQ and writefile and playerCall and download and toCands) then return nil, "executor can't do http + writefile" end
+        State.ytQuiet = true
+        local t0, dead, found = tick(), {}, false
+        pcall(function()
+            for _, cl in ipairs(CLIENTS) do
+                if found or tick() - t0 > (maxSecs or 60) then break end
+                local okC, j = pcall(playerCall, cl, id)
+                if okC and type(j) == "table" then
+                    local list = {}
+                    for _, f in ipairs(dig(j, "streamingData", "adaptiveFormats") or {}) do
+                        if type(f) == "table" and tostring(f.mimeType):match("^audio/") then list[#list + 1] = f end
+                    end
+                    for _, c in ipairs(toCands(list, cl.name, { ["User-Agent"] = cl.ua })) do
+                        if found or tick() - t0 > (maxSecs or 60) then break end
+                        if not dead[c.ext] then
+                            local body = download(c.url, playToken, c.label, c.headers, c.size)
+                            if body then
+                                local okT, good = pcall(try, body, c.ext)
+                                if okT and good then found = true else dead[c.ext] = true end
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        State.ytQuiet = false
+        if found then return true end
+        return nil, "no playable source"
+    end
 end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostring(mErr)) pcall(notify, "Music page failed to load", tostring(mErr):sub(1, 200), 12) end end)()
 
 ------------------------------------------------------------------ SETTINGS PAGE
@@ -11444,6 +11477,48 @@ end)
 if not winsOk then
     task.defer(function() notify("Command menus failed to load", (tostring(winsErr):gsub("^.-:%d+: ", "")), 8) end)
 end end
+
+;(function() -- USAGE STATS: every hub copy pings the Worker (/hb) on load and every ~8 min with UserId + display name only; the owner's !stats reads the totals
+    local HS = HttpService
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    local base = (tostring(State.ANNOUNCE_URL or ""):gsub("/+$", ""))
+    local U = {}
+    State.UsageStats = U
+    local function ping()
+        if base == "" or base:find("YOUR%-SUBDOMAIN") then return end
+        local url = base .. "/hb?uid=" .. LP.UserId .. "&nm=" .. HS:UrlEncode(tostring(LP.DisplayName or LP.Name):sub(1, 40))
+        if REQ then pcall(REQ, { Url = url, Method = "GET" }) else pcall(function() game:HttpGet(url) end) end
+    end
+    task.spawn(function()
+        task.wait(4)
+        while Gui and Gui.Parent do
+            pcall(ping)
+            task.wait(480)
+        end
+    end)
+    function U.show() -- owner only (the command is only registered for the owner; the Worker also needs the admin token)
+        task.spawn(function()
+            local A = State.BanAdmin
+            if not A or not A.call then notify("Stats", "Admin tools didn't load (owner only)", 6) return end
+            local code, d = A.call("/admin/stats", { recent = 8 })
+            if code ~= 200 or not d.ok then
+                notify("Stats failed", code == 404 and "Worker has no /admin/stats yet: redeploy worker.js in Cloudflare." or A.explain(code, d), 8)
+                return
+            end
+            local lines = {
+                "Total users: " .. d.total .. "   ·   Online now: " .. d.online,
+                "Active 24h: " .. d.active24h .. "   ·   7d: " .. d.active7d .. "   ·   30d: " .. d.active30d,
+                "New today: " .. d.newToday .. "   ·   New this week: " .. d.new7d,
+            }
+            local ds = {}
+            for _, x in ipairs(d.days or {}) do ds[#ds + 1] = tostring(x.active) end
+            lines[#lines + 1] = "Daily active (14d): " .. table.concat(ds, " ")
+            for _, l in ipairs(lines) do print("[HH stats] " .. l) end
+            for _, r in ipairs(d.recent or {}) do print(string.format("[HH stats] %s (%d) seen %dm ago", tostring(r.nm), r.uid, math.max(0, math.floor((d.now - r.l) / 60000)))) end
+            notify("📊 Hub usage", table.concat(lines, "\n"), 14)
+        end)
+    end
+end)()
 
 ;(function() -- BAN MANAGER (!ban / !suspend / !unban) · owner only. Everything is stored on the Worker (see KEYSYSTEM_SETUP.md "Bans and suspensions")
     if LP.UserId ~= 9755612419 then return end
@@ -14282,99 +14357,211 @@ end
     Cleanups[#Cleanups + 1] = mxOff
     addCmd({ name = "matrix", desc = "Falling green code over your whole screen. Run again to stop", alias = { "digitalrain", "code" }, run = function() if mx.f then mxOff() else mxOn() end end })
 
-    ---------------------------------------------------------------- !trailer: a ~35 second cinematic movie trailer (Esc or click skips)
-    -- Plays in its own high-order ScreenGui. The hub GUI and Roblox UI are hidden while it plays and restored after.
-    -- Everything is tween / scheduled-event driven (no per-frame loop); the few short loops (shake, counter, riser) run at 20-30 Hz for under a second at a time.
+    ---------------------------------------------------------------- !trailer: 36 second cinematic movie trailer
+    -- Auto-plays once after the hub finishes loading (State.trailerAuto, started from the end of the file) and cannot be skipped then.
+    -- !trailer replays it (Esc or click skips a replay). Plays in its own high-order ScreenGui; the hub GUI and Roblox UI are hidden while it plays.
+    -- SAFETY: every restore step runs in its own pcall inside finish(); finish() is also called by a watchdog (DUR + 6 s) and by the hub's unload cleanup.
+    -- The trailer never locks the mouse, the mouse icon or the character controls, so nothing can be left locked.
+    -- Sound: no downloads. Built-in rbxasset clicks/pings are layered, pitched and routed through SoundGroups with Distortion / EQ / Reverb / Compressor / PitchShift / Tremolo / Flange.
+    -- Music: the Music tab's YouTube resolver (State.ytFetchAudio) fetches "Hardcore - Ken Carson" into its own quiet Sound; if anything fails the trailer plays without it.
     ;(function()
-        local TL = { on = false }
+        local TL = { on = false, locked = false }
         local WHITE = Color3.new(1, 1, 1)
         local GRAY = Color3.fromRGB(150, 154, 168)
+        local RED, CYAN = Color3.fromRGB(255, 50, 80), Color3.fromRGB(50, 225, 255)
         local Debris = game:GetService("Debris")
         local TStarterGui = game:GetService("StarterGui")
         local CORE = { "PlayerList", "Health", "Backpack", "EmotesMenu", "Chat" }
         local EQ, ED = Enum.EasingStyle, Enum.EasingDirection
+        local DUR = 36.0
+        local SONG_ID, SONG_VOL = "e7ex9owrUpo", 0.16 -- Ken Carson - Hardcore; background level (SFX are well above it)
+        local GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&@$"
+        local function rnd(a, b) return a + math.random() * (b - a) end
+        local function glyph() local k = math.random(1, #GLYPHS) return GLYPHS:sub(k, k) end
+        local C = UDim2.fromScale(0.5, 0.5)
 
         local function trailerStop(fast) if TL.stop then TL.stop(fast) end end
         bind(UIS.InputBegan, function(i)
-            if not TL.on then return end
+            if not TL.on or TL.locked or tick() - (TL.t0 or 0) < 1.2 then return end -- the auto-played trailer ignores every skip input
             if i.KeyCode == Enum.KeyCode.Escape or i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then trailerStop(true) end
         end)
-        Cleanups[#Cleanups + 1] = function() trailerStop(true) end
 
-        local function trailerPlay()
+        ---------------------------------------------------------------- the song (prefetched right after the hub loads so it is ready when the trailer starts)
+        local MUS = { state = "idle" }
+        local function extList(e)
+            if e == "m4a" then return { "m4a", "mp3" } elseif e == "webm" then return { "webm", "ogg" } elseif e == "mp4" then return { "mp4", "m4a", "mp3" } end
+            return { e }
+        end
+        local function musicPrefetch()
+            if MUS.state ~= "idle" then return end
+            MUS.state = "loading"
+            task.spawn(function()
+                local snd = new("Sound", { Name = "HHT_Song", Volume = 0, Looped = false, Parent = SoundService })
+                MUS.snd = snd
+                local ok, err = pcall(function()
+                    local loadAsset = getcustomasset or getsynasset
+                    if not (State.ytFetchAudio and loadAsset and writefile) then error("this executor can't download audio", 0) end
+                    local function playable(file) -- silent test: can Roblox play this file?
+                        local okA, asset = pcall(loadAsset, file)
+                        if not okA or not asset then return false end
+                        snd.SoundId = asset
+                        snd:Play()
+                        local t0 = tick()
+                        while tick() - t0 < 7 and not (snd.IsLoaded and snd.TimeLength > 0) do task.wait(0.1) end
+                        local good = snd.IsLoaded and snd.TimeLength > 0
+                        snd:Stop()
+                        return good
+                    end
+                    for _, e in ipairs({ "m4a", "mp3", "ogg", "webm" }) do -- file kept from an earlier load
+                        local f = "HeadlessHub_trailer_song." .. e
+                        if isfile and isfile(f) then
+                            if playable(f) then MUS.file = f return end
+                            if delfile then pcall(delfile, f) end
+                        end
+                    end
+                    local got = State.ytFetchAudio(SONG_ID, function(body, ext)
+                        for _, e in ipairs(extList(ext)) do
+                            local f = "HeadlessHub_trailer_song." .. e
+                            if pcall(writefile, f, body) then
+                                if playable(f) then MUS.file = f return true end
+                                if delfile then pcall(delfile, f) end
+                            end
+                        end
+                        return false
+                    end, 70)
+                    if not got then error("no playable source", 0) end
+                end)
+                if ok and MUS.file then
+                    MUS.state = "ready"
+                else
+                    MUS.state = "failed"
+                    pcall(function() snd:Destroy() end)
+                    MUS.snd = nil
+                    warn("[Headless Hub] trailer song unavailable (" .. tostring(err) .. "); the trailer plays without it")
+                end
+            end)
+        end
+        Cleanups[#Cleanups + 1] = function()
+            TL.dead = true
+            trailerStop(true)
+            if MUS.snd then pcall(function() MUS.snd:Destroy() end) MUS.snd = nil end
+        end
+
+        local function trailerPlay(auto)
             local runId = {}
-            TL.on, TL.id = true, runId
-            local function alive() return TL.on and TL.id == runId end
+            TL.on, TL.id, TL.locked, TL.t0 = true, runId, auto == true, tick()
+            ENV.HH_TrailerLast = os.time()
+            local finished = false
+            local function alive() return TL.on and TL.id == runId and not finished end
             local cam = workspace.CurrentCamera
             local fov0 = cam and cam.FieldOfView or 70
             local vp = vpSize()
             local W, H = vp.X, vp.Y
             local S = math.clamp(H / 720, 0.55, 1.8) -- text / element scale for any screen
             local BH = math.clamp((H - W / 2.39) / 2, H * 0.1, H * 0.16) -- cinemascope letterbox bar height
-
-            ---------------------------------------------------------------- hide everything else, remember how to put it back
+            local MAXD = math.max(W, H)
             local guiWas, coreWas = Gui.Enabled, {}
-            local function hideOthers()
-                Gui.Enabled = false
-                for _, n in ipairs(CORE) do
-                    pcall(function()
-                        local t = Enum.CoreGuiType[n]
-                        coreWas[n] = TStarterGui:GetCoreGuiEnabled(t)
-                        TStarterGui:SetCoreGuiEnabled(t, false)
-                    end)
-                end
-            end
+            local CAMN = "HH_TrailerCam"
+            local conn
+            local G, anims = {}, {}
+            local fovV, rollV, warpV = new("NumberValue", { Value = 0 }), new("NumberValue", { Value = 0 }), new("NumberValue", { Value = 1 })
+            local shk, bp, camKick, mx, my = 0, 0, 0, 0, 0
+            local beatOn, nextBeat = false, 0
+            local T0 = tick()
 
             ---------------------------------------------------------------- overlay layers
             local sg = new("ScreenGui", { Name = "HH_Trailer", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1500, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
             pcall(function() if syn and syn.protect_gui then syn.protect_gui(sg) end end)
             sg.Parent = Gui.Parent
-            local back = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 1, Parent = sg })
-            local stage = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2, Parent = sg })
-            local fx = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50, Parent = sg })
+            local function layer(z, extra)
+                local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = z, Parent = sg })
+                for k, v in pairs(extra or {}) do f[k] = v end
+                return f
+            end
+            local back = layer(1, { BackgroundColor3 = Color3.new(0, 0, 0) })
+            local bgFar, bgNear = layer(2), layer(3)
+            local stage = layer(10)
+            local vig = layer(40)
+            local fx = layer(50, { BackgroundColor3 = WHITE })
+            local hud = layer(55)
             local function bar(ay)
-                return new("Frame", { AnchorPoint = Vector2.new(0, ay), Position = UDim2.fromScale(0, ay), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0),
-                    BorderSizePixel = 0, ZIndex = 60, Parent = sg })
+                return new("Frame", { AnchorPoint = Vector2.new(0, ay), Position = UDim2.fromScale(0, ay), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 60, Parent = sg })
             end
             local top, bot = bar(0), bar(1)
-            local cover = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 80, Parent = sg })
-            local hint = label(bot, "ESC OR CLICK TO SKIP", 11, GRAY, Enum.Font.Code, { Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
-                TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, ZIndex = 61 })
+            local cover = layer(80, { BackgroundColor3 = Color3.new(0, 0, 0) })
 
-            ---------------------------------------------------------------- tiny toolkit
-            local function at(t, fn) -- run fn at t seconds after the start (skipped if the trailer was stopped)
+            ---------------------------------------------------------------- finish: ALWAYS restores the player's screen. Every step is its own pcall.
+            local function finish(fast)
+                if finished then return end
+                finished = true
+                local function try(f) pcall(f) end
+                try(function() Gui.Enabled = guiWas end)
+                for n, was in pairs(coreWas) do try(function() TStarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], was) end) end
+                try(function() RunService:UnbindFromRenderStep(CAMN) end)
+                try(function() if conn then conn:Disconnect() end end)
+                try(function() if cam then cam.FieldOfView = fov0 end end)
+                try(function() fovV:Destroy() rollV:Destroy() warpV:Destroy() end)
+                try(function()
+                    for _, o in ipairs(SoundService:GetChildren()) do if o.Name == "HHT_s" then o:Destroy() end end
+                    if MUS.snd then tw(MUS.snd, fast and 0.2 or 0.5, { Volume = 0 }, EQ.Sine) end
+                end)
+                task.delay(0.7, function()
+                    pcall(function() if MUS.snd then MUS.snd:Stop() MUS.snd.Volume = 0 end end)
+                    pcall(function() for _, o in ipairs(SoundService:GetChildren()) do if o.Name:sub(1, 5) == "HHT_G" then o:Destroy() end end end)
+                    pcall(function() if cam then cam.FieldOfView = fov0 end end)
+                end)
+                TL.on, TL.locked, TL.id, TL.stop = false, false, nil, nil
+                local d = fast and 0.3 or 0.8
+                try(function()
+                    for _, c in ipairs(stage:GetChildren()) do c:Destroy() end
+                    stage.Position, stage.Rotation = UDim2.new(), 0
+                    tw(back, d, { BackgroundTransparency = 1 }, EQ.Sine)
+                    tw(cover, d, { BackgroundTransparency = 1 }, EQ.Sine)
+                    tw(top, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
+                    tw(bot, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
+                    tw(hud, 0.2, { BackgroundTransparency = 1 })
+                end)
+                task.delay(d + 0.2, function() pcall(function() sg:Destroy() end) end)
+                if not fast then task.delay(0.4, function() pcall(notify, "Headless Hub", "Trailer finished. Run !trailer to watch it again.", 3) end) end
+            end
+            TL.stop = finish
+            task.delay(DUR + 6, function() finish(true) end) -- watchdog: even if every scheduled scene broke, the screen is given back
+            -- hide everything else
+            Gui.Enabled = false
+            for _, n in ipairs(CORE) do
+                pcall(function()
+                    local t = Enum.CoreGuiType[n]
+                    coreWas[n] = TStarterGui:GetCoreGuiEnabled(t)
+                    TStarterGui:SetCoreGuiEnabled(t, false)
+                end)
+            end
+
+            ---------------------------------------------------------------- toolkit
+            local function at(t, fn) -- run fn at t seconds after the start (skipped if the trailer was stopped); a failing scene never stops later ones
                 task.delay(t, function()
                     if not alive() then return end
                     local ok, e = pcall(fn)
                     if not ok then warn("[Headless Hub] trailer: " .. tostring(e)) end
                 end)
             end
+            local function addAnim(fn) anims[#anims + 1] = fn end
+            local function ramp(tbl, key, to, dur) -- ease a number in a table (used by per-frame animations)
+                local from, t0 = tbl[key], tick()
+                addAnim(function() local k = math.min(1, (tick() - t0) / dur) tbl[key] = from + (to - from) * k * k return k >= 1 end)
+            end
             local function clear() for _, c in ipairs(stage:GetChildren()) do c:Destroy() end end
             local function flash(a, t) fx.BackgroundTransparency = 1 - a tw(fx, t, { BackgroundTransparency = 1 }, EQ.Quad) end
             local function backTo(a, t) tw(back, t or 0.25, { BackgroundTransparency = a }, EQ.Sine) end
-            local function fov(delta, t, style) if cam then tw(cam, t, { FieldOfView = fov0 + delta }, style or EQ.Sine, ED.InOut) end end
-            local function fovPunch(d) if cam then cam.FieldOfView = fov0 - d tw(cam, 0.7, { FieldOfView = fov0 }, EQ.Quint) end end
-            local shaking = 0
-            local function shake(amp, dur)
-                shaking = shaking + 1
-                local my = shaking
-                task.spawn(function()
-                    local n = math.max(2, math.floor(dur / 0.03))
-                    for k = 1, n do
-                        if not alive() or shaking ~= my then break end
-                        local f = 1 - k / n
-                        stage.Position = UDim2.fromOffset(math.random(-amp, amp) * f, math.random(-amp, amp) * f)
-                        stage.Rotation = (math.random() - 0.5) * amp * 0.05 * f
-                        task.wait(0.03)
-                    end
-                    if shaking == my then stage.Position = UDim2.new() stage.Rotation = 0 end
-                end)
-            end
+            local function fov(delta, t, style) tw(fovV, t, { Value = delta }, style or EQ.Sine, ED.InOut) end
+            local function roll(deg, t) tw(rollV, t or 0.3, { Value = deg }, EQ.Quad, ED.Out) end
+            local function fovPunch(d) camKick = math.max(camKick, d) end
+            local function shake(a) shk = math.max(shk, a) end
+            local function beat(a) bp = math.max(bp, a or 1) end
 
-            ---------------------------------------------------------------- sound (built-in rbxasset sounds only; missing ones fall back to the click)
+            ---------------------------------------------------------------- sound design: layered, pitched, processed built-in sounds
             local TICK, PING = "rbxasset://sounds/clickfast.wav", "rbxasset://sounds/electronicpingshort.wav"
             local pick = {}
-            task.spawn(function() -- find which extra stock sounds this client has
+            task.spawn(function() -- optional extra stock sounds, used only as additional layers when this client has them
                 local CP = game:GetService("ContentProvider")
                 local function probe(list)
                     for _, p in ipairs(list) do
@@ -14392,266 +14579,184 @@ end
                     end
                     return nil
                 end
-                pick.boom = probe({ "rbxasset://sounds/impact_water.mp3", "rbxasset://sounds/bass.wav", "rbxasset://sounds/kickhit.wav" })
-                pick.whoosh = probe({ "rbxasset://sounds/swoosh.wav", "rbxasset://sounds/Rocket whoosh 01.mp3", "rbxasset://sounds/Rocket whoosh 02.wav" })
+                pick.kick = probe({ "rbxasset://sounds/bass.wav", "rbxasset://sounds/kickhit.wav" })
+                pick.swoosh = probe({ "rbxasset://sounds/swoosh.wav", "rbxasset://sounds/Rocket whoosh 01.mp3" })
             end)
-            local function sfx(id, vol, speed)
-                if not alive() then return end
-                pcall(function()
-                    local s = new("Sound", { SoundId = id, Volume = vol, PlaybackSpeed = speed or 1, Parent = SoundService })
-                    s:Play()
-                    Debris:AddItem(s, 4)
+            pcall(function() -- sound groups with effect chains (any effect a client lacks is simply skipped)
+                local function grp(name, vol, fxs)
+                    local g = Instance.new("SoundGroup")
+                    g.Name, g.Volume = "HHT_G" .. name, vol
+                    for _, e in ipairs(fxs) do
+                        pcall(function()
+                            local o = Instance.new(e[1])
+                            for k, v in pairs(e[2]) do o[k] = v end
+                            o.Parent = g
+                        end)
+                    end
+                    g.Parent = SoundService
+                    return g
+                end
+                G.boom = grp("boom", 0.9, { { "DistortionSoundEffect", { Level = 0.28 } }, { "EqualizerSoundEffect", { LowGain = 8, MidGain = -9, HighGain = -16 } },
+                    { "ReverbSoundEffect", { DecayTime = 2.8, Density = 1, Diffusion = 1, DryLevel = -2, WetLevel = -8 } },
+                    { "CompressorSoundEffect", { Threshold = -18, Ratio = 6, Attack = 0.01, Release = 0.2, GainMakeup = 5 } } })
+                G.sub = grp("sub", 0.9, { { "PitchShiftSoundEffect", { Octave = 0.5 } }, { "EqualizerSoundEffect", { LowGain = 10, MidGain = -12, HighGain = -30 } },
+                    { "CompressorSoundEffect", { Threshold = -20, Ratio = 5, GainMakeup = 4 } } })
+                G.rise = grp("rise", 0.7, { { "DistortionSoundEffect", { Level = 0.5 } }, { "TremoloSoundEffect", { Frequency = 9, Depth = 0.5 } },
+                    { "EqualizerSoundEffect", { LowGain = -8, MidGain = 3, HighGain = 4 } }, { "ReverbSoundEffect", { DecayTime = 3.4, Density = 1, Diffusion = 1, DryLevel = -4, WetLevel = -5 } } })
+                G.glitch = grp("glitch", 0.7, { { "DistortionSoundEffect", { Level = 0.85 } }, { "EqualizerSoundEffect", { LowGain = -22, MidGain = 2, HighGain = 6 } },
+                    { "CompressorSoundEffect", { Threshold = -16, Ratio = 8, GainMakeup = 3 } } })
+                G.whoosh = grp("whoosh", 0.6, { { "FlangeSoundEffect", { Depth = 0.8, Mix = 0.6, Rate = 2 } }, { "EqualizerSoundEffect", { LowGain = -12, MidGain = 0, HighGain = 6 } },
+                    { "ReverbSoundEffect", { DecayTime = 1.8, Density = 1, Diffusion = 1, DryLevel = -3, WetLevel = -8 } } })
+                G.ui = grp("ui", 0.8, { { "EqualizerSoundEffect", { LowGain = -6, MidGain = 0, HighGain = 4 } }, { "ReverbSoundEffect", { DecayTime = 0.9, Density = 1, Diffusion = 1, DryLevel = -2, WetLevel = -14 } } })
+                G.music = grp("music", 1, { { "EqualizerSoundEffect", { LowGain = 0, MidGain = -2, HighGain = -3 } }, { "CompressorSoundEffect", { Threshold = -20, Ratio = 3, GainMakeup = 0 } } })
+            end)
+            local function snd(id, vol, speed, grp, extra) -- fire one sound; nil if the trailer is over
+                if not alive() then return nil end
+                local ok, s = pcall(function()
+                    local o = Instance.new("Sound")
+                    o.Name = "HHT_s"
+                    o.SoundId = id
+                    o.Volume = vol
+                    o.PlaybackSpeed = math.clamp(speed or 1, 0.1, 8)
+                    if grp then o.SoundGroup = grp end
+                    for k, v in pairs(extra or {}) do o[k] = v end
+                    o.Parent = SoundService
+                    o:Play()
+                    return o
                 end)
+                if ok and s then Debris:AddItem(s, (extra and extra.Looped) and 12 or 4) return s end
+                return nil
             end
-            local function hit(p) -- impact: p = 1 small, 2 medium, 3 huge
-                sfx(pick.boom or TICK, 1.4 * p, pick.boom and 1 or 0.4)
-                sfx(TICK, 2.2 * p, 0.3)
-                sfx(TICK, 1.5 * p, 0.55)
-                if p >= 2 then sfx(PING, 0.5 * p, 0.5) end
-                if p >= 3 then sfx(PING, 0.7, 0.3) end
+            local function sweep(id, grp, v0, v1, s0, s1, dur, tail) -- looped sample whose pitch and volume glide: risers, drones, whooshes
+                local s = snd(id, v0, s0, grp, { Looped = true })
+                if not s then return end
+                pcall(function() tw(s, dur, { PlaybackSpeed = math.clamp(s1, 0.1, 8), Volume = v1 }, EQ.Quad, ED.In) end)
+                task.delay(dur, function() pcall(function() if tail then tw(s, tail, { Volume = 0 }, EQ.Sine) end end) end)
+                task.delay(dur + (tail or 0) + 0.1, function() pcall(function() s:Stop() s:Destroy() end) end)
             end
-            local function whoosh(sp) sfx(pick.whoosh or PING, 1.1, sp or 1) end
-            local function riser(dur, gap0, gap1, v0, v1, p0, p1) -- accelerating, rising-pitch ping train
+            local function crunch(n, lo, hi, v) -- burst of tiny clicks at random pitches = digital crunch / glitch
                 task.spawn(function()
-                    local t0 = tick()
-                    while alive() do
-                        local k = (tick() - t0) / dur
-                        if k >= 1 then break end
-                        sfx(PING, v0 + (v1 - v0) * k, p0 + (p1 - p0) * k)
-                        task.wait(gap0 + (gap1 - gap0) * k)
+                    for _ = 1, n do
+                        if not alive() then return end
+                        snd(TICK, v * rnd(0.6, 1), rnd(lo, hi), G.glitch)
+                        task.wait(rnd(0.012, 0.034))
                     end
                 end)
             end
-            local function heart(v) sfx(TICK, v, 0.28) task.delay(0.2, function() sfx(TICK, v * 0.6, 0.24) end) end
+            local function subDrop(v, dur) -- a tone falling through the floor
+                local s = snd(PING, v, 1.1, G.sub)
+                if s then pcall(function() tw(s, dur, { PlaybackSpeed = 0.12, Volume = 0 }, EQ.Quad, ED.Out) end) end
+            end
+            local function boom(p) -- 1 small, 2 medium, 3 huge
+                snd(TICK, 2.0 + p * 0.6, 0.22, G.boom)
+                snd(TICK, 1.5 + p * 0.4, 0.34, G.boom)
+                if pick.kick then snd(pick.kick, 0.7 + p * 0.3, 0.55, G.boom) end
+                if p >= 2 then snd(PING, 0.8, 0.35, G.boom) crunch(5, 1.2, 3.2, 0.6) end
+                if p >= 3 then
+                    subDrop(1.6, 1.6)
+                    snd(TICK, 3.0, 0.16, G.boom)
+                    crunch(10, 0.8, 3.4, 0.8)
+                    task.delay(0.12, function() snd(PING, 0.7, 0.22, G.boom) end)
+                end
+            end
+            local function glitchSfx() crunch(8, 2, 6, 0.8) snd(PING, 0.3, rnd(2.5, 5), G.glitch) end
+            local function whoosh(sp, dur)
+                dur = dur or 0.5
+                sweep(TICK, G.whoosh, 0.05, 1.3, 0.5 * (sp or 1), 5 * (sp or 1), dur, 0.18)
+                if pick.swoosh then snd(pick.swoosh, 0.7, sp or 1, G.whoosh) end
+            end
+            local function riser(dur, vmax) -- tonal sweep + accelerating rattle + a low swell: the classic trailer riser
+                sweep(PING, G.rise, 0.02, vmax, 0.6, 3.4, dur, 0.1)
+                sweep(TICK, G.rise, 0.02, vmax * 1.5, 0.4, 3.0, dur, 0.1)
+                sweep(PING, G.sub, 0.02, vmax * 0.9, 0.2, 0.5, dur, 0.1)
+            end
+            local function drone(dur, v, s0, s1) sweep(PING, G.sub, 0.01, v, s0 or 0.25, s1 or 0.32, dur, 1.0) end
+            local function heart(v) snd(TICK, v * 1.7, 0.2, G.boom) task.delay(0.19, function() snd(TICK, v, 0.17, G.boom) end) end
+            local function tick1(v, sp) snd(TICK, v or 0.5, sp or 1.6, G.ui) end
 
             ---------------------------------------------------------------- element builders
             local function txt(text, size, props) -- one centred line; TextScaled so it always fits the screen width
                 local l = new("TextLabel", { BackgroundTransparency = 1, Text = text, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextScaled = true,
-                    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W * 0.92, math.floor(size * S)),
-                    ZIndex = 10, Parent = stage })
+                    AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromOffset(W * 0.92, math.floor(size * S)), ZIndex = 10, Parent = stage })
                 for k, v in pairs(props or {}) do l[k] = v end
                 return l
             end
             local function glowy(l) return new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.78, Parent = l }) end
-            local function slam(l, from, t) -- text punches in: big and transparent to normal size
-                local us = new("UIScale", { Scale = from or 1.8, Parent = l })
+            local function enter(l, kind, t) -- kinetic entrance: left right up down zoom (big to normal) zin (small to normal) spin
+                t = t or 0.3
+                local p = l.Position
+                local us = new("UIScale", { Parent = l })
                 l.TextTransparency = 1
-                local gs = l:FindFirstChildOfClass("UIStroke")
-                if gs then gs.Transparency = 1 tw(gs, 0.2, { Transparency = 0.78 }) end
-                tw(us, t or 0.26, { Scale = 1 }, EQ.Quint, ED.Out)
-                tw(l, 0.1, { TextTransparency = 0 })
+                if kind == "left" then l.Position = UDim2.new(p.X.Scale, p.X.Offset - W * 0.6, p.Y.Scale, p.Y.Offset) us.Scale = 1.15
+                elseif kind == "right" then l.Position = UDim2.new(p.X.Scale, p.X.Offset + W * 0.6, p.Y.Scale, p.Y.Offset) us.Scale = 1.15
+                elseif kind == "up" then l.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset - H * 0.5)
+                elseif kind == "down" then l.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset + H * 0.5)
+                elseif kind == "zin" then us.Scale = 0.15
+                elseif kind == "spin" then us.Scale = 2 l.Rotation = 22 tw(l, t, { Rotation = 0 }, EQ.Quint, ED.Out)
+                else us.Scale = 2.4 end
+                tw(l, t, { Position = p }, EQ.Quint, ED.Out)
+                tw(l, math.min(t, 0.12), { TextTransparency = 0 })
+                tw(us, t, { Scale = 1 }, EQ.Quint, ED.Out)
                 return us
             end
-            local function fadeIn(l, to, t) l.TextTransparency = 1 tw(l, t or 0.6, { TextTransparency = to or 0 }, EQ.Sine) end
-            local function ring(endSize, dur, thick, pos) -- shockwave ring expanding from pos (default screen centre)
-                local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1,
-                    BorderSizePixel = 0, ZIndex = 5, Parent = stage }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = thick or 4, Transparency = 0.1 }) })
-                local st = r:FindFirstChildOfClass("UIStroke")
-                tw(r, dur, { Size = UDim2.fromOffset(endSize, endSize) }, EQ.Quint, ED.Out)
-                tw(st, dur, { Thickness = 0.5, Transparency = 1 }, EQ.Quad, ED.Out)
-                Debris:AddItem(r, dur + 0.1)
-            end
-            local function mkIcon(parent, size, pos) -- crystal terminal icon with soft halo discs. Returns the holder (resize the holder to scale everything)
-                local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
-                    BorderSizePixel = 0, ZIndex = 6, Parent = parent })
-                for i, a in ipairs({ 0.93, 0.88 }) do
-                    new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.9 - i * 0.4, 1.9 - i * 0.4), BackgroundColor3 = WHITE,
-                        BackgroundTransparency = a, BorderSizePixel = 0, ZIndex = 5, Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            local function glitchy(l, rate) -- red / cyan split ghosts that flicker in short bursts; returns a handle (fire = force a burst)
+                local ghosts = {}
+                for i, col in ipairs({ RED, CYAN }) do
+                    ghosts[i] = new("TextLabel", { BackgroundTransparency = 1, Text = l.Text, TextColor3 = col, Font = l.Font, TextScaled = l.TextScaled, TextSize = l.TextSize,
+                        AnchorPoint = l.AnchorPoint, Position = l.Position, Size = l.Size, TextTransparency = 1, ZIndex = 9, Parent = l.Parent }, { new("UIScale", {}) })
                 end
-                if State.logoAsset then
-                    new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BorderSizePixel = 0, Image = State.logoAsset, ScaleType = Enum.ScaleType.Crop, ZIndex = 7,
-                        Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.45 }) })
-                else -- executor can't load custom images: draw a crystal terminal instead
-                    new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BorderSizePixel = 0, Text = ">_", TextColor3 = WHITE, TextScaled = true,
-                        Font = Enum.Font.Code, ZIndex = 7, Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }), new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.45 }) })
-                end
-                return holder
-            end
-
-            local function finish(fast)
-                if TL.id ~= runId then return end
-                TL.on, TL.id, TL.stop = false, nil, nil
-                shaking = shaking + 1
-                Gui.Enabled = guiWas
-                for n, was in pairs(coreWas) do pcall(function() TStarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], was) end) end
-                if cam then pcall(function() tw(cam, 0.6, { FieldOfView = fov0 }, EQ.Sine) end) end
-                clear()
-                stage.Position, stage.Rotation = UDim2.new(), 0
-                local d = fast and 0.3 or 0.8
-                tw(back, d, { BackgroundTransparency = 1 }, EQ.Sine)
-                tw(cover, d, { BackgroundTransparency = 1 }, EQ.Sine)
-                tw(top, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
-                tw(bot, d, { Size = UDim2.new(1, 0, 0, 0) }, EQ.Quint, ED.InOut)
-                tw(hint, 0.2, { TextTransparency = 1 })
-                task.delay(d + 0.15, function() sg:Destroy() end)
-                if not fast then task.delay(0.4, function() notify("Headless Hub", "Trailer finished. Run !trailer to watch it again.", 3) end) end
-            end
-            TL.stop = finish
-            hideOthers()
-            local MAXD = math.max(W, H)
-            local ic -- the big icon in scene 2
-
-            -- SCENE 1 (0.0 - 4.6): cold open. Black, letterbox slides in, two quiet lines, a heartbeat that speeds up
-            backTo(0, 0.8)
-            at(0.2, function() tw(top, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut) tw(bot, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut) end)
-            at(0.9, function() tw(hint, 0.5, { TextTransparency = 0.4 }) end)
-            at(5.8, function() tw(hint, 0.6, { TextTransparency = 1 }) end)
-            local l1, l2
-            at(0.9, function() l1 = txt("EVERY GAME HAS RULES.", 26, { Font = Enum.Font.Code }) fadeIn(l1, 0.1, 0.8) end)
-            at(2.3, function() if l1 then tw(l1, 0.4, { TextTransparency = 1 }) end end)
-            at(2.8, function() l2 = txt("SOMEONE HAS TO BREAK THEM.", 26, { Font = Enum.Font.Code }) fadeIn(l2, 0.1, 0.8) end)
-            at(4.2, function() if l2 then tw(l2, 0.3, { TextTransparency = 1 }) end end)
-            for _, hb in ipairs({ { 1.3, 0.4 }, { 2.3, 0.5 }, { 3.1, 0.6 }, { 3.7, 0.7 }, { 4.15, 0.8 } }) do at(hb[1], function() heart(hb[2]) end) end
-
-            -- SCENE 2 (4.6 - 9.2): a tiny glowing dot becomes the crystal icon, swells, then explodes to fill the whole screen
-            at(4.6, function()
-                clear()
-                ic = mkIcon(stage, 6)
-                tw(ic, 3.0, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quad, ED.In)
-                riser(3.0, 0.5, 0.12, 0.5, 1.4, 0.8, 1.9)
-            end)
-            at(5.3, function() ring(120 * S, 1.1, 2) end)
-            at(6.0, function() ring(170 * S, 1.1, 2) end)
-            at(6.6, function() ring(230 * S, 1.0, 3) end)
-            at(7.1, function() ring(300 * S, 0.9, 3) end)
-            at(7.6, function() -- the expansion: exponential growth until the icon covers the screen
-                if ic then tw(ic, 1.6, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end
-                riser(1.6, 0.1, 0.035, 1.4, 2.4, 2.0, 3.2)
-                fov(-14, 1.6, EQ.Quad)
-            end)
-            for _, sk in ipairs({ { 7.7, 3 }, { 8.1, 5 }, { 8.45, 7 }, { 8.75, 10 }, { 8.95, 14 } }) do at(sk[1], function() shake(sk[2], 0.25) end) end
-
-            -- SCENE 3 (9.2 - 12.9): impact, shockwave, then the two kinetic title cards
-            at(9.2, function()
-                clear()
-                ic = nil
-                fovPunch(12)
-                flash(1, 0.9)
-                hit(3)
-                shake(40, 0.6)
-                ring(MAXD * 1.8, 1.0, 6)
-            end)
-            at(9.32, function() ring(MAXD * 1.4, 0.9, 4) end)
-            at(9.46, function() ring(MAXD * 1.0, 0.8, 3) end)
-            local ts1, ts2
-            at(9.35, function() local t1 = txt("ONE HUB.", 170, { Position = UDim2.fromScale(0.5, 0.4) }) glowy(t1) ts1 = slam(t1, 2.2, 0.3) whoosh(0.9) end)
-            at(10.75, function()
-                local t2 = txt("ZERO LIMITS.", 170, { Position = UDim2.fromScale(0.5, 0.6) })
-                glowy(t2)
-                ts2 = slam(t2, 2.2, 0.3)
-                hit(2)
-                shake(24, 0.4)
-                flash(0.35, 0.4)
-            end)
-            at(11.0, function()
-                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
-                    BorderSizePixel = 0, ZIndex = 9, Parent = stage })
-                tw(ln, 0.8, { Size = UDim2.fromOffset(math.min(W * 0.5, 700 * S), 2) }, EQ.Quint)
-                if ts1 then tw(ts1, 1.8, { Scale = 1.07 }, EQ.Sine) end
-                if ts2 then tw(ts2, 1.8, { Scale = 1.07 }, EQ.Sine) end
-            end)
-            at(12.9, function() clear() hit(1) end) -- hard cut to black
-
-            -- SCENE 4 (13.2 - 17.7): fast cuts of feature names. Cuts get faster; the camera pushes in; the last cards strobe
-            local FEATS = {
-                { "FLY", "Smooth flight at any speed" }, { "ESP", "See every player through walls" }, { "AIMBOT", "Locked on" }, { "FREECAM", "Cinematic camera control" },
-                { "SHADERS", "A full visual overhaul" }, { "NOCLIP", "Walk through anything" }, { "MUSIC", "A built in player" }, { "TROLL", "Chaos on demand" },
-            }
-            local STARTS = { 13.2, 14.0, 14.75, 15.4, 15.95, 16.45, 16.85, 17.2 }
-            at(13.1, function() backTo(0.38, 0.2) fov(-16, 4.6, EQ.Quad) end)
-            for i, f in ipairs(FEATS) do
-                at(STARTS[i], function()
-                    clear()
-                    hit(1)
-                    shake(4 + i * 2, 0.2)
-                    flash(0.1 + i * 0.03, 0.2)
-                    local l = txt(f[1], 150, { Position = UDim2.fromScale(0.5, 0.46) })
-                    glowy(l)
-                    slam(l, i % 2 == 1 and 1.6 or 0.6, 0.2)
-                    local s = txt(f[2], 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 105 * S) })
-                    fadeIn(s, 0, 0.25)
-                    txt(("%02d / %02d"):format(i, #FEATS), 16, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0, BH + 30 * S) })
-                    if i >= 6 then whoosh(1 + (i - 6) * 0.2) flash(0.5, 0.14) end
-                end)
-            end
-
-            -- SCENE 5 (17.7 - 20.1): the big number, counted up live from the real command list
-            at(17.7, function()
-                clear()
-                backTo(0.15, 0.2)
-                fov(-4, 0.5)
-                hit(2)
-                flash(0.4, 0.3)
-                local N = math.max(10, math.floor(#Commands / 10) * 10)
-                local num = txt("0", 230, { Position = UDim2.fromScale(0.5, 0.44) })
-                glowy(num)
-                local sb = txt("COMMANDS.  AND COUNTING.", 28, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.44, 150 * S) })
-                fadeIn(sb, 0, 0.5)
-                task.spawn(function()
-                    local steps = 26
-                    for k = 1, steps do
-                        if not alive() or not num.Parent then return end
-                        local e = 1 - (1 - k / steps) ^ 3
-                        num.Text = tostring(math.floor(N * e))
-                        if k % 2 == 0 then sfx(TICK, 0.5, 0.8 + e * 1.2) end
-                        task.wait(0.045)
+                local h = { burstUntil = 0 }
+                function h.fire(d) h.burstUntil = tick() - T0 + (d or 0.14) end
+                local nextB = tick() - T0 + rnd(0.5, 1.2)
+                addAnim(function(t)
+                    if not l.Parent then for _, g in ipairs(ghosts) do g:Destroy() end return true end
+                    if t > nextB then h.burstUntil = t + rnd(0.07, 0.16) nextB = t + rnd(0.5, 1.6) / (rate or 1) end
+                    local on = t < h.burstUntil
+                    local us = l:FindFirstChildOfClass("UIScale")
+                    for i, g in ipairs(ghosts) do
+                        if on then
+                            g.Text, g.Size, g.Rotation = l.Text, l.Size, l.Rotation
+                            local p = l.Position
+                            g.Position = UDim2.new(p.X.Scale, p.X.Offset + rnd(4, 13) * S * (i == 1 and -1 or 1), p.Y.Scale, p.Y.Offset + rnd(-3, 3))
+                            g.TextTransparency = 0.45
+                            local gs = g:FindFirstChildOfClass("UIScale")
+                            if gs then gs.Scale = us and us.Scale or 1 end
+                        else
+                            g.TextTransparency = 1
+                        end
                     end
-                    if not num.Parent then return end
-                    num.Text = N .. "+"
-                    hit(2)
-                    shake(14, 0.3)
-                    flash(0.3, 0.3)
+                    l.Rotation = on and rnd(-1.4, 1.4) or 0
                 end)
-            end)
-
-            -- SCENE 6 (20.2 - 23.6): three slower cards, wipe in with a soft zoom
-            local EXTRAS = { { "LIVE NAMETAGS", "See who else runs the hub" }, { "CRYSTAL GLASS UI", "Black and white. Built for clips." }, { "COMMAND PALETTE", "Press ; and type anything" } }
-            local ESTARTS = { 20.2, 21.35, 22.5 }
-            at(20.1, function() backTo(0.3, 0.2) fov(-10, 3.4, EQ.Sine) end)
-            for i, f in ipairs(EXTRAS) do
-                at(ESTARTS[i], function()
-                    clear()
-                    hit(1)
-                    whoosh(0.8)
-                    local l = txt(f[1], 120, { Position = UDim2.fromScale(0.5, 0.46) })
-                    glowy(l)
-                    slam(l, 1.3, 0.5)
-                    local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.46, 78 * S), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
-                        BorderSizePixel = 0, ZIndex = 9, Parent = stage })
-                    tw(ln, 0.7, { Size = UDim2.fromOffset(math.min(W * 0.3, 360 * S), 2) }, EQ.Quint)
-                    local s = txt(f[2], 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 112 * S) })
-                    fadeIn(s, 0, 0.4)
+                return h
+            end
+            local function decode(l, final, dur) -- text types itself out through random glyphs
+                task.spawn(function()
+                    local n = #final
+                    local steps = math.max(6, math.floor(dur / 0.03))
+                    for k = 1, steps do
+                        if not alive() or not l.Parent then return end
+                        local shown = math.floor(n * k / steps)
+                        local tail = {}
+                        for i = shown + 1, math.min(n, shown + 3) do tail[#tail + 1] = final:sub(i, i) == " " and " " or glyph() end
+                        l.Text = final:sub(1, shown) .. table.concat(tail)
+                        task.wait(0.03)
+                    end
+                    if l.Parent then l.Text = final end
                 end)
             end
-
-            -- SCENE 7 (23.6 - 27.0): darkness, one deep thud, a line of text, a long riser into the finale
-            at(23.6, function() clear() backTo(0, 0.25) fov(0, 0.7) end)
-            at(24.0, function() sfx(TICK, 2.6, 0.22) end)
-            at(24.6, function() riser(2.4, 0.4, 0.05, 0.4, 1.6, 0.7, 2.4) end)
-            local l3
-            at(24.7, function() l3 = txt("THE WAIT IS OVER.", 28, { Font = Enum.Font.Code }) fadeIn(l3, 0.05, 0.7) end)
-            at(26.5, function() if l3 then tw(l3, 0.3, { TextTransparency = 1 }) end end)
-            for _, hb in ipairs({ { 25.1, 0.5 }, { 25.8, 0.6 }, { 26.3, 0.7 }, { 26.65, 0.8 } }) do at(hb[1], function() heart(hb[2]) end) end
-
-            -- SCENE 8 (27.0 - 34.6): the icon slams back in with a shockwave, HEADLESS HUB letters hit one by one, tagline, fade to black
-            local TS = math.clamp(math.floor(96 * S), 30, 100)
-            local IP = UDim2.fromScale(0.5, 0.33)
-            at(27.0, function()
-                clear()
-                flash(1, 1.0)
-                hit(3)
-                shake(36, 0.7)
-                ring(MAXD * 1.6, 1.1, 6, IP)
-                local h = mkIcon(stage, 280 * S, IP)
-                tw(h, 0.55, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quint, ED.Out)
-            end)
-            at(27.14, function() ring(MAXD * 1.2, 1.0, 4, IP) end)
-            at(27.3, function() ring(MAXD * 0.8, 0.9, 3, IP) end)
-            at(27.2, function()
-                local row = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.new(1, 0, 0, TS * 1.3), BackgroundTransparency = 1, ZIndex = 10, Parent = stage },
+            local function bgWord(word, y, hFrac, dir, dur, tr) -- giant faint word drifting across the background
+                local l = new("TextLabel", { BackgroundTransparency = 1, Text = word, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextScaled = true, TextTransparency = tr or 0.92,
+                    AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -dir * W * 0.12, y, 0), Size = UDim2.fromOffset(W * 1.25, math.floor(H * hFrac)), ZIndex = 4, Parent = stage })
+                tw(l, dur, { Position = UDim2.new(0.5, dir * W * 0.12, y, 0) }, EQ.Linear)
+                return l
+            end
+            local function letters(word, pos, size, o) -- one big label per letter: scramble, then punch in with random spin and scale
+                o = o or {}
+                local TS = math.clamp(math.floor(size * S), 24, 100)
+                local row = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = UDim2.new(1, 0, 0, TS * 1.3), BackgroundTransparency = 1, ZIndex = 10, Parent = stage },
                     { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center,
                         Padding = UDim.new(0, math.floor(6 * S)), SortOrder = Enum.SortOrder.LayoutOrder }) })
-                local word = "HEADLESS HUB"
+                local list = {}
                 for i = 1, #word do
                     local ch = word:sub(i, i)
                     if ch == " " then
@@ -14659,50 +14764,546 @@ end
                     else
                         local lt = new("TextLabel", { Text = ch, Font = Enum.Font.GothamBlack, TextSize = TS, TextColor3 = WHITE, TextTransparency = 1, BackgroundTransparency = 1,
                             AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = i, ZIndex = 10, Parent = row })
-                        local us = new("UIScale", { Scale = 2.6, Parent = lt })
+                        local us = new("UIScale", { Scale = o.from or 2.8, Parent = lt })
                         local gs = glowy(lt)
                         gs.Transparency = 1
-                        task.delay((i - 1) * 0.055, function()
+                        lt.Rotation = rnd(-(o.rot or 28), o.rot or 28)
+                        list[#list + 1] = { l = lt, us = us, i = i, ready = false }
+                        local rec = list[#list]
+                        task.delay((i - 1) * (o.stagger or 0.05), function()
                             if not alive() or not lt.Parent then return end
                             tw(gs, 0.2, { Transparency = 0.78 })
                             tw(us, 0.32, { Scale = 1 }, EQ.Quint, ED.Out)
-                            tw(lt, 0.15, { TextTransparency = 0 })
-                            sfx(TICK, 0.9, 0.7 + i * 0.05)
+                            tw(lt, 0.32, { Rotation = 0 }, EQ.Quint, ED.Out)
+                            tw(lt, 0.12, { TextTransparency = 0 })
+                            tick1(0.8, 0.7 + i * 0.05)
+                            for _ = 1, 3 do lt.Text = glyph() task.wait(0.035) if not lt.Parent then return end end
+                            lt.Text = ch
+                            rec.ready = true
                         end)
                     end
                 end
+                if o.wave or o.glitch then
+                    local nextG = 0
+                    addAnim(function(t)
+                        if not row.Parent then return true end
+                        local gOn = o.glitch and t > nextG and t < nextG + 0.12
+                        if o.glitch and t > nextG + 0.12 then nextG = t + rnd(1, 2.2) end
+                        for k, r in ipairs(list) do
+                            if r.ready then
+                                if gOn and math.random() < 0.35 then
+                                    r.l.TextColor3 = math.random() < 0.5 and RED or CYAN
+                                    r.l.Rotation = rnd(-7, 7)
+                                else
+                                    r.l.TextColor3 = WHITE
+                                    r.l.Rotation = o.wave and math.sin(t * 3 + k * 0.6) * o.wave or 0
+                                end
+                            end
+                        end
+                    end)
+                end
+                return row, list, TS
+            end
+            local function ring(endSize, dur, thick, pos) -- shockwave ring
+                local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or C, Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5, Parent = stage },
+                    { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = thick or 4, Transparency = 0.1 }) })
+                local st = r:FindFirstChildOfClass("UIStroke")
+                tw(r, dur, { Size = UDim2.fromOffset(endSize, endSize) }, EQ.Quint, ED.Out)
+                tw(st, dur, { Thickness = 0.5, Transparency = 1 }, EQ.Quad, ED.Out)
+                Debris:AddItem(r, dur + 0.1)
+            end
+            local function burst(n, pos, dist, dur) -- debris / sparks flying out from pos
+                pos = pos or C
+                for _ = 1, n do
+                    local a, d, sz = math.random() * math.pi * 2, rnd(0.35, 1) * dist, math.random(2, 5) * S
+                    local p = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = UDim2.fromOffset(sz, sz), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 7, Rotation = math.random(0, 90), Parent = stage })
+                    tw(p, dur * rnd(0.7, 1.2), { Position = UDim2.new(pos.X.Scale, pos.X.Offset + math.cos(a) * d, pos.Y.Scale, pos.Y.Offset + math.sin(a) * d), BackgroundTransparency = 1 }, EQ.Quint, ED.Out)
+                    Debris:AddItem(p, dur * 1.4)
+                end
+            end
+            local function streaks(n, dur, len) -- warp-speed lines racing outward from the centre
+                for _ = 1, n do
+                    local a = math.random() * math.pi * 2
+                    local dx, dy = math.cos(a), math.sin(a)
+                    local d0, d1 = rnd(0.06, 0.2) * MAXD, rnd(0.7, 1.1) * MAXD
+                    local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, dx * d0, 0.5, dy * d0), Size = UDim2.fromOffset(2, 6), BackgroundColor3 = WHITE,
+                        BackgroundTransparency = 0.35, BorderSizePixel = 0, Rotation = math.deg(math.atan2(-dx, dy)), ZIndex = 4, Parent = bgNear })
+                    tw(f, dur, { Position = UDim2.new(0.5, dx * d1, 0.5, dy * d1), Size = UDim2.fromOffset(2, len * S * rnd(0.6, 1.4)), BackgroundTransparency = 1 }, EQ.Quad, ED.In)
+                    Debris:AddItem(f, dur + 0.1)
+                end
+            end
+            local function wipe(dir) -- bright bar sweeping across the screen
+                local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(dir > 0 and -0.2 or 1.2, 0, 0.5, 0), Size = UDim2.new(0.16, 0, 1.2, 0), BackgroundColor3 = WHITE,
+                    BackgroundTransparency = 0.5, BorderSizePixel = 0, Rotation = 8 * dir, ZIndex = 45, Parent = sg })
+                tw(f, 0.45, { Position = UDim2.new(dir > 0 and 1.2 or -0.2, 0, 0.5, 0), BackgroundTransparency = 0.9 }, EQ.Quad, ED.InOut)
+                Debris:AddItem(f, 0.6)
+            end
+            local function mkIcon(parent, size, pos) -- the crystal terminal icon, fully animated. Returns shell (tween its Size / Position) and ctl (live-tunable animation values)
+                local shell = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or C, Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Parent = parent })
+                local body = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Parent = shell })
+                local us = new("UIScale", { Parent = body })
+                for i, a in ipairs({ 0.93, 0.88 }) do
+                    new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(1.9 - i * 0.4, 1.9 - i * 0.4), BackgroundColor3 = WHITE, BackgroundTransparency = a, BorderSizePixel = 0, ZIndex = 5,
+                        Parent = body }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                end
+                local function face(col, tr, z)
+                    local kids = { new("UICorner", { CornerRadius = UDim.new(0.22, 0) }) }
+                    if not col then kids[2] = new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.45 }) end
+                    if State.logoAsset then
+                        return new("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BackgroundTransparency = col and 1 or 0, BorderSizePixel = 0, Image = State.logoAsset,
+                            ImageColor3 = col or WHITE, ImageTransparency = tr, ScaleType = Enum.ScaleType.Crop, ZIndex = z, Parent = body }, kids)
+                    end
+                    return new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 8, 11), BackgroundTransparency = col and 1 or 0, BorderSizePixel = 0, Text = ">_", TextColor3 = col or WHITE,
+                        TextTransparency = tr, TextScaled = true, Font = Enum.Font.Code, ZIndex = z, Parent = body }, kids)
+                end
+                local base = face(nil, 0, 7)
+                local gR, gC = face(RED, 1, 8), face(CYAN, 1, 8)
+                local function arcRing(scale, th, tr)
+                    local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(scale, scale), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5, Parent = body },
+                        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                    local st = new("UIStroke", { Color = WHITE, Thickness = th, Transparency = tr, Parent = r })
+                    local gr = new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.3), NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(1, 1) }), Parent = st })
+                    return r, gr
+                end
+                local r1, g1 = arcRing(1.4, 2, 0.1)
+                local r2, g2 = arcRing(1.75, 1.5, 0.5)
+                local dots = {}
+                for i = 1, 7 do
+                    dots[i] = { f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(0, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 6, Parent = shell },
+                        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }), r = rnd(0.85, 1.25), sp = rnd(0.8, 2.0) * (i % 2 == 0 and 1 or -1), a = rnd(0, 6.28), tilt = rnd(0.25, 0.6), sz = math.random(3, 7) }
+                end
+                local ctl = { spin = 0, kick = 0, sway = 0, float = 0, par = 0, pulse = 0, scale = 1, glitch = false, orbit = false, ringSpin = 0, ang = 0 }
+                function ctl.whip(deg) ctl.kick = (deg or 700) * 3 end
+                local gUntil, gNext = 0, 0
+                local seed = math.random() * 10
+                function ctl.glitchNow(d) gUntil = tick() - T0 + (d or 0.16) end
+                addAnim(function(t, dt)
+                    if not shell.Parent then return true end
+                    local ph = t + seed
+                    local sz = shell.AbsoluteSize.X
+                    ctl.ang = (ctl.ang + (ctl.spin + ctl.kick) * dt) % 360
+                    ctl.kick = ctl.kick * math.exp(-dt * 3)
+                    local jx, jy, on = 0, 0, false
+                    if ctl.glitch and t > gNext then gUntil = t + rnd(0.08, 0.18) gNext = t + rnd(0.5, 1.4) end
+                    if t < gUntil then
+                        on = true
+                        jx, jy = rnd(-1, 1) * 0.05 * sz, rnd(-1, 1) * 0.03 * sz
+                        local o = rnd(0.03, 0.07) * sz
+                        gR.Position, gC.Position = UDim2.fromOffset(-o, rnd(-3, 3)), UDim2.fromOffset(o, rnd(-3, 3))
+                    end
+                    if gR:IsA("ImageLabel") then gR.ImageTransparency, gC.ImageTransparency = on and 0.55 or 1, on and 0.55 or 1
+                    else gR.TextTransparency, gC.TextTransparency = on and 0.55 or 1, on and 0.55 or 1 end
+                    body.Position = UDim2.new(0.5, math.sin(ph * 1.1) * ctl.float * 0.6 + jx - mx * ctl.par, 0.5, math.sin(ph * 1.7) * ctl.float + jy - my * ctl.par)
+                    body.Rotation = ctl.ang + math.sin(ph * 0.9) * ctl.sway
+                    us.Scale = ctl.scale * (1 + bp * ctl.pulse)
+                    g1.Rotation = (ph * 70 * ctl.ringSpin) % 360
+                    g2.Rotation = (-ph * 45 * ctl.ringSpin) % 360
+                    r1.Visible, r2.Visible = ctl.ringSpin ~= 0, ctl.ringSpin ~= 0
+                    for _, d in ipairs(dots) do
+                        if ctl.orbit then
+                            d.a = d.a + d.sp * dt
+                            local R = sz * 0.5 * d.r * 1.35
+                            local x, y = math.cos(d.a) * R, math.sin(d.a) * R * d.tilt
+                            local depth = math.sin(d.a) -- front half is bigger and in front
+                            local px = math.max(2, math.floor(d.sz * S * (1 + depth * 0.4)))
+                            d.f.Size = UDim2.fromOffset(px, px)
+                            d.f.Position = UDim2.new(0.5, x - mx * ctl.par * 1.4, 0.5, y - my * ctl.par * 1.4)
+                            d.f.ZIndex = depth > 0 and 8 or 4
+                            d.f.BackgroundTransparency = 0.15 + (1 - (depth + 1) / 2) * 0.5
+                        else
+                            d.f.Size = UDim2.fromOffset(0, 0)
+                        end
+                    end
+                end)
+                return shell, ctl
+            end
+
+            ---------------------------------------------------------------- persistent layers: vignette, particles, HUD, per-frame engine
+            for _, v in ipairs({ { 0, 0, 1, 0.3, 90 }, { 0, 0.7, 1, 0.3, 270 }, { 0, 0, 0.18, 1, 0 }, { 0.82, 0, 0.18, 1, 180 } }) do
+                new("Frame", { Position = UDim2.fromScale(v[1], v[2]), Size = UDim2.fromScale(v[3], v[4]), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = vig },
+                    { new("UIGradient", { Rotation = v[5], Transparency = NumberSequence.new(0.35, 1) }) })
+            end
+            local function field(parent, n, vmin, vmax, smin, smax, tr) -- parallax particle layer (faster particles are bigger and nearer); stretches into streaks while warpV is high
+                local list = {}
+                for i = 1, n do
+                    local s = math.floor(rnd(smin, smax) * S + 0.5)
+                    list[i] = { x = math.random() * W, y = math.random() * H, v = rnd(vmin, vmax), s = math.max(1, s), ph = rnd(0, 6),
+                        f = new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = rnd(tr, tr + 0.2), BorderSizePixel = 0, Size = UDim2.fromOffset(math.max(1, s), math.max(1, s)), Parent = parent }) }
+                end
+                addAnim(function(t, dt)
+                    local wv = warpV.Value
+                    for _, p in ipairs(list) do
+                        p.y = p.y - p.v * S * wv * dt
+                        p.x = p.x + math.sin(t * 0.7 + p.ph) * dt * 8
+                        if p.y < -80 then p.y, p.x = H + 20, math.random() * W end
+                        p.f.Position = UDim2.fromOffset(p.x, p.y)
+                        p.f.Size = UDim2.fromOffset(p.s, p.s + math.floor(math.max(0, wv - 1) * p.v * 0.09))
+                    end
+                end)
+            end
+            field(bgFar, 16, 12, 28, 1, 2, 0.55)
+            field(bgNear, 12, 40, 90, 2, 4, 0.35)
+            local function hudText(text, anchorX, pos, size)
+                return new("TextLabel", { BackgroundTransparency = 1, Text = text, Font = Enum.Font.Code, TextSize = math.clamp(math.floor(size * S), 10, 20), TextColor3 = WHITE, TextTransparency = 1, AnchorPoint = Vector2.new(anchorX, 0.5),
+                    Position = pos, Size = UDim2.fromOffset(W * 0.4, 20), TextXAlignment = anchorX == 0 and Enum.TextXAlignment.Left or (anchorX == 1 and Enum.TextXAlignment.Right or Enum.TextXAlignment.Center), ZIndex = 56, Parent = hud })
+            end
+            local hl1 = hudText("HEADLESS HUB  ·  OFFICIAL TRAILER", 0, UDim2.new(0, 28, 0, BH * 0.5), 13)
+            local hl2 = hudText("00:00:00", 1, UDim2.new(1, -28, 0, BH * 0.5), 13)
+            local hl3 = hudText("CRYSTAL EDITION  ·  v15", 0, UDim2.new(0, 28, 1, -BH * 0.5), 12)
+            local hl4 = hudText(TL.locked and "NOW PLAYING" or "ESC OR CLICK TO SKIP", 1, UDim2.new(1, -28, 1, -BH * 0.5), 12)
+            local recDot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0, BH * 0.5), Size = UDim2.fromOffset(math.floor(8 * S), math.floor(8 * S)), BackgroundColor3 = RED, BackgroundTransparency = 1,
+                BorderSizePixel = 0, ZIndex = 56, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+            local function corner(ax, ay)
+                local len, th, ix, iy = math.floor(30 * S), 2, 20, BH + 16
+                local px, py = ax == 0 and ix or W - ix, ay == 0 and iy or H - iy
+                for k = 1, 2 do
+                    local f = new("Frame", { AnchorPoint = Vector2.new(ax, ay), Position = UDim2.fromOffset(px, py), Size = k == 1 and UDim2.fromOffset(len, th) or UDim2.fromOffset(th, len), BackgroundColor3 = WHITE, BackgroundTransparency = 1,
+                        BorderSizePixel = 0, ZIndex = 56, Parent = hud })
+                    tw(f, 0.8, { BackgroundTransparency = 0.55 }, EQ.Sine)
+                end
+            end
+            local prog = new("Frame", { Size = UDim2.new(0, 0, 0, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 61, Parent = bot })
+
+            local lastTc = -1
+            local function frame(dt) -- one RenderStepped for everything animated (disconnected in finish)
+                if not alive() then return end
+                local t = tick() - T0
+                local okM, m = pcall(function() return UIS:GetMouseLocation() end)
+                if okM and m then
+                    mx = mx + (math.clamp(m.X / W - 0.5, -0.5, 0.5) - mx) * math.min(1, dt * 4)
+                    my = my + (math.clamp(m.Y / H - 0.5, -0.5, 0.5) - my) * math.min(1, dt * 4)
+                end
+                if beatOn and t >= nextBeat then nextBeat = t + 0.5 bp = 1 end
+                bp = bp * math.exp(-dt * 9)
+                if shk > 0.4 then
+                    stage.Position = UDim2.fromOffset(rnd(-shk, shk), rnd(-shk, shk))
+                    stage.Rotation = rnd(-1, 1) * shk * 0.04
+                    shk = shk * math.exp(-dt * 7)
+                elseif shk > 0 then
+                    shk = 0
+                    stage.Position, stage.Rotation = UDim2.new(), 0
+                end
+                bgFar.Position = UDim2.fromOffset(-mx * 12, -my * 12)
+                bgNear.Position = UDim2.fromOffset(-mx * 30, -my * 30)
+                recDot.BackgroundTransparency = (t % 1.2) < 0.7 and 0.05 or 1
+                local tcs = math.floor(t * 12)
+                if tcs ~= lastTc then
+                    lastTc = tcs
+                    hl2.Text = ("%02d:%02d:%02d"):format(math.floor(t / 60), math.floor(t % 60), math.floor((t % 1) * 24))
+                end
+                for i = #anims, 1, -1 do
+                    local ok, rm = pcall(anims[i], t, dt)
+                    if not ok or rm then table.remove(anims, i) end
+                end
+            end
+            conn = RunService.RenderStepped:Connect(frame)
+            pcall(function() RunService:UnbindFromRenderStep(CAMN) end)
+            RunService:BindToRenderStep(CAMN, Enum.RenderPriority.Camera.Value + 1, function(dt) -- camera work: FOV breathing / punches, screen-shake and dutch roll on top of the game camera
+                if not alive() or not cam then return end
+                camKick = camKick * math.exp(-dt * 4.5)
+                local t = tick() - T0
+                cam.FieldOfView = math.clamp(fov0 + fovV.Value - camKick + math.sin(t * 1.4) * 0.7, 25, 105)
+                if cam.CameraType ~= Enum.CameraType.Scriptable and (shk > 0.5 or math.abs(rollV.Value) > 0.02) then -- a Scriptable camera is left alone (our offset would pile up on it)
+                    local a = shk * 0.0007
+                    cam.CFrame = cam.CFrame * CFrame.Angles(rnd(-a, a), rnd(-a, a), rnd(-a, a) * 1.6 + math.rad(rollV.Value))
+                end
             end)
-            at(27.95, function()
-                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.6, TS * 0.8), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE,
-                    BorderSizePixel = 0, ZIndex = 9, Parent = stage })
+
+            ---------------------------------------------------------------- song: starts quietly a moment after the trailer begins, fades out at the end
+            local function startSong()
+                local s = MUS.snd
+                if not s then return end
+                pcall(function()
+                    s.Volume = 0
+                    if G.music then s.SoundGroup = G.music end
+                    s.TimePosition = 0
+                    s:Play()
+                    tw(s, 2.6, { Volume = SONG_VOL }, EQ.Sine)
+                end)
+            end
+            at(0.4, function()
+                if MUS.state == "idle" then musicPrefetch() end
+                if MUS.state == "ready" then startSong() return end
+                task.spawn(function() -- still downloading: wait up to 18 s, then join in (the song just starts later)
+                    while alive() and MUS.state ~= "ready" and MUS.state ~= "failed" and tick() - T0 < 18 do task.wait(0.25) end
+                    if alive() and MUS.state == "ready" then startSong() end
+                end)
+            end)
+            at(DUR - 3.2, function() pcall(function() if MUS.snd then tw(MUS.snd, 2.8, { Volume = 0 }, EQ.Sine) end end) end)
+
+            ---------------------------------------------------------------- SCENE 1 (0.0 - 4.9): cold open. Black, letterbox + HUD fade in, a sub drone, two lines that decode themselves, a heartbeat that speeds up
+            backTo(0, 0.8)
+            at(0.2, function()
+                tw(top, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut)
+                tw(bot, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut)
+                tw(prog, DUR - 0.2, { Size = UDim2.new(1, 0, 0, 2) }, EQ.Linear)
+            end)
+            at(0.9, function()
+                for _, h in ipairs({ hl1, hl2, hl3, hl4 }) do tw(h, 0.7, { TextTransparency = 0.35 }, EQ.Sine) end
+                corner(0, 0) corner(1, 0) corner(0, 1) corner(1, 1)
+            end)
+            at(0.3, function() drone(4.6, 0.8, 0.22, 0.36) end)
+            local l1, l2
+            at(0.9, function() l1 = txt("", 26, { Font = Enum.Font.Code }) decode(l1, "EVERY GAME HAS RULES.", 1.1) end)
+            at(2.5, function() if l1 then tw(l1, 0.4, { TextTransparency = 1 }) end end)
+            at(2.8, function() l2 = txt("", 26, { Font = Enum.Font.Code }) decode(l2, "SOMEONE HAS TO BREAK THEM.", 1.1) end)
+            at(3.95, function() if l2 then local h = glitchy(l2, 3) h.fire(0.4) shake(8) glitchSfx() end end)
+            for _, hb in ipairs({ { 1.3, 0.4 }, { 2.3, 0.5 }, { 3.1, 0.6 }, { 3.7, 0.7 }, { 4.15, 0.85 } }) do at(hb[1], function() heart(hb[2]) fovPunch(1.2) end) end
+            at(4.55, function() flash(0.5, 0.25) glitchSfx() shake(14) end)
+
+            ---------------------------------------------------------------- SCENE 2 (5.0 - 9.2): a dot becomes the crystal icon: floats, spins up, glitches, orbit rings and dots appear, warp lines race past, then it explodes to fill the screen
+            local ic, ictl, st
+            at(5.0, function()
+                clear()
+                beatOn, nextBeat = true, tick() - T0
+                ic, ictl = mkIcon(stage, 6, C)
+                ictl.float, ictl.sway, ictl.par, ictl.pulse, ictl.glitch, ictl.orbit, ictl.ringSpin = 3, 4, 14, 0.07, true, true, 1
+                tw(ic, 3.2, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quad, ED.In)
+                ramp(ictl, "spin", 420, 3.4)
+                tw(warpV, 4.4, { Value = 16 }, EQ.Quad, ED.In)
+                riser(3.2, 0.9)
+                drone(4.0, 0.7, 0.3, 0.5)
+                st = txt("", 20, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, 115 * S) })
+                decode(st, "INITIALIZING", 0.5)
+                fov(-5, 3, EQ.Quad)
+            end)
+            for _, s2 in ipairs({ { 6.3, "REMOVING LIMITERS" }, { 7.4, "LIMITERS OFF" } }) do at(s2[1], function() if st then decode(st, s2[2], 0.5) glitchSfx() if ictl then ictl.glitchNow(0.25) end end end) end
+            at(5.5, function() ring(130 * S, 1.1, 2) boom(1) end)
+            at(6.1, function() ring(180 * S, 1.1, 2) streaks(8, 0.7, 120) end)
+            at(6.7, function() ring(240 * S, 1.0, 3) boom(1) streaks(10, 0.6, 160) end)
+            at(7.2, function() ring(310 * S, 0.9, 3) streaks(14, 0.55, 220) end)
+            at(7.6, function() -- the expansion: exponential growth until the icon covers the whole screen
+                if ic then tw(ic, 1.6, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end
+                if ictl then ramp(ictl, "spin", 1100, 1.6) end
+                riser(1.6, 1.4)
+                fov(-16, 1.6, EQ.Quad)
+                if st then st:Destroy() st = nil end
+            end)
+            for _, sk in ipairs({ { 7.7, 3 }, { 8.1, 6 }, { 8.45, 9 }, { 8.75, 13 }, { 8.95, 18 } }) do at(sk[1], function() shake(sk[2]) streaks(10, 0.4, 260) tick1(0.9, 1 + sk[2] * 0.12) end) end
+            for _, k in ipairs({ 8.2, 8.6, 8.85, 9.0, 9.1 }) do at(k, function() flash(0.18, 0.1) end) end
+
+            ---------------------------------------------------------------- SCENE 3 (9.2 - 12.9): impact, shockwaves, three kinetic lines that slam in from different sides, background words drifting, strobe
+            at(9.2, function()
+                clear()
+                ic, ictl = nil, nil
+                fovPunch(16)
+                flash(1, 0.9)
+                boom(3)
+                shake(46)
+                ring(MAXD * 1.8, 1.0, 6)
+                burst(40, C, MAXD * 0.6, 1.1)
+                tw(warpV, 1.6, { Value = 2 }, EQ.Quint, ED.Out)
+                fov(0, 1.2, EQ.Quint)
+            end)
+            at(9.32, function() ring(MAXD * 1.4, 0.9, 4) end)
+            at(9.46, function() ring(MAXD * 1.0, 0.8, 3) end)
+            at(9.4, function() bgWord("NO LIMITS", 0.5, 0.7, 1, 3.6, 0.93) end)
+            for _, ln in ipairs({ { 9.35, "ONE HUB.", 0.27, "left", 2 }, { 10.3, "ZERO LIMITS.", 0.5, "right", 2 }, { 11.25, "NO RULES.", 0.73, "zoom", 3 } }) do
+                at(ln[1], function()
+                    local l = txt(ln[2], 125, { Position = UDim2.fromScale(0.5, ln[3]) })
+                    glowy(l)
+                    enter(l, ln[4], 0.32)
+                    glitchy(l, 1.6)
+                    boom(ln[5])
+                    whoosh(0.9)
+                    shake(10 + ln[5] * 8)
+                    flash(0.3, 0.3)
+                    fovPunch(5)
+                end)
+            end
+            for _, k in ipairs({ 12.0, 12.2, 12.4 }) do at(k, function() flash(0.7, 0.12) boom(1) glitchSfx() shake(22) end) end
+            at(12.9, function() clear() boom(1) end) -- hard cut
+
+            ---------------------------------------------------------------- SCENE 4 (13.2 - 17.6): ten feature words, cuts getting faster. Each slams in from a new direction, camera tilts and punches, last ones strobe
+            local FEATS = {
+                { "FLY", "Smooth flight at any speed" }, { "ESP", "See every player through walls" }, { "AIMBOT", "Locked on" }, { "FREECAM", "Cinematic camera control" },
+                { "SHADERS", "A full visual overhaul" }, { "NOCLIP", "Walk through anything" }, { "MUSIC", "A built in player" }, { "TROLL", "Chaos on demand" },
+                { "CINEMA", "Letterbox any moment" }, { "MATRIX", "Wake up" },
+            }
+            local STARTS = { 13.2, 13.9, 14.5, 15.05, 15.55, 16.0, 16.4, 16.75, 17.05, 17.3 }
+            local ENTRY = { "left", "right", "up", "zoom", "down", "spin", "left", "zin", "right", "up" }
+            beatOn = false
+            at(13.1, function() backTo(0.3, 0.2) fov(-14, 4.6, EQ.Quad) end)
+            for i, f in ipairs(FEATS) do
+                at(STARTS[i], function()
+                    clear()
+                    local span = (STARTS[i + 1] or 17.65) - STARTS[i]
+                    bgWord(f[1], 0.5, 0.8, i % 2 == 0 and 1 or -1, span + 0.4, 0.9)
+                    local l = txt(f[1], 160, { Position = UDim2.fromScale(0.5, 0.46) })
+                    glowy(l)
+                    enter(l, ENTRY[i], 0.22)
+                    glitchy(l, 2)
+                    local s = txt("", 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 105 * S) })
+                    decode(s, f[2], math.min(0.4, span * 0.7))
+                    txt(("%02d / %02d"):format(i, #FEATS), 16, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0, BH + 32 * S) })
+                    boom(1)
+                    tick1(0.8, 1 + i * 0.1)
+                    shake(5 + i * 2)
+                    flash(0.08 + i * 0.03, 0.2)
+                    fovPunch(3 + i * 0.5)
+                    roll(i % 2 == 0 and 2.4 or -2.4, 0.2)
+                    if i % 2 == 1 then whoosh(1 + i * 0.08, 0.35) end
+                    if i >= 6 then flash(0.5, 0.14) glitchSfx() end
+                end)
+            end
+
+            ---------------------------------------------------------------- SCENE 5 (17.65 - 20.2): the big number counted up live from the real command list, ends with a burst
+            at(17.65, function()
+                clear()
+                roll(0, 0.4)
+                backTo(0.15, 0.2)
+                fov(-4, 0.5)
+                boom(2)
+                flash(0.4, 0.3)
+                local N = math.max(10, math.floor(#Commands / 10) * 10)
+                local num = txt("0", 230, { Position = UDim2.fromScale(0.5, 0.44) })
+                glowy(num)
+                glitchy(num, 2)
+                local sb = txt("", 28, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.44, 150 * S) })
+                decode(sb, "COMMANDS.  AND COUNTING.", 0.7)
+                riser(1.3, 0.7)
+                task.spawn(function()
+                    local steps = 28
+                    for k = 1, steps do
+                        if not alive() or not num.Parent then return end
+                        local e = 1 - (1 - k / steps) ^ 3
+                        num.Text = tostring(math.floor(N * e))
+                        if k % 2 == 0 then tick1(0.5, 0.9 + e * 1.4) end
+                        if k % 7 == 0 then shake(4) end
+                        task.wait(0.045)
+                    end
+                    if not num.Parent then return end
+                    num.Text = N .. "+"
+                    boom(2)
+                    shake(18)
+                    flash(0.35, 0.3)
+                    fovPunch(6)
+                    burst(26, UDim2.fromScale(0.5, 0.44), MAXD * 0.45, 0.9)
+                    ring(MAXD * 0.9, 0.8, 4, UDim2.fromScale(0.5, 0.44))
+                end)
+            end)
+
+            ---------------------------------------------------------------- SCENE 6 (20.3 - 24.0): three cards, each with a light sweep, kinetic letters and the animated icon floating above with parallax
+            local EXTRAS = { { "LIVE NAMETAGS", "See who else runs the hub" }, { "CRYSTAL GLASS UI", "Black and white. Built for clips." }, { "COMMAND PALETTE", "Press ; and type anything" } }
+            local ESTARTS = { 20.3, 21.55, 22.8 }
+            at(20.2, function() backTo(0.3, 0.2) fov(-9, 3.6, EQ.Sine) beatOn, nextBeat = true, tick() - T0 end)
+            for i, f in ipairs(EXTRAS) do
+                at(ESTARTS[i], function()
+                    clear()
+                    wipe(i % 2 == 1 and 1 or -1)
+                    boom(1)
+                    whoosh(0.8, 0.5)
+                    roll(i % 2 == 1 and 1.6 or -1.6, 0.5)
+                    bgWord(f[1], 0.5, 0.55, i % 2 == 1 and 1 or -1, 1.6, 0.93)
+                    local mini, mc = mkIcon(stage, 96 * S, UDim2.new(0.5, 0, 0.46, -112 * S))
+                    mc.float, mc.sway, mc.par, mc.pulse, mc.glitch, mc.orbit, mc.ringSpin, mc.spin = 4, 6, 22, 0.1, true, true, 1, 30
+                    mc.whip(540)
+                    letters(f[1], UDim2.fromScale(0.5, 0.46), 84, { stagger = 0.03, wave = 2.2, rot = 14, from = 2 })
+                    local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.46, 78 * S), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 9, Parent = stage })
+                    tw(ln, 0.7, { Size = UDim2.fromOffset(math.min(W * 0.3, 360 * S), 2) }, EQ.Quint)
+                    local s = txt("", 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 112 * S) })
+                    decode(s, f[2], 0.6)
+                    shake(8)
+                    fovPunch(4)
+                end)
+            end
+
+            ---------------------------------------------------------------- SCENE 7 (24.0 - 27.1): darkness, a sub drop, one line, a long riser into the finale
+            at(24.0, function()
+                clear()
+                beatOn = false
+                backTo(0, 0.25)
+                fov(0, 0.7)
+                roll(0, 0.5)
+                boom(2)
+                flash(0.25, 0.4)
+            end)
+            at(24.4, function() drone(2.7, 0.8, 0.2, 0.3) riser(2.6, 1.0) end)
+            local l3
+            at(24.8, function() l3 = txt("", 28, { Font = Enum.Font.Code }) decode(l3, "THE WAIT IS OVER.", 0.9) glitchy(l3, 1.5) end)
+            at(26.5, function() if l3 then tw(l3, 0.3, { TextTransparency = 1 }) end end)
+            for _, hb in ipairs({ { 25.1, 0.5 }, { 25.8, 0.6 }, { 26.3, 0.7 }, { 26.65, 0.85 }, { 26.9, 1.0 } }) do at(hb[1], function() heart(hb[2]) fovPunch(1.5) shake(3) end) end
+
+            ---------------------------------------------------------------- SCENE 8 (27.2 - 36.0): icon slam with shockwaves and a whip-spin, HEADLESS HUB letters hit, tagline, glitch pulses, second hit, fade
+            local TS = math.clamp(math.floor(96 * S), 30, 100)
+            local IP = UDim2.fromScale(0.5, 0.3)
+            at(27.2, function()
+                clear()
+                backTo(0.1, 0.2)
+                beatOn, nextBeat = true, tick() - T0
+                flash(1, 1.0)
+                boom(3)
+                shake(40)
+                fovPunch(14)
+                tw(warpV, 1.8, { Value = 1 }, EQ.Quint, ED.Out)
+                ring(MAXD * 1.6, 1.1, 6, IP)
+                burst(50, IP, MAXD * 0.6, 1.2)
+                streaks(24, 0.9, 260)
+                ic, ictl = mkIcon(stage, 360 * S, IP)
+                ictl.float, ictl.sway, ictl.par, ictl.pulse, ictl.glitch, ictl.orbit, ictl.ringSpin, ictl.spin = 6, 7, 20, 0.09, true, true, 1, 24
+                ictl.whip(900)
+                tw(ic, 0.55, { Size = UDim2.fromOffset(170 * S, 170 * S) }, EQ.Quint, ED.Out)
+            end)
+            at(27.34, function() ring(MAXD * 1.2, 1.0, 4, IP) end)
+            at(27.5, function() ring(MAXD * 0.8, 0.9, 3, IP) end)
+            local ROW
+            at(27.4, function() ROW = letters("HEADLESS HUB", UDim2.fromScale(0.5, 0.6), 96, { stagger = 0.055, wave = 1.5, glitch = true }) end)
+            at(28.15, function()
+                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.6, TS * 0.8), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 9, Parent = stage })
                 tw(ln, 0.9, { Size = UDim2.fromOffset(math.min(W * 0.46, 640 * S), 2) }, EQ.Quint)
-                hit(1)
+                boom(1)
+                shake(8)
             end)
-            at(28.4, function()
-                local tg = txt("ONE HUB.   ZERO LIMITS.", 26, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2) })
-                fadeIn(tg, 0, 0.8)
+            at(28.6, function()
+                local tg = txt("", 26, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2) })
+                decode(tg, "ONE HUB.   ZERO LIMITS.", 0.9)
             end)
-            at(29.1, function()
-                local v = txt("CRYSTAL  EDITION", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S) })
-                fadeIn(v, 0.35, 0.8)
+            at(29.4, function()
+                local v = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S) })
+                decode(v, "CRYSTAL  EDITION", 0.7)
             end)
-            at(30.0, function()
+            at(30.4, function()
                 local go = txt("TYPE  ;  TO BEGIN", 20, { Font = Enum.Font.Code, Position = UDim2.new(0.5, 0, 1, -(BH + 34 * S)) })
-                fadeIn(go, 0.1, 0.6)
+                go.TextTransparency = 1
+                tw(go, 0.6, { TextTransparency = 0.1 }, EQ.Sine)
                 task.delay(0.7, function()
                     if alive() and go.Parent then TweenService:Create(go, TweenInfo.new(0.9, EQ.Sine, ED.InOut, -1, true), { TextTransparency = 0.75 }):Play() end
                 end)
             end)
-            at(33.3, function() tw(cover, 1.3, { BackgroundTransparency = 0 }, EQ.Sine) end)
-            at(34.7, function() finish(false) end)
+            at(31.6, function() -- second hit: the icon whips around again
+                flash(0.35, 0.4)
+                boom(2)
+                shake(18)
+                fovPunch(7)
+                ring(MAXD * 1.0, 0.9, 4, IP)
+                burst(24, IP, MAXD * 0.4, 0.9)
+                if ictl then ictl.whip(720) ictl.glitchNow(0.3) end
+                glitchSfx()
+            end)
+            at(DUR - 2.8, function() tw(cover, 1.5, { BackgroundTransparency = 0 }, EQ.Sine) end)
+            at(DUR, function() finish(false) end)
         end
 
-        addCmd({ name = "trailer", desc = "Plays a 35 second cinematic movie trailer of the hub (letterbox, title cards, hits). Esc or click skips", alias = { "showcase", "demo", "movie" }, run = function()
-            if TL.on then trailerStop(true) return end
-            local ok, e = pcall(trailerPlay)
+        ---------------------------------------------------------------- entry points
+        State.trailerPrefetch = musicPrefetch
+        State.trailerAuto = function() -- called ~10 s after the hub finished loading
+            if ENV.HH_NoAutoTrailer or TL.on or TL.dead then return end
+            if ENV.HH_TrailerLast and os.time() - ENV.HH_TrailerLast < 150 then return end -- the hub was reloaded mid-trailer (or just replayed): do not start it again
+            local ok, e = pcall(trailerPlay, true)
+            if not ok then
+                warn("[Headless Hub] auto trailer failed: " .. tostring(e))
+                if TL.stop then trailerStop(true) else TL.on, TL.locked = false, false end
+            end
+        end
+        addCmd({ name = "trailer", desc = "Replays the 36 second cinematic trailer (it also plays by itself after the hub loads). Esc or click skips a replay", alias = { "showcase", "demo", "movie" }, run = function()
+            if TL.on then
+                if TL.locked then notify("Headless Hub", "The opening trailer can't be skipped. It's almost over.", 3) else trailerStop(true) end
+                return
+            end
+            local ok, e = pcall(trailerPlay, false)
             if not ok then
                 warn("[Headless Hub] trailer failed: " .. tostring(e))
-                if TL.stop then trailerStop(true) else TL.on = false end
+                if TL.stop then trailerStop(true) else TL.on, TL.locked = false, false end
             end
         end })
     end)()
@@ -15205,6 +15806,9 @@ end)
 if Saved.streakNew then task.delay(4, function() notify("🔥 " .. Saved.streak .. "-day streak!", "You've opened Headless Hub " .. Saved.streak .. " days in a row.", 6) end) end
 notify("Headless Hub v15 loaded", "Press " .. Saved.key .. " to hide · ; opens the command palette · try !flex, !matrix, !trailer, !cinema", 7)
 Registry.loaded = true
+-- opening trailer: prefetch the song now, play the trailer ~10 s after the hub finished loading (cannot be skipped; set getgenv().HH_NoAutoTrailer = true before running to turn it off while testing)
+if State.trailerPrefetch then task.spawn(pcall, State.trailerPrefetch) end
+task.delay(10, function() if State.trailerAuto then pcall(State.trailerAuto) end end)
 if Saved.remember ~= false and type(Saved.on) == "table" then
     task.delay(1.2, function()
         local n = 0
