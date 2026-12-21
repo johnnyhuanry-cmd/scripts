@@ -14881,7 +14881,7 @@ end
                 for k, v in pairs(props or {}) do l[k] = v end
                 return l
             end
-            local function glowy(l) return new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.78, Parent = l }) end
+            local function glowy(l) return { Transparency = 1 } end -- v5: no glow
             local function enter(l, kind, t) -- kinetic entrance: left right up down zoom (big to normal) zin (small to normal) spin
                 t = t or 0.3
                 local p = l.Position
@@ -14946,9 +14946,8 @@ end
                         local rec = list[#list]
                         task.delay((i - 1) * (o.stagger or 0.05), function()
                             if not alive() or not lt.Parent then return end
-                            tw(gs, 0.2, { Transparency = 0.78 })
-                            tw(us, 0.32, { Scale = 1 }, EQ.Quint, ED.Out)
-                            tw(lt, 0.32, { Rotation = 0 }, EQ.Quint, ED.Out)
+                            tw(us, 0.3, { Scale = 1 }, EQ.Back, ED.Out)
+                            tw(lt, 0.3, { Rotation = 0 }, EQ.Back, ED.Out)
                             tw(lt, 0.12, { TextTransparency = 0 })
                             keyClick()
                             task.wait(0.1) -- v4: clean reveal, no random-glyph scramble
@@ -15077,7 +15076,7 @@ end
                 local shell = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = pos or C, Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Parent = parent })
                 local body = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Parent = shell })
                 local us = new("UIScale", { Parent = body })
-                for i, a in ipairs({ 0.93, 0.88 }) do
+                for i, a in ipairs({}) do -- v5: no halo discs behind the icon
                     new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromScale(1.9 - i * 0.4, 1.9 - i * 0.4), BackgroundColor3 = WHITE, BackgroundTransparency = a, BorderSizePixel = 0, ZIndex = 5,
                         Parent = body }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
                 end
@@ -15191,9 +15190,7 @@ end
                     end
                 end)
             end
-            field(bgFar, 16, 12, 28, 1, 2, 0.55)
-            field(bgNear, 14, 40, 90, 1, 2, 0.3) -- little white specks only
-            field(bgMid, 18, 25, 55, 1, 2, 0.45) -- white specks drifting upward (middle parallax layer)
+            -- v5: no particle specks, no grid lines
             do -- middle parallax layer: big soft bokeh discs drifting slowly + faint vertical grid lines
                 local discs = {}
                 for i = 1, 0 do -- v4: no floating bokeh balls any more
@@ -15203,7 +15200,7 @@ end
                     discs[i] = { x = math.random() * W, y = math.random() * H, v = rnd(6, 16), d = d, ph = rnd(0, 6), f = f }
                 end
                 local lines = {}
-                for i = 1, 9 do
+                for i = 1, 0 do
                     lines[i] = { x = (i - 1) / 9 * W, f = new("Frame", { Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.92, BorderSizePixel = 0, Parent = bgMid },
                         { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) }) }
                 end
@@ -15231,7 +15228,7 @@ end
             local hl4 = hudText(TL.locked and "NOW PLAYING" or "ESC OR CLICK TO SKIP", 1, UDim2.new(1, -28, 1, -BH * 0.5), 12)
             local recDot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 16, 0, BH * 0.5), Size = UDim2.fromOffset(math.floor(8 * S), math.floor(8 * S)), BackgroundColor3 = WHITE, BackgroundTransparency = 1,
                 BorderSizePixel = 0, ZIndex = 56, Parent = hud }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-            local function corner(ax, ay)
+            local function hudCorner(ax, ay)
                 local len, th, ix, iy = math.floor(30 * S), 2, 20, BH + 16
                 local px, py = ax == 0 and ix or W - ix, ay == 0 and iy or H - iy
                 for k = 1, 2 do
@@ -15259,7 +15256,7 @@ end
                 local bi = math.floor((sPos - BEAT0) / SPB)
                 if bi ~= lastBi then
                     lastBi = bi
-                    if beatOn then bp = 1 if bi % 4 == 0 then dk = math.max(dk, 0.012) end end
+                    if beatOn then bp = 1 if bi % 4 == 0 then dk = math.max(dk, 0.02) end end
                 end
                 bp = bp * math.exp(-dt * 9)
                 if shk > 0.4 then
@@ -15273,14 +15270,15 @@ end
                 bgFar.Position = UDim2.fromOffset(-mx * 12, -my * 12)
                 bgMid.Position = UDim2.fromOffset(-mx * 20, -my * 20)
                 bgNear.Position = UDim2.fromOffset(-mx * 30, -my * 30)
-                recDot.BackgroundTransparency = (t % 1.2) < 0.7 and 0.05 or 1
+                recDot.BackgroundTransparency = 1
                 local tcs = math.floor(t * 12)
                 if tcs ~= lastTc then
                     lastTc = tcs
                     hl2.Text = ("%02d:%02d:%02d"):format(math.floor(t / 60), math.floor(t % 60), math.floor((t % 1) * 24))
                 end
                 dk = dk * math.exp(-dt * 6)
-                worldScale.Scale = 1 + dollyV.Value + dk + bp * 0.008
+                worldScale.Scale = 1 + dollyV.Value + dk + bp * 0.02 -- head-nod: the picture bumps in and drops a few pixels on every beat
+                world.Position = UDim2.new(0.5, 0, 0.5, math.floor(bp * 7 * S))
                 world.Rotation = rollV.Value * 0.8
                 for i = #anims, 1, -1 do
                     local ok, rm = pcall(anims[i], t, dt)
@@ -15293,7 +15291,7 @@ end
                 if not alive() or not cam then return end
                 camKick = camKick * math.exp(-dt * 4.5)
                 local t = tick() - T0
-                cam.FieldOfView = math.clamp(fov0 + fovV.Value - camKick + math.sin(t * 1.4) * 0.7, 25, 105)
+                cam.FieldOfView = math.clamp(fov0 + fovV.Value - camKick , 25, 105)
                 if cam.CameraType ~= Enum.CameraType.Scriptable and (shk > 0.5 or math.abs(rollV.Value) > 0.02) then -- a Scriptable camera is left alone (our offset would pile up on it)
                     local a = shk * 0.0007
                     cam.CFrame = cam.CFrame * CFrame.Angles(rnd(-a, a), rnd(-a, a), rnd(-a, a) * 1.6 + math.rad(rollV.Value))
@@ -15331,158 +15329,97 @@ end
             end, true)
             at(DUR - 2.6, function() pcall(function() if MUS.snd then tw(MUS.snd, 2.3, { Volume = 0 }, EQ.Sine) end end) end, true) -- fade-out that ends as the song does
 
-            ---------------------------------------------------------------- SCENE 1 (0.0 - 5.0): cold open. Black, letterbox + HUD fade in, a sub drone, an eyebrow and two lines that decode themselves, a heartbeat that speeds up, a slow push-in
-            backTo(0, 0.5)
-            dolly(0.05, 5.0, EQ.Sine)
-            at(0.2, function()
-                tw(top, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut)
-                tw(bot, 1.1, { Size = UDim2.new(1, 0, 0, BH) }, EQ.Quint, ED.InOut)
-                tw(prog, DUR - 0.2, { Size = UDim2.new(1, 0, 0, 2) }, EQ.Linear)
-            end)
-            at(0.9, function()
-                for _, h in ipairs({ hl1, hl2, hl3, hl4 }) do tw(h, 0.7, { TextTransparency = 0.35 }, EQ.Sine) end
-                corner(0, 0) corner(1, 0) corner(0, 1) corner(1, 1)
-            end)
-            at(0.3, function() drone(4.6, 0.8, 0.22, 0.36) end)
-            local l1, l2, eb
-            at(0.55, function() eb = txt("", 16, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.fromScale(0.5, 0.4) }) decode(eb, "HEADLESS HUB  PRESENTS", 0.9) end)
-            at(2.2, function() if eb then tw(eb, 0.4, { TextTransparency = 1 }) end end)
-            at(1.0, function() l1 = txt("", 26, { Font = Enum.Font.Code }) decode(l1, "EVERY GAME HAS RULES.", 1.1) end)
-            at(2.5, function() if l1 then tw(l1, 0.4, { TextTransparency = 1 }) end end)
-            at(2.8, function() l2 = txt("", 26, { Font = Enum.Font.Code }) decode(l2, "SOMEONE HAS TO BREAK THEM.", 1.1) leak(Color3.fromRGB(255, 150, 80), 1, 3.4, 0.9) end)
-            at(3.95, function() if l2 then local h = glitchy(l2, 3) h.fire(0.4) shake(8) glitchSfx() aberration(0.9, 0.4) zoomKick(0.03) end end)
-            for _, hb in ipairs({ { 1.5, 0.4 }, { 2.5, 0.5 }, { 3.2, 0.6 }, { 3.75, 0.7 }, { 4.2, 0.85 } }) do at(hb[1], function() heart(hb[2]) fovPunch(1.2) zoomKick(0.012) end) end
-            at(4.55, function() flash(0.5, 0.3) glitchSfx() shake(14) aberration(1, 0.45) flare(C, 0.7) end)
-
-            ---------------------------------------------------------------- SCENE 2 (5.0 - 9.2): a dot becomes the crystal icon: floats, spins up, glitches, rays + orbit rings and dots appear, warp lines race past, then it explodes to fill the screen
-            local ic, ictl, st
-            at(5.0, function()
-                clear()
-                beatOn, nextBeat = true, tick() - T0
-                grade(Color3.fromRGB(3, 6, 16), 1.5)
-                ic, ictl = mkIcon(stage, 6, C)
-                ictl.float, ictl.sway, ictl.par, ictl.pulse, ictl.glitch, ictl.orbit, ictl.ringSpin = 3, 4, 14, 0.07, true, true, 1
-                tw(ic, 3.2, { Size = UDim2.fromOffset(150 * S, 150 * S) }, EQ.Quad, ED.In)
-                ramp(ictl, "spin", 420, 3.4)
-                ramp(ictl, "rays", 0.9, 3.6)
-                tw(warpV, 4.4, { Value = 16 }, EQ.Quad, ED.In)
-                riser(3.2, 0.9)
-                drone(4.0, 0.7, 0.3, 0.5)
-                st = txt("", 20, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, 115 * S) })
-                decode(st, "INITIALIZING", 0.5)
-                fov(-5, 3, EQ.Quad)
-                dolly(0.04, 2.6, EQ.Sine)
-                leak(CYAN, -1, 3.6, 0.92)
-            end)
-            for _, s2 in ipairs({ { 6.3, "REMOVING LIMITERS" }, { 7.4, "LIMITERS OFF" } }) do at(s2[1], function() if st then decode(st, s2[2], 0.5) glitchSfx() if ictl then ictl.glitchNow(0.25) end aberration(0.7, 0.3) end end) end
-            at(5.5, function() ring(130 * S, 1.1, 2) boom(1) end)
-            at(6.1, function() ring(180 * S, 1.1, 2) streaks(8, 0.7, 120) end)
-            at(6.7, function() ring(240 * S, 1.0, 3) boom(1) streaks(10, 0.6, 160) aberration(0.7, 0.35) end)
-            at(7.2, function() ring(310 * S, 0.9, 3) streaks(14, 0.55, 220) speedLines(8, 0.4, 1) end)
-            at(7.6, function() -- the expansion: exponential growth until the icon covers the whole screen
-                if ic then tw(ic, 1.15, { Size = UDim2.fromOffset(MAXD * 2.4, MAXD * 2.4) }, EQ.Exponential, ED.In) end -- ends right on the impact downbeat
-                if ictl then ramp(ictl, "spin", 1100, 1.15) end
-                riser(1.15, 1.4)
-                fov(-16, 1.15, EQ.Quad)
-                dolly(0.12, 1.15, EQ.Quad)
-                flare(C, 0.9)
-                speedLines(10, 0.4, -1)
-                if st then st:Destroy() st = nil end
-            end)
-            for _, sk in ipairs({ { 7.7, 3 }, { 8.1, 6 }, { 8.45, 9 }, { 8.75, 13 }, { 8.95, 18 } }) do at(sk[1], function() shake(sk[2]) streaks(10, 0.4, 260) tick1(0.9, 1 + sk[2] * 0.12) if sk[2] >= 9 then aberration(0.8, 0.3) end end) end
-            for _, k in ipairs({ 8.2, 8.6, 8.95 }) do at(k, function() flash(0.2, 0.2) end) end
-
-            ---------------------------------------------------------------- SCENE 3 (9.2 - 12.85): impact, shockwaves, light leak + lens flare, three kinetic lines that slam in from different sides with RGB split
-            at(9.2, function()
-                clear()
-                ic, ictl = nil, nil
-                fovPunch(16)
-                flash(1, 0.9)
-                boom(3)
-                shake(46)
-                zoomKick(0.1)
-                grade(Color3.fromRGB(16, 4, 7), 0.5)
-                dolly(0, 1.4, EQ.Quint)
-                ring(MAXD * 1.8, 1.0, 6)
-                burst(40, C, MAXD * 0.6, 1.1)
-                tw(warpV, 1.6, { Value = 2 }, EQ.Quint, ED.Out)
-                fov(0, 1.2, EQ.Quint)
-                flare(C, 1.6)
-                aberration(1, 0.55)
-                leak(RED, 1, 2.8, 0.9)
-                speedLines(14, 0.45, 1)
-            end)
-            at(9.32, function() ring(MAXD * 1.4, 0.9, 4) end)
-            at(9.46, function() ring(MAXD * 1.0, 0.8, 3) end)
-            at(9.4, function() bgWord("NO LIMITS", 0.5, 0.7, 1, 3.6, 0.93) end)
-            for k, ln in ipairs({ { B(16) + 0.1, "ONE HUB.", 0.27, "left", 2 }, { B(18), "ZERO LIMITS.", 0.5, "right", 2 }, { B(20), "NO RULES.", 0.73, "zoom", 3 } }) do
-                at(ln[1], function()
-                    local l = txt(ln[2], 125, { Position = UDim2.fromScale(0.5, ln[3]) })
-                    glowy(l)
-                    split(l, 16 * S, 0.2)
-                    enter(l, ln[4], 0.32)
-                    glitchy(l, 1.6)
-                    boom(ln[5])
-                    whoosh(0.9)
-                    shake(10 + ln[5] * 8)
-                    flash(0.3, 0.35)
-                    fovPunch(5)
-                    zoomKick(0.045)
-                    aberration(0.8, 0.3)
-                    speedLines(8, 0.35, k % 2 == 1 and -1 or 1)
-                    roll(k % 2 == 1 and 1.8 or -1.8, 0.4)
-                    if k == 3 then leak(Color3.fromRGB(120, 200, 255), -1, 2.4, 0.9) end
-                end, true)
+            ---------------------------------------------------------------- v5 (tone-down): flat, beat-driven scenes. White on black, hard cuts on the beat grid, every word pops with a quick overshoot and settles.
+            -- No glow, light leaks, flares, rays, particles, letterbox or HUD any more. The whole picture nods on every beat (frame()).
+            backTo(0, 0.3)
+            local function atB(b, fn) at(B(b), fn, true) end
+            local function popIn(o, from, t) -- quick overshoot: starts big, snaps down past 1 and settles
+                local us = o:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = o })
+                us.Scale = from or 1.35
+                tw(us, t or 0.22, { Scale = 1 }, EQ.Back, ED.Out)
+                return us
             end
-            at(12.0, function() boom(1) glitchSfx() shake(22) aberration(1, 0.4) end)
-            at(12.4, function() flash(0.6, 0.3) boom(2) shake(26) riser(0.45, 0.6) flare(UDim2.fromScale(0.5, 0.73), 1.1) end)
-            at(B(24) - 0.04, function() clear() boom(1) end, true) -- hard cut on the downbeat
+            local function word(text, size, pos, o) -- one line of big text; o.sticker = black text on a flat white block, o.rot = final tilt in degrees
+                o = o or {}
+                local ts = math.clamp(math.floor(size * S), 20, 220)
+                ts = math.min(ts, math.floor(W * 0.9 / math.max(3, #text * 0.66)))
+                local l
+                if o.sticker then
+                    l = new("TextLabel", { Text = text, Font = Enum.Font.GothamBlack, TextSize = ts, TextColor3 = Color3.new(0, 0, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0,
+                        AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, ZIndex = 10, Parent = stage },
+                        { new("UIPadding", { PaddingLeft = UDim.new(0, math.floor(ts * 0.28)), PaddingRight = UDim.new(0, math.floor(ts * 0.28)), PaddingTop = UDim.new(0, math.floor(ts * 0.1)), PaddingBottom = UDim.new(0, math.floor(ts * 0.1)) }) })
+                else
+                    l = new("TextLabel", { Text = text, Font = Enum.Font.GothamBlack, TextSize = ts, TextColor3 = WHITE, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY,
+                        Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, ZIndex = 10, Parent = stage })
+                end
+                local rot = o.rot or 0
+                l.Rotation = rot * 4
+                tw(l, 0.22, { Rotation = rot }, EQ.Back, ED.Out)
+                popIn(l, o.from or 1.4, 0.22)
+                return l
+            end
+            local function mono(text, size, pos, dur) -- small typed line (typing clicks come from decode)
+                local l = txt("", size, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = pos })
+                decode(l, text, dur or 0.8)
+                return l
+            end
+            local ic, ictl
+            local IP = UDim2.fromScale(0.5, 0.3)
+            local TS = math.clamp(math.floor(96 * S), 30, 100)
 
-            ---------------------------------------------------------------- SCENE 4 (13.0 - 17.5): ten feature words, cuts speeding up on a 120 bpm grid. Each slams in from a new direction with RGB split, a lower-third caption, camera tilt + punch
+            -- BEATS 0-8: cold open. Two typed lines, a hard cut, one slam.
+            atB(0.5, function() mono("HEADLESS HUB  PRESENTS", 18, UDim2.fromScale(0.5, 0.5), 1.0) end)
+            atB(3, function() clear() mono("EVERY GAME HAS RULES.", 28, UDim2.fromScale(0.5, 0.5), 1.3) end)
+            atB(5.5, function() clear() word("BREAK THEM.", 140, UDim2.fromScale(0.5, 0.5), { sticker = true, rot = -2 }) boom(1) shake(4) end)
+            atB(7.5, function() clear() end)
+
+            -- BEATS 8-16: the icon bounces in, the name hits on the next two beats, one typed line
+            atB(8, function()
+                clear()
+                beatOn = true
+                ic, ictl = mkIcon(stage, 6, UDim2.fromScale(0.5, 0.3))
+                ictl.pulse = 0.05
+                tw(ic, 0.3, { Size = UDim2.fromOffset(140 * S, 140 * S) }, EQ.Back, ED.Out)
+                boom(2)
+            end)
+            atB(9, function() word("HEADLESS", 118, UDim2.fromScale(0.5, 0.56)) boom(1) end)
+            atB(10, function() word("HUB", 118, UDim2.fromScale(0.5, 0.74), { sticker = true, rot = 2 }) boom(1) end)
+            atB(12, function() mono("ROBLOX SCRIPT HUB", 20, UDim2.new(0.5, 0, 0.9, 0), 0.9) end)
+
+            -- BEATS 16-24: three slams, one per two beats, each a hard cut; then the stack in half-beat steps and a black beat
+            atB(16, function() clear() ic, ictl = nil, nil word("ONE HUB.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
+            atB(18, function() clear() word("ZERO LIMITS.", 150, UDim2.fromScale(0.5, 0.5), { sticker = true, rot = -2, from = 1.5 }) boom(2) shake(5) end)
+            atB(20, function() clear() word("NO RULES.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
+            atB(22, function() clear() word("ONE HUB.", 84, UDim2.fromScale(0.5, 0.3), { from = 1.25 }) boom(1) end)
+            atB(22.5, function() word("ZERO LIMITS.", 84, UDim2.fromScale(0.5, 0.5), { from = 1.25 }) boom(1) end)
+            atB(23, function() word("NO RULES.", 84, UDim2.fromScale(0.5, 0.7), { sticker = true, from = 1.25, rot = 1.5 }) boom(1) end)
+            atB(23.6, function() clear() end)
+
+            -- BEATS 24-30: five feature names, cuts speed up from every two beats to every beat; counter in the corner, one mono line each
             local FEATS = {
-                { "FLY", "MOVEMENT", "Smooth flight at any speed" }, { "ESP", "VISION", "See every player through walls" }, { "AIMBOT", "COMBAT", "Locked on" },
-                { "FREECAM", "CAMERA", "Cinematic camera control" }, { "SHADERS", "VISUALS", "A full visual overhaul" },
-            } -- five big words (beats 24-30), then the card wall (beats 30-42)
-            local STARTS = { B(24), B(26), B(27), B(28), B(29) } -- cuts speed up from every 2 beats to every beat
-            local ENTRY = { "left", "right", "up", "zoom", "down", "spin", "left", "zin", "right", "up" }
-            at(12.95, function() beatOn = false backTo(0.3, 0.2) fov(-14, 4.6, EQ.Quad) grade(Color3.fromRGB(3, 8, 14), 0.5) dolly(0.07, 4.5, EQ.Sine) end)
+                { "FLY", "Smooth flight at any speed" }, { "ESP", "See every player through walls" }, { "AIMBOT", "Locked on" },
+                { "FREECAM", "Camera control, anywhere" }, { "SHADERS", "A full visual overhaul" },
+            }
+            local FSTART = { 24, 26, 27, 28, 29 }
             for i, f in ipairs(FEATS) do
-                at(STARTS[i], function()
+                atB(FSTART[i], function()
                     clear()
-                    local span = (STARTS[i + 1] or B(30)) - STARTS[i]
-                    bgWord(f[1], 0.5, 0.8, i % 2 == 0 and 1 or -1, span + 0.4, 0.9)
-                    local l = txt(f[1], 160, { Position = UDim2.fromScale(0.5, 0.46) })
-                    glowy(l)
-                    split(l, 12 * S, 0.14)
-                    enter(l, ENTRY[i], 0.22)
-                    glitchy(l, 2)
-                    local s = txt("", 24, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.46, 105 * S) })
-                    decode(s, f[3], math.min(0.4, span * 0.7))
-                    lowerThird(("%02d / %02d"):format(i, #FEATS), f[2], math.max(0.25, span - 0.35))
+                    word(f[1], 170, UDim2.fromScale(0.5, 0.46), { sticker = i % 2 == 0, rot = i % 2 == 0 and 1.5 or 0, from = 1.4 })
+                    mono(f[2], 22, UDim2.new(0.5, 0, 0.46, math.floor(120 * S)), i <= 1 and 0.6 or 0.3)
+                    new("TextLabel", { BackgroundTransparency = 1, Text = ("%02d / %02d"):format(i, #FEATS), Font = Enum.Font.Code, TextSize = math.clamp(math.floor(18 * S), 12, 26), TextColor3 = GRAY,
+                        TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(math.floor(40 * S), math.floor(34 * S)), Size = UDim2.fromOffset(160, 24), ZIndex = 10, Parent = stage })
                     boom(1)
-                    tick1(0.8, 1 + i * 0.1)
-                    shake(5 + i * 2)
-                    flash(0.1 + i * 0.02, 0.25)
-                    fovPunch(3 + i * 0.5)
-                    zoomKick(0.03 + i * 0.003)
-                    roll(i % 2 == 0 and 2.4 or -2.4, 0.2)
-                    if i % 2 == 1 then whoosh(1 + i * 0.08, 0.35) speedLines(6, 0.3, i % 4 == 1 and 1 or -1) end
-                    if i % 3 == 0 then aberration(0.8, 0.28) end
-                    if i >= 6 then glitchSfx() end
-                end, true)
+                    shake(3)
+                end)
             end
 
-            ---------------------------------------------------------------- SCENE 4b (beats 39 - 44): the card wall. Mock hub cards fly in, flip around (width squash + face swap), settle, and their toggles switch on, one every half beat
-            -- The cards are the hub's REAL ones: toggle() / slider() / button() / section() build them with the real Theme, fonts, icons, sizes and animations.
-            -- (Their search-index entries are removed again right away so the hub's search never lists trailer cards.)
-            local function hubCard(spec, ox, oy, fx, fy, cs, k, delay)
+            -- BEATS 30-42: the hub's real cards, listed. They stack in two columns, one every half beat, sliding in from alternating sides and landing with a bounce.
+            -- Then the toggles snap on one by one on the half beats. No flip, no glow, no icon behind them. (Search-index entries of the real cards are removed again right away.)
+            local function listCard(spec, x, y, cs, side)
                 local w = 380
                 local h = spec.kind == "slider" and 60 or (spec.kind == "button" and 54 or 58)
-                local wrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, ox + fx, 0.5, oy + fy), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
-                    Rotation = (k % 2 == 0 and 1 or -1) * rnd(24, 40), ZIndex = 12, Parent = stage })
-                local ws = new("UIScale", { Scale = cs * 0.25, Parent = wrap })
-                local glow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w + 24, h + 24), BackgroundColor3 = WHITE, BackgroundTransparency = 1,
-                    BorderSizePixel = 0, ZIndex = 11, Parent = wrap }, { corner(18) })
+                local wrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x + side * W * 0.8, 0.5, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = 12, Parent = stage })
+                new("UIScale", { Scale = cs, Parent = wrap })
                 local holder = new("Frame", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 12, Parent = wrap })
                 local n0 = #Registry
                 local obj, c
@@ -15490,251 +15427,105 @@ end
                 elseif spec.kind == "slider" then obj = slider(holder, spec.title, spec.min, spec.max, spec.v0, 1, "") c = holder:FindFirstChildOfClass("TextButton")
                 else c = button(holder, spec.title, spec.desc, nil, spec.icon) end
                 for i = #Registry, n0 + 1, -1 do Registry[i] = nil end
-                if c then c.Visible = false end
-                local back = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Card2, BorderSizePixel = 0, ZIndex = 12, Parent = holder }, { corner(12), stroke(Theme.Stroke, 1, 0.2) })
-                if State.logoAsset then
-                    new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(h - 14, h - 14), BackgroundTransparency = 1, Image = State.logoAsset, ZIndex = 13, Parent = back }, { corner(10) })
-                end
-                new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, AutoButtonColor = false, Parent = holder }) -- soaks up clicks so nobody can poke a trailer card
-                local settled, ph = false, rnd(0, 6)
-                addAnim(function(t) -- landed: a slow float + a little mouse parallax
-                    if not wrap.Parent then return true end
-                    if settled then wrap.Position = UDim2.new(0.5, ox - mx * (8 + k * 1.5) * S, 0.5, oy + math.sin(t * 1.3 + ph) * 3.5 * cs - my * (6 + k * 1.5) * S) end
-                end)
-                local function seg(dt, fn) task.delay(dt, function() if alive() and wrap.Parent then local ok, e = pcall(fn) if not ok then warn("[Headless Hub] trailer card: " .. tostring(e)) end end end) end
-                seg(delay, function()
-                    whoosh(1, 0.3)
-                    tw(wrap, 0.5, { Position = UDim2.new(0.5, ox, 0.5, oy), Rotation = 0 }, EQ.Quint, ED.Out)
-                    tw(ws, 0.5, { Scale = cs }, EQ.Back, ED.Out)
-                end)
-                seg(delay + 0.46, function() -- the flip: squash to a thin edge (a white line flashes), swap faces, spring back out with a little hop
-                    tw(holder, 0.1, { Size = UDim2.fromOffset(0, h), Position = UDim2.fromOffset(w / 2, 0) }, EQ.Sine, ED.In)
-                    tw(wrap, 0.1, { Position = UDim2.new(0.5, ox, 0.5, oy - 12 * cs) }, EQ.Sine, ED.Out)
-                end)
-                seg(delay + 0.56, function()
-                    back.Visible = false
-                    if c then c.Visible = true end
-                    local edge = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3, h + 8), BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 14, Parent = wrap })
-                    tw(edge, 0.22, { BackgroundTransparency = 1, Size = UDim2.fromOffset(1, h + 8) }, EQ.Quad, ED.Out)
-                    Debris:AddItem(edge, 0.3)
-                    tw(holder, 0.3, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(0, 0) }, EQ.Back, ED.Out)
-                    tw(wrap, 0.3, { Position = UDim2.new(0.5, ox, 0.5, oy) }, EQ.Back, ED.Out)
-                    tick1(0.9, 1.1)
-                    zoomKick(0.006)
-                    seg(0.32, function() settled = true end)
-                end)
-                return { obj = obj, card = c, glow = glow, wrap = wrap, spec = spec }
+                new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, AutoButtonColor = false, Parent = holder }) -- nobody can poke a trailer card
+                return { obj = obj, card = c, wrap = wrap, spec = spec, x = x, y = y }
             end
-            local function powerOn(r) -- the punchy part: the real toggle / slider / button animates, a glow blooms behind the card, sparks fly
+            local function landCard(r)
+                tw(r.wrap, 0.3, { Position = UDim2.new(0.5, r.x, 0.5, r.y) }, EQ.Back, ED.Out)
+                snd(TICK, 0.7, 0.9, G.ui)
+            end
+            local function snapOn(r, n)
                 local spec = r.spec
                 if spec.kind == "toggle" and r.obj then pcall(function() r.obj:Set(true, true) end)
                 elseif spec.kind == "slider" and r.obj then
                     task.spawn(function()
-                        for n = 1, 16 do
+                        for k = 1, 10 do
                             if not alive() or not r.wrap.Parent then return end
-                            local e = 1 - (1 - n / 16) ^ 3
+                            local e = 1 - (1 - k / 10) ^ 3
                             pcall(function() r.obj:Set(spec.v0 + (spec.v1 - spec.v0) * e) end)
-                            task.wait(0.05)
+                            task.wait(0.03)
                         end
                     end)
                 elseif r.card then pcall(press, r.card) end
-                r.glow.BackgroundTransparency = 0.8
-                r.glow.Size = UDim2.fromOffset(380 + 24, (r.spec.kind == "slider" and 60 or 58) + 24)
-                tw(r.glow, 0.7, { BackgroundTransparency = 1, Size = UDim2.fromOffset(380 + 90, 58 + 70) }, EQ.Quint, ED.Out)
-                local ap = r.wrap.AbsolutePosition
-                tick1(0.8, 1.4)
-                zoomKick(0.008)
-                pcall(function() burst(8, UDim2.fromOffset(ap.X + r.wrap.AbsoluteSize.X * 0.5, ap.Y + r.wrap.AbsoluteSize.Y * 0.5), 130 * S, 0.6) end)
+                tick1(0.8, 0.9 + n * 0.04)
+                zoomKick(0.01)
             end
-            at(B(30), function()
+            local LIST = {
+                { kind = "toggle", title = "Fly", desc = "Opens the fly menu · speed and controls are in there" }, { kind = "toggle", title = "Player ESP", desc = "See players through walls (client-side)" },
+                { kind = "toggle", title = "Noclip", desc = "Opens Ghost Mode · walk through walls" }, { kind = "toggle", title = "Fullbright", desc = "Light up everything, remove fog" },
+                { kind = "slider", title = "Walk Speed", min = 0, max = 250, v0 = 16, v1 = 140 }, { kind = "slider", title = "Jump Power", min = 0, max = 350, v0 = 50, v1 = 220 },
+                { kind = "toggle", title = "Click TP", desc = "Gives a tool — click anywhere to teleport" }, { kind = "button", title = "Shaders", desc = "Open the shaders window", icon = "sun" },
+            }
+            local made = {}
+            atB(30, function()
                 clear()
-                grade(Color3.fromRGB(4, 4, 4), 0.4)
-                dolly(0.06, SPB * 12, EQ.Sine)
-                bgWord("EVERY TAB", 0.5, 0.7, 1, SPB * 12 + 0.4, 0.95)
-                local cs = math.min(S, (W * 0.94) / 1176)
-                local pitchY = math.floor(70 * cs)
-                local hdr = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, -math.floor(pitchY * 2.25)) })
-                decode(hdr, "EVERY TAB.  EVERY TOGGLE.", SPB * 3)
-                local SECS = { "MOVEMENT", "LOOK", "CHARACTER" }
-                for col = 1, 3 do -- the real section() header of each tab column
-                    local sh = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (col - 2) * math.floor(392 * cs), 0.5, -math.floor(pitchY * 1.62)), Size = UDim2.fromOffset(380, 22), BackgroundTransparency = 1, ZIndex = 12, Parent = stage })
-                    new("UIScale", { Scale = cs, Parent = sh })
-                    local lb = section(sh, SECS[col])
-                    lb.TextTransparency = 1
-                    task.delay((col - 1) * SPB * 1.5, function() if lb.Parent then tw(lb, 0.5, { TextTransparency = 0 }) end end)
+                local cs = math.min(S * 1.25, (W * 0.94) / 784)
+                local pitch = math.floor(70 * cs)
+                local hdr = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, -math.floor(pitch * 2.55)) })
+                decode(hdr, "EVERY TAB.  EVERY TOGGLE.", SPB * 1.5)
+                for k, spec in ipairs(LIST) do
+                    local col, row = (k % 2 == 1) and 1 or 2, math.ceil(k / 2)
+                    made[k] = listCard(spec, (col == 1 and -1 or 1) * math.floor(202 * cs), math.floor((row - 2.5) * pitch), cs, col == 1 and -1 or 1)
                 end
-                local GRID = { -- [row][col]
-                    { { kind = "toggle", title = "Fly", desc = "Opens the fly menu · speed and controls are in there" }, { kind = "toggle", title = "Player ESP", desc = "See players through walls (client-side)" }, { kind = "slider", title = "Walk Speed", min = 0, max = 250, v0 = 16, v1 = 140 } },
-                    { { kind = "toggle", title = "Noclip", desc = "Opens Ghost Mode · walk through walls" }, { kind = "toggle", title = "Fullbright", desc = "Light up everything, remove fog" }, { kind = "slider", title = "Jump Power", min = 0, max = 350, v0 = 50, v1 = 220 } },
-                    { { kind = "toggle", title = "Click TP", desc = "Gives a tool — click anywhere to teleport" }, { kind = "button", title = "Shaders", desc = "Open the shaders window", icon = "sun" }, { kind = "button", title = "Reset to defaults", desc = "Speed 16 · Jump 50 · normal gravity", icon = "user" } },
-                }
-                local made, k = {}, 0
-                for row = 1, 3 do
-                    for col = 1, 3 do
-                        k = k + 1
-                        local a = (k - 1) / 9 * math.pi * 2 + 0.4
-                        local r = hubCard(GRID[row][col], (col - 2) * math.floor(392 * cs), (row - 2) * pitchY + math.floor(pitchY * 0.15), math.cos(a) * W * 0.75, math.sin(a) * H * 0.85, cs, k, (k - 1) * SPB * 0.5)
-                        made[k] = r
-                    end
-                end
-                for kk = 1, 9 do -- power-on pass, on the beat: one card every half beat from beat 36
-                    task.delay(B(36) - B(30) + (kk - 1) * SPB * 0.5, function() if alive() and made[kk] then local ok, e = pcall(powerOn, made[kk]) if not ok then warn("[Headless Hub] trailer card: " .. tostring(e)) end end end)
-                end
-                task.delay(B(41) - B(30), function() if alive() then flash(0.25, 0.3) shake(6) boom(2) for _, r in ipairs(made) do pcall(function() tw(r.glow, 0.5, { BackgroundTransparency = 0.86 }) end) end end end)
-                boom(1)
-                flash(0.12, 0.25)
-            end, true)
+            end)
+            for k = 1, #LIST do
+                atB(31 + (k - 1) * 0.5, function() if made[k] then landCard(made[k]) end boom(1) end)
+                atB(35 + (k - 1) * 0.5, function() if made[k] then snapOn(made[k], k) end end)
+            end
+            atB(39, function() word("ALL ON.", 64, UDim2.fromScale(0.5, 0.88), { sticker = true, rot = -1.5, from = 1.4 }) boom(2) shake(4) end)
+            atB(41.5, function() clear() end)
 
-            ---------------------------------------------------------------- SCENE 5 (17.5 - 20.5): the big number counted up live from the real command list, ends with a burst and a flare
-            at(17.5, function()
+            -- BEATS 42-46: command count, counted up in three beats from the real command list, one slam at the end
+            atB(42, function()
                 clear()
-                roll(0, 0.4)
-                backTo(0.15, 0.2)
-                fov(-4, 0.5)
-                grade(Color3.fromRGB(0, 0, 0), 0.6)
-                dolly(0.1, 2.8, EQ.Sine)
-                boom(2)
-                flash(0.4, 0.3)
-                leak(Color3.fromRGB(255, 170, 90), 1, 3.0, 0.9)
+                boom(1)
                 local N = math.max(10, math.floor(#Commands / 10) * 10)
                 local num = txt("0", 230, { Position = UDim2.fromScale(0.5, 0.44) })
-                glowy(num)
-                glitchy(num, 2)
-                local sb = txt("", 28, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.44, 150 * S) })
-                decode(sb, "COMMANDS.  AND COUNTING.", 0.7)
-                riser(1.3, 0.7)
+                mono("COMMANDS.", 28, UDim2.new(0.5, 0, 0.44, math.floor(150 * S)), 0.6)
                 task.spawn(function()
-                    local steps = 28
-                    for k = 1, steps do -- the count takes exactly 3 beats, so the final slam lands on a beat
+                    local steps = 24
+                    for k = 1, steps do
                         if not alive() or not num.Parent then return end
-                        local e = 1 - (1 - k / steps) ^ 3
-                        num.Text = tostring(math.floor(N * e))
-                        if k % 2 == 0 then tick1(0.5, 0.9 + e * 1.4) end
-                        if k % 7 == 0 then shake(4) end
+                        num.Text = tostring(math.floor(N * (1 - (1 - k / steps) ^ 3)))
+                        if k % 3 == 0 then tick1(0.5, 1.0) end
                         task.wait(SPB * 3 / steps)
                     end
                     if not num.Parent then return end
                     num.Text = N .. "+"
+                    popIn(num, 1.3, 0.22)
                     boom(2)
-                    shake(18)
-                    flash(0.35, 0.3)
-                    fovPunch(6)
-                    zoomKick(0.06)
-                    aberration(1, 0.45)
-                    flare(UDim2.fromScale(0.5, 0.44), 1.2)
-                    burst(26, UDim2.fromScale(0.5, 0.44), MAXD * 0.45, 0.9)
-                    ring(MAXD * 0.9, 0.8, 4, UDim2.fromScale(0.5, 0.44))
-                    ring(MAXD * 0.6, 0.7, 3, UDim2.fromScale(0.5, 0.44))
+                    shake(6)
                 end)
             end)
-            at(19.3, function() lowerThird("LIVE COUNT", "Pulled from the real command list", 1.0) end)
 
-            ---------------------------------------------------------------- SCENE 7 (24.25 - 27.5): darkness, a sub drop, one line, a slow push-in and a long riser into the finale
-            at(24.25, function()
-                clear()
-                beatOn = false
-                backTo(0, 0.25)
-                fov(0, 0.7)
-                roll(0, 0.5)
-                grade(Color3.fromRGB(0, 0, 0), 0.4)
-                dolly(0.09, 3.2, EQ.Quad)
-                boom(2)
-                flash(0.25, 0.4)
-            end)
-            at(24.6, function() drone(2.8, 0.8, 0.2, 0.3) riser(2.8, 1.0) end)
-            local l3
-            at(25.0, function() l3 = txt("", 28, { Font = Enum.Font.Code }) decode(l3, "THE WAIT IS OVER.", 0.9) glitchy(l3, 1.5) end)
-            at(26.8, function() if l3 then tw(l3, 0.3, { TextTransparency = 1 }) end end)
-            for _, hb in ipairs({ { 25.3, 0.5 }, { 26.0, 0.6 }, { 26.5, 0.7 }, { 26.85, 0.85 }, { 27.15, 1.0 } }) do at(hb[1], function() heart(hb[2]) fovPunch(1.5) shake(3) zoomKick(0.015) end) end
+            -- BEATS 46-50: one typed line, then a black beat before the drop
+            atB(46, function() clear() mono("THE WAIT IS OVER.", 30, UDim2.fromScale(0.5, 0.5), 1.1) end)
+            atB(49, function() clear() end)
 
-            ---------------------------------------------------------------- SCENE 8 (27.5 - 40.0): icon slam with shockwaves, rays and a whip-spin, HEADLESS HUB letters hit, tagline, glitch pulses, flares, light leaks, a second and a bigger third hit, slow push-in, fade
-            local TS = math.clamp(math.floor(96 * S), 30, 100)
-            local IP = UDim2.fromScale(0.5, 0.3)
-            at(B(50), function()
+            -- BEATS 50-76: the drop. Icon slams down, name punches in letter by letter, two typed lines, a sticker prompt, icon punches on beats 60 and 68, then fade out
+            atB(50, function()
                 clear()
-                backTo(0.1, 0.2)
-                beatOn, nextBeat = true, tick() - T0
-                flash(1, 1.0)
+                beatOn = true
                 boom(3)
-                shake(40)
-                fovPunch(14)
-                zoomKick(0.1)
-                dolly(0, 0.9, EQ.Quint)
-                grade(Color3.fromRGB(7, 7, 13), 1.2)
-                tw(warpV, 1.8, { Value = 1 }, EQ.Quint, ED.Out)
-                ring(MAXD * 1.6, 1.1, 6, IP)
-                burst(50, IP, MAXD * 0.6, 1.2)
-                streaks(24, 0.9, 260)
-                speedLines(12, 0.45, 1)
-                flare(IP, 1.7)
-                aberration(1, 0.6)
-                ic, ictl = mkIcon(stage, 360 * S, IP)
-                ictl.float, ictl.sway, ictl.par, ictl.pulse, ictl.glitch, ictl.orbit, ictl.ringSpin, ictl.spin, ictl.rays = 6, 7, 20, 0.09, true, true, 1, 24, 0.9
-                ictl.whip(900)
-                tw(ic, 0.55, { Size = UDim2.fromOffset(170 * S, 170 * S) }, EQ.Quint, ED.Out)
-            end, true)
-            at(27.64, function() ring(MAXD * 1.2, 1.0, 4, IP) end)
-            at(27.8, function() ring(MAXD * 0.8, 0.9, 3, IP) end)
-            local ROW
-            at(27.7, function() ROW = letters("HEADLESS HUB", UDim2.fromScale(0.5, 0.6), 96, { stagger = 0.055, wave = 1.5, glitch = true }) end)
-            at(28.45, function()
-                local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.6, TS * 0.8), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 9, Parent = stage })
-                tw(ln, 0.9, { Size = UDim2.fromOffset(math.min(W * 0.46, 640 * S), 2) }, EQ.Quint)
-                boom(1)
-                shake(8)
-                flare(UDim2.new(0.5, 0, 0.6, TS * 0.8), 0.8)
+                shake(7)
+                ic, ictl = mkIcon(stage, 340 * S, IP)
+                ictl.pulse = 0.05
+                tw(ic, 0.34, { Size = UDim2.fromOffset(170 * S, 170 * S) }, EQ.Back, ED.Out)
+                letters("HEADLESS HUB", UDim2.fromScale(0.5, 0.6), 96, { stagger = 0.045, from = 1.9, rot = 8 })
             end)
-            at(28.9, function()
-                local tg = txt("", 26, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2) })
-                decode(tg, "ONE HUB.   ZERO LIMITS.", 0.9)
-            end)
-            at(29.7, function()
-                local v = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S) })
-                decode(v, "CRYSTAL  EDITION", 0.7)
-            end)
-            at(30.0, function() leak(Color3.fromRGB(255, 170, 100), 1, 3.6, 0.92) end)
-            at(30.9, function()
-                local go = txt("TYPE  ;  TO BEGIN", 20, { Font = Enum.Font.Code, Position = UDim2.new(0.5, 0, 1, -(BH + 34 * S)) })
-                go.TextTransparency = 1
-                tw(go, 0.6, { TextTransparency = 0.1 }, EQ.Sine)
-                task.delay(0.7, function()
-                    if alive() and go.Parent then TweenService:Create(go, TweenInfo.new(0.9, EQ.Sine, ED.InOut, -1, true), { TextTransparency = 0.75 }):Play() end
+            atB(52, function() mono("ONE HUB.   ZERO LIMITS.", 26, UDim2.new(0.5, 0, 0.6, TS * 1.2), 0.9) end)
+            atB(54, function() mono("CRYSTAL  EDITION", 18, UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S), 0.7) end)
+            atB(56, function() word("TYPE  ;  TO BEGIN", 30, UDim2.new(0.5, 0, 0.9, 0), { sticker = true, rot = -1, from = 1.3 }) end)
+            for _, hb in ipairs({ 60, 68 }) do
+                atB(hb, function()
+                    boom(2)
+                    shake(5)
+                    if ic then
+                        tw(ic, 0.07, { Size = UDim2.fromOffset(210 * S, 210 * S) }, EQ.Quad, ED.Out)
+                        task.delay(0.08, function() if ic and ic.Parent then tw(ic, 0.3, { Size = UDim2.fromOffset(170 * S, 170 * S) }, EQ.Back, ED.Out) end end)
+                    end
                 end)
-            end)
-            at(B(60), function() -- second hit (bar 15 downbeat): the icon whips around again
-                flash(0.35, 0.4)
-                boom(2)
-                shake(18)
-                fovPunch(7)
-                zoomKick(0.05)
-                ring(MAXD * 1.0, 0.9, 4, IP)
-                burst(24, IP, MAXD * 0.4, 0.9)
-                aberration(0.9, 0.4)
-                flare(IP, 1.0)
-                leak(CYAN, -1, 3.2, 0.93)
-                if ictl then ictl.whip(720) ictl.glitchNow(0.3) end
-                glitchSfx()
-            end, true)
-            at(B(68), function() -- third hit (bar 17 downbeat): the biggest. Triple shockwave, long flare, hard whip, rays flare up
-                flash(0.6, 0.55)
-                boom(3)
-                shake(30)
-                fovPunch(10)
-                zoomKick(0.08)
-                riser(0.5, 0.6)
-                burst(46, IP, MAXD * 0.55, 1.1)
-                streaks(18, 0.8, 240)
-                speedLines(10, 0.45, -1)
-                aberration(1, 0.6)
-                flare(IP, 1.8)
-                if ictl then ictl.whip(1200) ictl.glitchNow(0.35) ramp(ictl, "rays", 1, 0.8) end
-            end, true)
-            at(B(68) + 0.12, function() ring(MAXD * 1.5, 1.0, 5, IP) end, true)
-            at(B(68) + 0.3, function() ring(MAXD * 1.0, 0.9, 4, IP) end, true)
-            at(B(68) + 0.5, function() ring(MAXD * 0.6, 0.8, 3, IP) end, true)
-            at(35.2, function() leak(Color3.fromRGB(255, 200, 140), 1, 3.4, 0.92) end)
-            at(36.0, function() dolly(0.11, 3.6, EQ.Sine) glitchSfx() aberration(0.6, 0.4) if ictl then ictl.glitchNow(0.2) end end)
-            at(37.0, function() heart(0.6) flare(IP, 0.6) end)
+            end
             at(DUR - 2.0, function() tw(cover, 1.7, { BackgroundTransparency = 0 }, EQ.Sine) end, true)
             at(DUR, function() finish(false) end, true)
         end
