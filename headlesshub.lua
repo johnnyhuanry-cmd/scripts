@@ -5379,7 +5379,8 @@ end)()
     ---------------------------------------------------------------- WORLD: time of day
     local TIMES = { sunrise = 6, dawn = 5, morning = 9, noon = 12, afternoon = 15.5, goldenhour = 17.5, evening = 18, dusk = 19, twilight = 20, midnight = 0, latenight = 2 }
     for name, h in pairs(TIMES) do add("World", name, "Set the time of day to " .. name .. " (" .. h .. ":00)", function() lightSet("ClockTime", h) end) end
-    loopCmd("World", "timelapse", "Time lapse", "Make the day and night cycle spin fast", function(dt) Lighting.ClockTime = (Lighting.ClockTime + dt * 1.2) % 24 end)
+    loopCmd("World", "timelapse", "Time lapse", "Make the day and night cycle spin fast", function(dt) snapLight() Lighting.ClockTime = (Lighting.ClockTime + dt * 1.2) % 24 end,
+        function() if lsnap and lsnap.ClockTime then Lighting.ClockTime = lsnap.ClockTime end end)
     addv("World", "clocktime", "0-24", "Set the exact clock time (e.g. 13.5)", function(a) lightSet("ClockTime", N(a, 14) % 24) end)
     addv("World", "exposure", "-3 to 3", "Set the camera exposure", function(a) lightSet("ExposureCompensation", N(a, 0)) end)
     addv("World", "ambient", "r g b", "Set the ambient light colour (0-255 each)", function(a) local n = nums(a) lightSet("Ambient", Color3.fromRGB(n[1] or 128, n[2] or 128, n[3] or 128)) end)
@@ -5466,9 +5467,13 @@ end)()
     add("World", "earthgrav", "Back to normal gravity", function() State.Grav = nil workspace.Gravity = DefaultGravity end)
     -- party world effects
     loopCmd("World", "disco", "Disco lights", "Cycle the world's light through every colour", function()
+        snapLight() -- remember the game's own colours the first time, so turning disco off can put them back
         local c = Color3.fromHSV((tick() * 0.25) % 1, 0.6, 1)
         Lighting.Ambient, Lighting.OutdoorAmbient = c, c
-    end, function() if lsnap then Lighting.Ambient, Lighting.OutdoorAmbient = lsnap.Ambient, lsnap.OutdoorAmbient end end)
+    end, function()
+        snapLight()
+        if lsnap then Lighting.Ambient, Lighting.OutdoorAmbient = lsnap.Ambient, lsnap.OutdoorAmbient end
+    end)
     do
         local nextFlash = 0
         loopCmd("World", "lightning", "Lightning", "Occasional lightning flashes in the sky", function()
@@ -5558,10 +5563,22 @@ end)()
     add("Camera", "zoomnear", "Keep the camera close behind you", function() LP.CameraMaxZoomDistance = 12 LP.CameraMinZoomDistance = 6 end)
     add("Camera", "zoomreset", "Reset how far the camera can zoom", function() LP.CameraMaxZoomDistance = 128 LP.CameraMinZoomDistance = 0.5 end)
     addv("Camera", "camoffset", "x y z", "Shift your camera by an offset", function(a) local _, h = need() local n = nums(a) if h then h.CameraOffset = Vector3.new(n[1] or 0, n[2] or 0, n[3] or 0) end end)
-    for name, v in pairs({ camleft = Vector3.new(-3, 0, 0), camright = Vector3.new(3, 0, 0), camup = Vector3.new(0, 3, 0), camdown = Vector3.new(0, -2, 0), camback = Vector3.new(0, 0, 4), camforward = Vector3.new(0, 0, -2) }) do
-        add("Camera", name, "Nudge your camera " .. name:sub(4), function() local _, h = need() if h then h.CameraOffset = v end end)
+    local CAMNUDGE = { camleft = Vector3.new(-3, 0, 0), camright = Vector3.new(3, 0, 0), camup = Vector3.new(0, 3, 0), camdown = Vector3.new(0, -2, 0), camback = Vector3.new(0, 0, 4), camforward = Vector3.new(0, 0, -2) }
+    for name, v in pairs(CAMNUDGE) do
+        add("Camera", name, "Nudge your camera " .. name:sub(4) .. " (run it again to turn it off)", function()
+            local _, h = need()
+            if not h then return end
+            if h.CameraOffset == v then -- already nudged this way: toggle off
+                h.CameraOffset = Vector3.new()
+                Active.remove("cam_" .. name)
+            else
+                for n2 in pairs(CAMNUDGE) do if n2 ~= name then Active.remove("cam_" .. n2) end end
+                h.CameraOffset = v
+                Active.add("cam_" .. name, "Camera " .. name:sub(4), function() local _, h2 = need() if h2 then h2.CameraOffset = Vector3.new() end Active.remove("cam_" .. name) end)
+            end
+        end)
     end
-    add("Camera", "camreset", "Put your camera offset back to normal", function() local _, h = need() if h then h.CameraOffset = Vector3.new() end end)
+    add("Camera", "camreset", "Put your camera offset back to normal", function() local _, h = need() if h then h.CameraOffset = Vector3.new() end for n2 in pairs(CAMNUDGE) do Active.remove("cam_" .. n2) end end)
     add("Camera", "showmouse", "Show the mouse cursor", function() UIS.MouseIconEnabled = true end)
     add("Camera", "hidemouse", "Hide the mouse cursor", function() UIS.MouseIconEnabled = false end)
     add("Camera", "freemouse", "Unlock the mouse (stops shift lock / mouse lock)", function() UIS.MouseBehavior = Enum.MouseBehavior.Default end)
@@ -5597,6 +5614,17 @@ end)()
     camMod("upsidedown", "Upside-down camera", "Flip the whole view upside down", function() return CFrame.Angles(0, 0, math.pi) end)
     camMod("breathe", "Breathing camera", "Gently breathe the camera in and out", function(t) return CFrame.new(0, 0, math.sin(t * 1.6) * 0.35) end)
     camMod("spincam", "Spinning camera", "Spin the view around you", function(t) return CFrame.Angles(0, (t * 0.7) % (math.pi * 2), 0) end)
+    local function restoreCam()
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local anyLeft = false
+        for _, n in ipairs({ "topdown", "isometric", "sidescroll", "farcam", "lowcam", "birdseye", "orbitcam" }) do if loops[n] then anyLeft = true end end
+        if anyLeft then return end -- another scripted camera is still on; it keeps control
+        local h = getHum()
+        if h then cam.CameraSubject = h end
+        cam.CameraType = Enum.CameraType.Custom
+        if State.FOV then cam.FieldOfView = State.FOV end
+    end
     do -- fixed overhead / angled cameras that follow you
         local function followCam(name, label, desc, offset)
             loopCmd("Camera", name, label, desc, function()
@@ -5604,7 +5632,7 @@ end)()
                 if not (cam and r) then return end
                 cam.CameraType = Enum.CameraType.Scriptable
                 cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(r.Position + offset, r.Position), 0.25)
-            end, function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+            end, function() restoreCam() end)
         end
         followCam("topdown", "Top-down camera", "Look straight down on yourself from above", Vector3.new(0, 55, 0.01))
         followCam("isometric", "Isometric camera", "A fixed angled view like a strategy game", Vector3.new(38, 38, 38))
@@ -5618,7 +5646,7 @@ end)()
             cam.CameraType = Enum.CameraType.Scriptable
             local a = tick() * 0.6
             cam.CFrame = CFrame.lookAt(r.Position + Vector3.new(math.cos(a) * 16, 6, math.sin(a) * 16), r.Position)
-        end, function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+        end, function() restoreCam() end)
     end
     loopCmd("Camera", "heartbeatfov", "Heartbeat FOV", "Pulse the field of view like a heartbeat", function()
         local b = State.FOV or 70
@@ -14448,7 +14476,7 @@ end
     -- SAFETY: every restore step runs in its own pcall inside finish(); finish() is also called by a watchdog (DUR + 6 s) and by the hub's unload cleanup.
     -- The trailer never locks the mouse, the mouse icon or the character controls, so nothing can be left locked.
     -- Sound: no downloads. Built-in rbxasset clicks/pings are layered, pitched and routed through SoundGroups with Distortion / EQ / Reverb / Compressor / PitchShift / Tremolo / Flange.
-    -- Music: the Music tab's YouTube resolver (State.ytFetchAudio) fetches "Hardcore - Ken Carson" into its own quiet Sound; if anything fails the trailer plays without it.
+    -- Music: the Music tab's YouTube resolver (State.ytFetchAudio) fetches "You Know How We Do It - Ice Cube" into its own quiet Sound; if anything fails the trailer plays without it.
     ;(function()
         local TL = { on = false, locked = false }
         local WHITE = Color3.new(1, 1, 1)
@@ -14458,14 +14486,14 @@ end
         local TStarterGui = game:GetService("StarterGui")
         local CORE = { "PlayerList", "Health", "Backpack", "EmotesMenu", "Chat" }
         local EQ, ED = Enum.EasingStyle, Enum.EasingDirection
-        -- BEAT GRID, measured offline from the real song (Ken Carson - Hardcore, Deezer 30 s preview, 29.99 s): 156.0 BPM, first beat at 0.302 s.
+        -- BEAT GRID, measured offline from the real song (Ice Cube - You Know How We Do It, Deezer 30 s preview, 29.99 s): 92.9 BPM, first beat at 0.595 s (45 beats fit the preview). Measured offline with a low-band onset comb fit; the downbeat is a best guess (backbeat on beats 2 and 4).
         -- 76 beats (19 bars, 29.23 s) loop seamlessly: when the song reaches LOOP_END it jumps back LOOP_LEN, so the beat phase never moves.
-        local BPM, BEAT0, LOOP_BEATS = 156.0, 0.302, 76
+        local BPM, BEAT0, LOOP_BEATS = 92.9, 0.595, 45
         local SPB = 60 / BPM
         local LOOP_END, LOOP_LEN = BEAT0 + LOOP_BEATS * SPB, LOOP_BEATS * SPB
-        local DUR = BEAT0 + 76 * SPB + 0.45 -- the trailer is exactly as long as the song preview: 76 beats = 19 bars, ends 29.98 s (the preview is 29.99 s long). No loop.
+        local DUR = 29.95 -- the trailer is as long as the song preview (29.99 s) = 45 beats at 92.9 BPM. No loop.
         local function B(n) return BEAT0 + n * SPB end -- time of beat n (4 beats = 1 bar)
-        local SONG_ID, SONG_VOL = "e7ex9owrUpo", 0.32 -- Ken Carson - Hardcore; turned down to 0.32 so the typing clicks can be heard on top of it
+        local SONG_ID, SONG_VOL = nil, 0.32 -- Ice Cube - You Know How We Do It (no YouTube fallback id: those files are m4a/webm anyway); 0.32 so the typing clicks can be heard on top of it
         local GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&@$"
         local function rnd(a, b) return a + math.random() * (b - a) end
         local function glyph() local k = math.random(1, #GLYPHS) return GLYPHS:sub(k, k) end
@@ -14483,7 +14511,8 @@ end
             if e == "m4a" then return { "m4a", "mp3" } elseif e == "webm" then return { "webm", "ogg" } elseif e == "mp4" then return { "mp4", "m4a", "mp3" } end
             return { e }
         end
-        local SONG_Q = "Hardcore Ken Carson"
+        local SONG_Q = "You Know How We Do It Ice Cube"
+        local SONG_FILE = "HeadlessHub_trailer_icecube." -- new cache name so the old Ken Carson file is never reused
         local function songFail(why)
             warn("[Headless Hub] trailer song unavailable: " .. tostring(why) .. " (the trailer plays without music)")
             pcall(function() if notify then notify("Trailer song didn't load", tostring(why):sub(1, 160), 6) end end)
@@ -14512,12 +14541,16 @@ end
                         if not good then fails[#fails + 1] = "Roblox refused " .. file end
                         return good
                     end
-                    for _, e in ipairs({ "m4a", "webm", "mp4" }) do -- leftovers from the old YouTube route can never play
+                    for _, e in ipairs({ "m4a", "webm", "mp4", "mp3", "ogg" }) do -- leftovers: the old YouTube route and the old Ken Carson song
                         local f = "HeadlessHub_trailer_song." .. e
                         if delfile and isfile and isfile(f) then pcall(delfile, f) end
                     end
+                    for _, e in ipairs({ "m4a", "webm", "mp4" }) do
+                        local f = SONG_FILE .. e
+                        if delfile and isfile and isfile(f) then pcall(delfile, f) end
+                    end
                     for _, e in ipairs({ "mp3", "ogg" }) do -- file kept from an earlier load
-                        local f = "HeadlessHub_trailer_song." .. e
+                        local f = SONG_FILE .. e
                         if isfile and isfile(f) then
                             if playable(f) then MUS.file = f return end
                             if delfile then pcall(delfile, f) end
@@ -14536,7 +14569,7 @@ end
                         if not body then fails[#fails + 1] = label .. ": " .. tostring(why) return false end
                         if #body < 20000 then fails[#fails + 1] = label .. ": file too small" return false end
                         if not (body:sub(1, 3) == "ID3" or body:byte(1) == 0xFF or body:sub(1, 4) == "OggS") then fails[#fails + 1] = label .. ": not an mp3" return false end
-                        local f = "HeadlessHub_trailer_song." .. (body:sub(1, 4) == "OggS" and "ogg" or "mp3")
+                        local f = SONG_FILE .. (body:sub(1, 4) == "OggS" and "ogg" or "mp3")
                         if not pcall(writefile, f, body) then fails[#fails + 1] = label .. ": writefile failed" return false end
                         if playable(f) then MUS.file = f return true end
                         if delfile then pcall(delfile, f) end
@@ -14548,8 +14581,9 @@ end
                         local okJ, j = pcall(function() return HttpService:JSONDecode(body) end)
                         return okJ and j or nil
                     end
-                    local function exact(t, artist) -- title has "hardcore" and the artist is Ken Carson
-                        return tostring(t.title or ""):lower():find("hardcore", 1, true) and tostring(artist or ""):lower():find("ken carson", 1, true)
+                    local function exact(t, artist) -- title is "You Know How We Do It" (not a remix) and the artist is Ice Cube
+                        local ti = tostring(t.title or ""):lower()
+                        return ti:find("know how we do it", 1, true) and not ti:find("remix", 1, true) and not ti:find("instrumental", 1, true) and tostring(artist or ""):lower():find("ice cube", 1, true)
                     end
                     -- 1) Deezer 30 s preview (real mp3, direct link)
                     local j = jget("https://api.deezer.com/search?limit=10&q=" .. HttpService:UrlEncode(SONG_Q))
@@ -14572,10 +14606,10 @@ end
                         end
                     end
                     -- 3) last resort: the Music tab's YouTube resolver (often m4a/webm, which Roblox cannot play)
-                    if State.ytFetchAudio then
+                    if State.ytFetchAudio and SONG_ID then
                         local got = State.ytFetchAudio(SONG_ID, function(body, ext)
                             if ext ~= "mp3" and ext ~= "ogg" then return false end
-                            local f = "HeadlessHub_trailer_song." .. ext
+                            local f = SONG_FILE .. ext
                             if pcall(writefile, f, body) then
                                 if playable(f) then MUS.file = f return true end
                                 if delfile then pcall(delfile, f) end
@@ -15368,13 +15402,15 @@ end
             local IP = UDim2.fromScale(0.5, 0.3)
             local TS = math.clamp(math.floor(96 * S), 30, 100)
 
-            -- BEATS 0-8: cold open. Two typed lines, a hard cut, one slam.
+            -- The song is 92.9 BPM, so one beat = 0.65 s and the preview holds 45 beats (11 bars). Scene beats below are SONG beats.
+            -- Nothing is allowed to cover anything else: every on-screen item has its own lane (y fractions below) and a scene is cleared before the next one starts.
+            -- BEATS 0-8: cold open. "EVERY GAME HAS RULES." stays in the top lane, "BREAK THEM." slams into the lane under it.
             atB(0.5, function() mono("HEADLESS HUB  PRESENTS", 18, UDim2.fromScale(0.5, 0.5), 1.0) end)
-            atB(3, function() clear() mono("EVERY GAME HAS RULES.", 28, UDim2.fromScale(0.5, 0.5), 1.3) end)
-            atB(5.5, function() clear() word("BREAK THEM.", 140, UDim2.fromScale(0.5, 0.5), { sticker = true, rot = -2 }) boom(1) shake(4) end)
+            atB(2.5, function() clear() mono("EVERY GAME HAS RULES.", 28, UDim2.fromScale(0.5, 0.34), 1.3) end)
+            atB(5, function() word("BREAK THEM.", 120, UDim2.fromScale(0.5, 0.54), { sticker = true, rot = -2 }) boom(1) shake(4) end)
             atB(7.5, function() clear() end)
 
-            -- BEATS 8-16: the icon bounces in, the name hits on the next two beats, one typed line
+            -- BEATS 8-12: the icon bounces in, the name hits on the next two beats, one typed line
             atB(8, function()
                 clear()
                 beatOn = true
@@ -15385,28 +15421,27 @@ end
             end)
             atB(9, function() word("HEADLESS", 118, UDim2.fromScale(0.5, 0.56)) boom(1) end)
             atB(10, function() word("HUB", 118, UDim2.fromScale(0.5, 0.74), { sticker = true, rot = 2 }) boom(1) end)
-            atB(12, function() mono("ROBLOX SCRIPT HUB", 20, UDim2.new(0.5, 0, 0.9, 0), 0.9) end)
+            atB(11, function() mono("ROBLOX SCRIPT HUB", 20, UDim2.new(0.5, 0, 0.92, 0), 0.9) end)
 
-            -- BEATS 16-24: three slams, one per two beats, each a hard cut; then the stack in half-beat steps and a black beat
-            atB(16, function() clear() ic, ictl = nil, nil word("ONE HUB.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
-            atB(18, function() clear() word("ZERO LIMITS.", 150, UDim2.fromScale(0.5, 0.5), { sticker = true, rot = -2, from = 1.5 }) boom(2) shake(5) end)
-            atB(20, function() clear() word("NO RULES.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
-            atB(22, function() clear() word("ONE HUB.", 84, UDim2.fromScale(0.5, 0.3), { from = 1.25 }) boom(1) end)
-            atB(22.5, function() word("ZERO LIMITS.", 84, UDim2.fromScale(0.5, 0.5), { from = 1.25 }) boom(1) end)
-            atB(23, function() word("NO RULES.", 84, UDim2.fromScale(0.5, 0.7), { sticker = true, from = 1.25, rot = 1.5 }) boom(1) end)
-            atB(23.6, function() clear() end)
+            -- BEATS 12-16: three slams, one per beat, each a hard cut; then the stack and a black beat
+            atB(12, function() clear() ic, ictl = nil, nil word("ONE HUB.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
+            atB(13, function() clear() word("ZERO LIMITS.", 150, UDim2.fromScale(0.5, 0.5), { sticker = true, rot = -2, from = 1.5 }) boom(2) shake(5) end)
+            atB(14, function() clear() word("NO RULES.", 150, UDim2.fromScale(0.5, 0.5), { from = 1.5 }) boom(2) shake(5) end)
+            atB(15, function() clear() word("ONE HUB.", 84, UDim2.fromScale(0.5, 0.24), { from = 1.25 }) boom(1) end)
+            atB(15.33, function() word("ZERO LIMITS.", 84, UDim2.fromScale(0.5, 0.5), { from = 1.25 }) boom(1) end)
+            atB(15.66, function() word("NO RULES.", 84, UDim2.fromScale(0.5, 0.76), { sticker = true, from = 1.25, rot = 1.5 }) boom(1) end)
+            atB(15.95, function() clear() end)
 
-            -- BEATS 24-30: five feature names, cuts speed up from every two beats to every beat; counter in the corner, one mono line each
+            -- BEATS 16-21: five feature names, one per beat; counter in the corner, one mono line each (kept well below the word so they never touch)
             local FEATS = {
                 { "FLY", "Smooth flight at any speed" }, { "ESP", "See every player through walls" }, { "AIMBOT", "Locked on" },
                 { "FREECAM", "Camera control, anywhere" }, { "SHADERS", "A full visual overhaul" },
             }
-            local FSTART = { 24, 26, 27, 28, 29 }
             for i, f in ipairs(FEATS) do
-                atB(FSTART[i], function()
+                atB(15 + i, function()
                     clear()
-                    word(f[1], 170, UDim2.fromScale(0.5, 0.46), { sticker = i % 2 == 0, rot = i % 2 == 0 and 1.5 or 0, from = 1.4 })
-                    mono(f[2], 22, UDim2.new(0.5, 0, 0.46, math.floor(120 * S)), i <= 1 and 0.6 or 0.3)
+                    word(f[1], 150, UDim2.fromScale(0.5, 0.4), { sticker = i % 2 == 0, rot = i % 2 == 0 and 1.5 or 0, from = 1.4 })
+                    mono(f[2], 22, UDim2.fromScale(0.5, 0.68), 0.5)
                     new("TextLabel", { BackgroundTransparency = 1, Text = ("%02d / %02d"):format(i, #FEATS), Font = Enum.Font.Code, TextSize = math.clamp(math.floor(18 * S), 12, 26), TextColor3 = GRAY,
                         TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(math.floor(40 * S), math.floor(34 * S)), Size = UDim2.fromOffset(160, 24), ZIndex = 10, Parent = stage })
                     boom(1)
@@ -15414,7 +15449,7 @@ end
                 end)
             end
 
-            -- BEATS 30-42: the hub's real cards, listed. They stack in two columns, one every half beat, sliding in from alternating sides and landing with a bounce.
+            -- BEATS 21-32: the hub's real cards, listed. They stack in two columns, one every half beat, sliding in from alternating sides and landing with a bounce.
             -- Then the toggles snap on one by one on the half beats. No flip, no glow, no icon behind them. (Search-index entries of the real cards are removed again right away.)
             local function listCard(spec, x, y, cs, side)
                 local w = 380
@@ -15472,7 +15507,7 @@ end
                 { kind = "toggle", title = "Click TP", desc = "Gives a tool — click anywhere to teleport" }, { kind = "button", title = "Shaders", desc = "Open the shaders window", icon = "sun" },
             }
             local made = {}
-            atB(30, function()
+            atB(21, function()
                 clear()
                 pcall(function() -- the trailer cards use the default theme, never the season / red accent (put back when the trailer ends)
                     if not TL.accWas then TL.accWas = Theme.Accent end
@@ -15488,18 +15523,18 @@ end
                 end
             end)
             for k = 1, #LIST do
-                atB(30.5 + (k - 1) * 0.5, function() if made[k] then landCard(made[k]) end end)
-                atB(35 + (k - 1) * 0.375, function() if made[k] then snapOn(made[k], k) end end)
-                atB(38.5 + (k - 1) * 0.0625, function() if made[k] then lightUp(made[k], k) end if k == 1 then boom(2) end end) -- everything shown: wave of white boxes lights up
+                atB(21.5 + (k - 1) * 0.5, function() if made[k] then landCard(made[k]) end end)
+                atB(26 + (k - 1) * 0.25, function() if made[k] then snapOn(made[k], k) end end)
+                atB(28.2 + (k - 1) * 0.05, function() if made[k] then lightUp(made[k], k) end if k == 1 then boom(2) end end) -- everything shown: wave of white boxes lights up
             end
-            for b = 39, 41 do -- the boxes breathe on the beat until the cut
+            for b = 29, 31 do -- the boxes breathe on the beat until the cut
                 atB(b, function() for _, r in ipairs(made) do if r.box and r.box.Parent then tw(r.box, 0.35, { BackgroundTransparency = 0.8 }, EQ.Sine, ED.Out) task.delay(0.35, function() if r.box and r.box.Parent then tw(r.box, 0.35, { BackgroundTransparency = 0.9 }, EQ.Sine, ED.In) end end) end end end)
             end
-            atB(39, function() word("ALL ON.", 64, UDim2.fromScale(0.5, 0.88), { sticker = true, rot = -1.5, from = 1.4 }) boom(2) shake(4) end)
-            atB(41.5, function() clear() end)
+            atB(28.5, function() word("ALL ON.", 64, UDim2.fromScale(0.5, 0.88), { sticker = true, rot = -1.5, from = 1.4 }) boom(2) shake(4) end)
+            atB(31.5, function() clear() end)
 
-            -- BEATS 42-46: command count, counted up in three beats from the real command list, one slam at the end
-            atB(42, function()
+            -- BEATS 32-35: command count, counted up in two beats from the real command list, one slam at the end
+            atB(32, function()
                 clear()
                 boom(1)
                 local N = math.max(10, math.floor(#Commands / 10) * 10)
@@ -15511,7 +15546,7 @@ end
                         if not alive() or not num.Parent then return end
                         num.Text = tostring(math.floor(N * (1 - (1 - k / steps) ^ 3)))
                         if k % 3 == 0 then tick1(0.5, 1.0) end
-                        task.wait(SPB * 3 / steps)
+                        task.wait(SPB * 2 / steps)
                     end
                     if not num.Parent then return end
                     num.Text = N .. "+"
@@ -15521,12 +15556,12 @@ end
                 end)
             end)
 
-            -- BEATS 46-50: one typed line, then a black beat before the drop
-            atB(46, function() clear() mono("THE WAIT IS OVER.", 30, UDim2.fromScale(0.5, 0.5), 1.1) end)
-            atB(49, function() clear() end)
+            -- BEATS 35-38: one typed line, then a black beat before the drop
+            atB(35, function() clear() mono("THE WAIT IS OVER.", 30, UDim2.fromScale(0.5, 0.5), 1.1) end)
+            atB(37, function() clear() end)
 
-            -- BEATS 50-76: the drop. Icon slams down, name punches in letter by letter, two typed lines, a sticker prompt, icon punches on beats 60 and 68, then fade out
-            atB(50, function()
+            -- BEATS 38-45: the drop. Icon slams down, name punches in letter by letter, two typed lines, a sticker prompt, icon punches on beats 60 and 68, then fade out
+            atB(38, function()
                 clear()
                 beatOn = true
                 boom(3)
@@ -15536,10 +15571,10 @@ end
                 tw(ic, 0.34, { Size = UDim2.fromOffset(170 * S, 170 * S) }, EQ.Back, ED.Out)
                 letters("HEADLESS HUB", UDim2.fromScale(0.5, 0.6), 96, { stagger = 0.045, from = 1.9, rot = 8 })
             end)
-            atB(52, function() mono("ONE HUB.   ZERO LIMITS.", 26, UDim2.new(0.5, 0, 0.6, TS * 1.2), 0.9) end)
-            atB(54, function() mono("CRYSTAL  EDITION", 18, UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S), 0.7) end)
-            atB(56, function() word("TYPE  ;  TO BEGIN", 30, UDim2.new(0.5, 0, 0.9, 0), { sticker = true, rot = -1, from = 1.3 }) end)
-            for _, hb in ipairs({ 60, 68 }) do
+            atB(39.5, function() mono("ONE HUB.   ZERO LIMITS.", 26, UDim2.new(0.5, 0, 0.6, TS * 1.2), 0.9) end)
+            atB(41, function() mono("CRYSTAL  EDITION", 18, UDim2.new(0.5, 0, 0.6, TS * 1.2 + 36 * S), 0.7) end)
+            atB(42, function() word("TYPE  ;  TO BEGIN", 30, UDim2.new(0.5, 0, 0.9, 0), { sticker = true, rot = -1, from = 1.3 }) end)
+            for _, hb in ipairs({ 40, 44 }) do
                 atB(hb, function()
                     boom(2)
                     shake(5)
