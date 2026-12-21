@@ -14667,6 +14667,7 @@ end
                 finished = true
                 local function try(f) pcall(f) end
                 try(function() Gui.Enabled = guiWas end)
+                try(function() if TL.accWas then Theme.Accent = TL.accWas TL.accWas = nil end end)
                 try(function() if State.trailerPre then State.trailerPre:Destroy() State.trailerPre = nil end end)
                 for n, was in pairs(coreWas) do try(function() TStarterGui:SetCoreGuiEnabled(Enum.CoreGuiType[n], was) end) end
                 try(function() RunService:UnbindFromRenderStep(CAMN) end)
@@ -15418,9 +15419,12 @@ end
             local function listCard(spec, x, y, cs, side)
                 local w = 380
                 local h = spec.kind == "slider" and 60 or (spec.kind == "button" and 54 or 58)
-                local wrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x + side * W * 0.8, 0.5, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = 12, Parent = stage })
-                new("UIScale", { Scale = cs, Parent = wrap })
-                local holder = new("Frame", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 12, Parent = wrap })
+                local wrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x + side * W * 0.55, 0.5, y + 26 * cs), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = 12, Parent = stage })
+                local us = new("UIScale", { Scale = cs * 0.86, Parent = wrap })
+                -- white box behind the card: invisible until the whole list has landed, then it lights up (lightUp)
+                local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(w + 8, h + 8), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 11, Parent = wrap },
+                    { new("UICorner", { CornerRadius = UDim.new(0, 14) }), new("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1 }) })
+                local holder = new("CanvasGroup", { Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 12, Parent = wrap })
                 local n0 = #Registry
                 local obj, c
                 if spec.kind == "toggle" then obj = toggle({ parent = holder, text = spec.title, desc = spec.desc }) c = obj.Card
@@ -15428,11 +15432,22 @@ end
                 else c = button(holder, spec.title, spec.desc, nil, spec.icon) end
                 for i = #Registry, n0 + 1, -1 do Registry[i] = nil end
                 new("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, AutoButtonColor = false, Parent = holder }) -- nobody can poke a trailer card
-                return { obj = obj, card = c, wrap = wrap, spec = spec, x = x, y = y }
+                return { obj = obj, card = c, wrap = wrap, spec = spec, x = x, y = y, y0 = y, us = us, cs = cs, holder = holder, box = box, w = w, h = h }
             end
             local function landCard(r)
-                tw(r.wrap, 0.3, { Position = UDim2.new(0.5, r.x, 0.5, r.y) }, EQ.Back, ED.Out)
-                snd(TICK, 0.7, 0.9, G.ui)
+                -- smooth glide: eases in from the side and slightly below, fades in and grows to full size with no overshoot
+                tw(r.wrap, 0.85, { Position = UDim2.new(0.5, r.x, 0.5, r.y) }, EQ.Quint, ED.Out)
+                tw(r.us, 0.85, { Scale = r.cs }, EQ.Quint, ED.Out)
+                tw(r.holder, 0.5, { GroupTransparency = 0 }, EQ.Sine, ED.Out)
+                snd(TICK, 0.5, 0.8, G.ui)
+            end
+            local function lightUp(r, n, final) -- white box behind the card fades up, swells a little, then settles to a soft glow
+                if not (r.box and r.box.Parent) then return end
+                local st = r.box:FindFirstChildOfClass("UIStroke")
+                r.box.BackgroundTransparency = 0.45
+                if st then st.Transparency = 0.1 end
+                tw(r.box, 0.5, { BackgroundTransparency = final and 0.9 or 0.88, Size = UDim2.fromOffset(r.w + 22, r.h + 22) }, EQ.Quint, ED.Out)
+                if st then tw(st, 0.5, { Transparency = 0.55 }, EQ.Quint, ED.Out) end
             end
             local function snapOn(r, n)
                 local spec = r.spec
@@ -15459,6 +15474,10 @@ end
             local made = {}
             atB(30, function()
                 clear()
+                pcall(function() -- the trailer cards use the default theme, never the season / red accent (put back when the trailer ends)
+                    if not TL.accWas then TL.accWas = Theme.Accent end
+                    Theme.Accent = ACCENTS[1][2]
+                end)
                 local cs = math.min(S * 1.25, (W * 0.94) / 784)
                 local pitch = math.floor(70 * cs)
                 local hdr = txt("", 18, { Font = Enum.Font.Code, TextColor3 = GRAY, Position = UDim2.new(0.5, 0, 0.5, -math.floor(pitch * 2.55)) })
@@ -15469,8 +15488,12 @@ end
                 end
             end)
             for k = 1, #LIST do
-                atB(31 + (k - 1) * 0.5, function() if made[k] then landCard(made[k]) end boom(1) end)
-                atB(35 + (k - 1) * 0.5, function() if made[k] then snapOn(made[k], k) end end)
+                atB(30.5 + (k - 1) * 0.5, function() if made[k] then landCard(made[k]) end end)
+                atB(35 + (k - 1) * 0.375, function() if made[k] then snapOn(made[k], k) end end)
+                atB(38.5 + (k - 1) * 0.0625, function() if made[k] then lightUp(made[k], k) end if k == 1 then boom(2) end end) -- everything shown: wave of white boxes lights up
+            end
+            for b = 39, 41 do -- the boxes breathe on the beat until the cut
+                atB(b, function() for _, r in ipairs(made) do if r.box and r.box.Parent then tw(r.box, 0.35, { BackgroundTransparency = 0.8 }, EQ.Sine, ED.Out) task.delay(0.35, function() if r.box and r.box.Parent then tw(r.box, 0.35, { BackgroundTransparency = 0.9 }, EQ.Sine, ED.In) end end) end end end)
             end
             atB(39, function() word("ALL ON.", 64, UDim2.fromScale(0.5, 0.88), { sticker = true, rot = -1.5, from = 1.4 }) boom(2) shake(4) end)
             atB(41.5, function() clear() end)
