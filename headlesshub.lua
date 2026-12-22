@@ -4892,7 +4892,7 @@ State.ADMINSHOW_WALK_ID = "507777826"   -- <<< walk animation id (numbers only).
 State.ADMINSHOW_IDLE_ID = "507766666"   -- <<< idle animation id for the roar/stand pose
 State.ADMINSHOW_SCALE   = 5             -- <<< how big you are (1 = normal player, 5 = giant)
 State.ADMINSHOW_SPEED   = 20            -- <<< walk speed in studs per second (the walk animation is slowed to match the size)
-State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / lasers / roar (0 - 2)
+State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / roar (0 = silent, 0.3 = default, 1 = loud)
 ;(function()
     if PF.skip("adminshow") then return end
     local OWNER_ID = 9755612419
@@ -4901,11 +4901,11 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
     local assetOf = getcustomasset or getsynasset
     local TAU = math.pi * 2
     local UP = Vector3.new(0, 1, 0)
-    local SOUND_VER = "v1"
+    local SOUND_VER = "v2"
     local function flat(v) return Vector3.new(v.X, 0, v.Z) end
     local function unit(v, fb) if v.Magnitude < 1e-4 then return fb or Vector3.new(0, 0, -1) end return v.Unit end
     local function rotY(v, a) local c, s = math.cos(a), math.sin(a) return Vector3.new(v.X * c + v.Z * s, v.Y, -v.X * s + v.Z * c) end
-    local function vol() return math.clamp(tonumber(State.ADMINSHOW_VOLUME) or 1, 0, 2) end
+    local function vol() return math.clamp(tonumber(State.ADMINSHOW_VOLUME) or 0.3, 0, 1.5) end
 
     ---------------------------------------------------------------- sounds (synthesized .wav files, cached; no downloads, no asset ids)
     local snd = {}
@@ -4916,7 +4916,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
         local out = table.create(n)
         for i = 0, n - 1 do
             if i % 5000 == 4999 then task.wait() end
-            local s = math.clamp(gen(i / RATE), -1, 1)
+            local s = math.clamp(gen(i / RATE) * 0.5, -1, 1)
             out[i + 1] = string.pack("<i2", math.floor(s * 32760))
         end
         local data = table.concat(out)
@@ -4995,7 +4995,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
         if not id or not parent then return end
         local s = Instance.new("Sound")
         s.SoundId = id
-        s.Volume = math.clamp(v * vol(), 0, 10)
+        s.Volume = math.clamp(v * vol(), 0, 2)
         s.PlaybackSpeed = speed or 1
         s.Looped = looped == true
         s.RollOffMode = Enum.RollOffMode.InverseTapered
@@ -5012,7 +5012,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
     local function lerpA(a, b, k) return a + (b - a) * k end
 
     local function runShow(isTest)
-        if current then return end
+        if current then error("a show is already running (!adminshow stop)", 0) end
         local S = { dead = false, debris = {}, craters = 0, shake = 0, lasers = false, t = 0 }
         current = S
         local cam = workspace.CurrentCamera
@@ -5143,14 +5143,18 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
             local okD = pcall(function() desc = Players:GetHumanoidDescriptionFromUserId(OWNER_ID) end)
             if not okD or not desc then desc = Instance.new("HumanoidDescription") end
             local ok, m = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end)
-            if not ok or not m then return false end
+            if not ok or not m then
+                S.buildErr = "CreateHumanoidModelFromDescription: " .. tostring(m)
+                ok, m = pcall(function() return Players:CreateHumanoidModelFromUserId(OWNER_ID) end)
+            end
+            if not ok or not m then S.buildErr = (S.buildErr or "") .. " | FromUserId: " .. tostring(m) return false end
             model = m
             model.Name = "HH_OwnerShowGiant"
             model.Parent = folder
             hum = model:FindFirstChildOfClass("Humanoid")
             hrp = model:FindFirstChild("HumanoidRootPart")
             head = model:FindFirstChild("Head")
-            if not (hum and hrp and head) then return false end
+            if not (hum and hrp and head) then S.buildErr = "avatar has no Humanoid/Head/RootPart" return false end
             hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
             hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
             pcall(function() model:ScaleTo(sc) end)
@@ -5462,15 +5466,15 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
             end)
         end
         local function playIntroBanner()
-            addShake(2.2)
-            sfx("stomp", ui, 6, 0.6)
-            flash.BackgroundTransparency = 0.7
+            addShake(1.4)
+            sfx("stomp", ui, 2, 0.6)
+            flash.BackgroundTransparency = 0.88
             tween(flash, 0.9, { BackgroundTransparency = 1 })
             tween(strip, 0.45, { Size = UDim2.new(1, 0, 0, 140) }, Enum.EasingStyle.Back)
             tween(title, 0.5, { TextTransparency = 0, TextStrokeTransparency = 0.2 })
             tween(tScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
             task.delay(0.5, function() tween(sub, 0.6, { TextTransparency = 0.05, TextStrokeTransparency = 0.4 }) end)
-            task.delay(1.4, function() flash.BackgroundTransparency = 0.78 tween(flash, 0.7, { BackgroundTransparency = 1 }) sfx("stomp", ui, 5, 0.5) addShake(2) end)
+            task.delay(1.4, function() flash.BackgroundTransparency = 0.92 tween(flash, 0.7, { BackgroundTransparency = 1 }) sfx("stomp", ui, 1.5, 0.5) addShake(1.2) end)
         end
         local function hideBanner()
             tween(title, 0.6, { TextTransparency = 1, TextStrokeTransparency = 1 })
@@ -5516,7 +5520,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
                 bindCam()
                 task.spawn(function() prepareSounds() end)
                 local built = false
-                task.spawn(function() built = buildModel() S.buildDone = true end)
+                task.spawn(function() local okB, rB = pcall(buildModel) built = okB and rB or false if not okB then S.buildErr = tostring(rB) end S.buildDone = true end)
                 -- mood: slight red grade for the whole show
                 cc = Instance.new("ColorCorrectionEffect") cc.Name = "HH_OwnerShowCC" cc.Parent = Lighting
                 tween(cc, 2, { TintColor = Color3.fromRGB(255, 226, 226), Contrast = 0.12, Saturation = -0.12 })
@@ -5526,7 +5530,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
                 local t0 = os.clock()
                 while not S.dead and (os.clock() - t0 < 3.3 or not S.buildDone) and os.clock() - t0 < 14 do RunService.Heartbeat:Wait() end
                 if S.dead then return end
-                if not built then notify("Owner show", "Couldn't build the owner's avatar here.", 5) return end
+                if not built then notify("Owner show can't start", "Couldn't build your avatar here: " .. tostring(S.buildErr or "unknown"):sub(1, 140), 12) return end
                 task.wait(0.01)
                 jointsInit()
                 if not walkTrack then procedural = true end
@@ -5630,13 +5634,29 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
                 run(1.4, function(dt, t, a) setAlpha(1 - a) setEyes(1 - a) place(dt) end)
                 run(2.0)
             end)
-            if not ok then warn("[Headless Hub] owner show stopped: " .. tostring(err)) end
+            if not ok then warn("[Headless Hub] owner show stopped: " .. tostring(err)) notify("Owner show stopped", tostring(err):sub(1, 160), 12) end
             finish()
         end)
     end
 
-    ---------------------------------------------------------------- receiving the owner's broadcast
-    State.OwnerShowTest = function() runShow(true) end
+    local function runSafe(isTest)
+        local ok, e = pcall(runShow, isTest)
+        if not ok then
+            notify("Owner show failed to start", tostring(e):sub(1, 160), 12)
+            current = nil
+            pcall(function() RunService:UnbindFromRenderStep("HH_OwnerShowCam") end)
+            pcall(function() local f = workspace.CurrentCamera:FindFirstChild("HH_OwnerShow") if f then f:Destroy() end end)
+            pcall(function() for _, par in ipairs({ Gui.Parent, LP:FindFirstChild("PlayerGui") }) do local u = par and par:FindFirstChild("HH_OwnerShowUI") if u then u:Destroy() end end end)
+            pcall(function() local c = workspace.CurrentCamera c.CameraType = Enum.CameraType.Custom end)
+        end
+    end
+    State.OwnerShowTest = function() runSafe(true) end
+    if LP.UserId == OWNER_ID then -- proof for the owner that this version of the script is the one running
+        task.spawn(function()
+            task.wait(8)
+            notify("👑 Owner show ready", "Type !adminshow test to preview on your screen, or !adminshow to send it to everyone (needs the new worker.js).", 9)
+        end)
+    end
     local function allowed()
         return Saved.allowOwnerShow ~= false and LP.UserId ~= OWNER_ID and not current
     end
@@ -5644,7 +5664,7 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
         Saved.lastAdminShow = id
         ENV.HH_AdminShowSeen = id
         save()
-        if allowed() then task.spawn(function() pcall(runShow, false) end) end
+        if allowed() then task.spawn(runSafe, false) end
     end
     local function pollShow()
         local url = base .. "/adminshow?_=" .. os.time() .. math.random(1000, 9999)
@@ -5686,8 +5706,9 @@ State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / 
         a = tostring(a or ""):lower():gsub("%s+", "")
         if a == "stop" then if State.AdminShowStop then State.AdminShowStop() end return end
         if a == "test" or a == "me" then
-            task.spawn(function() prepareSounds() pcall(runShow, true) end)
-            notify("Owner show", "Previewing on your screen only. !adminshow stop ends it.", 5)
+            task.spawn(prepareSounds)
+            task.spawn(runSafe, true)
+            notify("Owner show", "Starting a preview on your screen only (~38s). !adminshow stop ends it.", 5)
             return
         end
         if tick() - lastSent < 40 then notify("Owner show", "Already sent. Wait " .. math.ceil(40 - (tick() - lastSent)) .. "s.", 3) return end
