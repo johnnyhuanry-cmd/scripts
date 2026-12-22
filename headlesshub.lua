@@ -1099,8 +1099,93 @@ local function one(n, name)
         Debris:AddItem(c, 2)
     end)
 end
+-- ICE-WATER hover sound for the dock / toolbar: glassy ice-cube clinks with a little water bubble. Built once as small .wav files (cached), no downloads needed.
+-- Optional: State.HOVER_ICE_URL = a DIRECT .mp3 link (for example the Pixabay "ice water" file: on its page press Download, then copy the link of the .mp3 it gives you). Then each hover
+-- plays a random ~0.4 second slice of that recording instead.
+State.HOVER_ICE_URL = ""
+local ICE = { files = {}, ready = false }
+local function iceWav(i)
+    local RATE, DUR = 22050, 0.42
+    local n = math.floor(RATE * DUR)
+    local out = table.create(n)
+    local f0 = ({ 2350, 3050, 3700, 2750, 3350 })[i] or 3000
+    local bub = (i % 2 == 1)
+    local seed, lp = 31 * i, 0
+    local TAUi = math.pi * 2
+    local ratio, dec, amp = { 1, 2.76, 5.4, 8.93 }, { 38, 52, 70, 95 }, { 0.5, 0.32, 0.18, 0.1 }
+    for k = 0, n - 1 do
+        if k % 6000 == 5999 then task.wait() end
+        local t = k / RATE
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        local w = seed / 1073741824 - 1
+        lp = lp + (w - lp) * 0.5
+        local x = 0
+        for q = 1, 4 do x = x + math.sin(TAUi * f0 * ratio[q] * t) * math.exp(-t * dec[q]) * amp[q] end
+        x = x + (w - lp) * math.exp(-t * 260) * 0.9 -- the tiny tick of the cubes touching
+        if bub and t > 0.015 then x = x + math.sin(TAUi * (420 * t + 1200 * t * t)) * math.exp(-t * 26) * 0.18 end -- little water bubble
+        local t2 = t - 0.07 -- a softer second clink right after
+        if t2 > 0 then x = x + math.sin(TAUi * f0 * 1.19 * t2) * math.exp(-t2 * 48) * 0.25 + math.sin(TAUi * f0 * 3.28 * t2) * math.exp(-t2 * 66) * 0.12 end
+        out[k + 1] = string.pack("<i2", math.floor(math.clamp(x * 0.8, -1, 1) * 32000))
+    end
+    local data = table.concat(out)
+    local function u32(v) return string.pack("<I4", v) end
+    return "RIFF" .. u32(36 + #data) .. "WAVEfmt " .. u32(16) .. string.pack("<I2I2", 1, 1) .. u32(RATE) .. u32(RATE * 2) .. string.pack("<I2I2", 2, 16) .. "data" .. u32(#data) .. data
+end
+task.spawn(function()
+    task.wait(2.5)
+    pcall(function()
+        local assetOfI = getcustomasset or getsynasset
+        if not (assetOfI and writefile) then return end
+        local url = tostring(State.HOVER_ICE_URL or "")
+        if url:match("^https?://") then
+            local file = "HeadlessHub_hover_ice_custom_" .. #url .. ".mp3"
+            if not (isfile and isfile(file)) then
+                local REQi = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+                local okR, res = pcall(function() return REQi and REQi({ Url = url, Method = "GET" }) end)
+                if okR and type(res) == "table" and type(res.Body) == "string" and #res.Body > 20000 then pcall(writefile, file, res.Body) end
+            end
+            if isfile and isfile(file) then ICE.custom = assetOfI(file) end
+        end
+        for i = 1, 5 do
+            local f = "HeadlessHub_hover_ice_v1_" .. i .. ".wav"
+            if not (isfile and isfile(f)) then writefile(f, iceWav(i)) end
+            ICE.files[#ICE.files + 1] = assetOfI(f)
+        end
+        ICE.ready = true
+    end)
+end)
+local lastIce = 0
+local function playIce()
+    if tick() - lastIce < 0.06 then return end
+    lastIce = tick()
+    pcall(function()
+        local v = math.clamp(tonumber(Saved.uiVol) or 0.6, 0, 1)
+        local c = Instance.new("Sound")
+        c.Name = "HH_ice"
+        if ICE.custom then
+            c.SoundId = ICE.custom
+            c.Volume = 0.8 * v * 1.4
+            c.TimePosition = math.random() * 24
+            c.Parent = SoundService
+            c:Play()
+            task.delay(0.4, function() if c.Parent then tw(c, 0.1, { Volume = 0 }) end end)
+            Debris:AddItem(c, 0.7)
+        else
+            c.SoundId = ICE.files[math.random(#ICE.files)]
+            c.Volume = 0.35 * v * 1.6
+            c.PlaybackSpeed = 0.92 + math.random() * 0.2
+            c.Parent = SoundService
+            c:Play()
+            Debris:AddItem(c, 1)
+        end
+    end)
+end
 play = function(name)
     if not Saved.uiSounds then return end
+    if name == "dockhover" then
+        if ICE.ready then playIce() return end
+        name = "hover"
+    end
     if name == "hover" then
         if tick() - lastHover < 0.045 then return end
         lastHover = tick()
@@ -2914,7 +2999,7 @@ for _, t in ipairs(TABS) do
             paint(ic, b.active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or tc:Lerp(ICON_C, 0.35), 0.22) -- every tab has its own pastel hue; your accent colour when the tab is open
         end
         b.bst = bst
-        btn.MouseEnter:Connect(function() b.hovered = true SB.hoverB = b play("hover") showTip(btn, t.title) end)
+        btn.MouseEnter:Connect(function() b.hovered = true SB.hoverB = b play("dockhover") showTip(btn, t.title) end)
         btn.MouseLeave:Connect(function() b.hovered = false if SB.hoverB == b then SB.hoverB = nil hideTip() end end)
         btn.MouseButton1Click:Connect(function()
             play("click")
@@ -3178,7 +3263,7 @@ do
     bind(Players.PlayerRemoving, function() task.defer(upd) end)
 end
 
-Logo.MouseEnter:Connect(function() play("hover") tw(LogoScale, 0.3, { Scale = 1.06 }) showTip(Logo, SB.Collapsed and "Open dock" or "Minimize dock") end)
+Logo.MouseEnter:Connect(function() play("dockhover") tw(LogoScale, 0.3, { Scale = 1.06 }) showTip(Logo, SB.Collapsed and "Open dock" or "Minimize dock") end)
 Logo.MouseLeave:Connect(function() tw(LogoScale, 0.25, { Scale = 1 }) hideTip() end)
 function SB.toggleCollapse() -- minimize the window to the pill / bring it back
     play("click")
@@ -4353,8 +4438,12 @@ end
                 alias = { "js", "scare" }, run = function(a) if State.jumpscareCmd then State.jumpscareCmd(a) else notify("Jumpscare didn't load") end end })
             add({ name = "alltrailer", desc = own .. "play the Headless Hub trailer for EVERYONE running the hub right now, including you (needs your admin token + the new worker.js)",
                 alias = { "alltrail", "trailerall" }, run = function() if State.allTrailerCmd then State.allTrailerCmd() else notify("Trailer didn't load") end end })
-            add({ name = "adminshow", usage = "[test|stop]", arg = "value", desc = own .. "the OWNER SHOW: everyone running the hub sees you (laser eyes, giant stomps) walk up and tear up the map. !adminshow test previews it on your screen only",
+            add({ name = "adminshow", desc = own .. "the OWNER SHOW: everyone running the hub sees you (laser eyes, giant stomps) walk up and tear up the map. Sends it to everyone right away (needs your admin token + the new worker.js)",
                 alias = { "ownershow", "entrance" }, run = function(a) if State.adminShowCmd then State.adminShowCmd(a) else notify("Owner show didn't load") end end })
+            add({ name = "adminshowtest", desc = own .. "preview the owner show on YOUR screen only (nobody else sees it)", alias = { "showtest", "testshow" },
+                run = function() if State.adminShowCmd then State.adminShowCmd("test") else notify("Owner show didn't load") end end })
+            add({ name = "adminshowstop", desc = own .. "stop the owner show on your screen", alias = { "showstop", "stopshow" },
+                run = function() if State.adminShowCmd then State.adminShowCmd("stop") else notify("Owner show didn't load") end end })
         end
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
@@ -4892,6 +4981,23 @@ State.ADMINSHOW_WALK_ID = "507777826"   -- <<< walk animation id (numbers only).
 State.ADMINSHOW_IDLE_ID = "507766666"   -- <<< idle animation id for the roar/stand pose
 State.ADMINSHOW_SCALE   = 5             -- <<< how big you are (1 = normal player, 5 = giant)
 State.ADMINSHOW_SPEED   = 20            -- <<< walk speed in studs per second (the walk animation is slowed to match the size)
+State.ADMINSHOW_MESSAGES = {            -- <<< what you "say" to everyone before the show starts (one line at a time, typed out)
+    "hey everyone. it's me, the owner of Headless Hub.",
+    "i just wanted to say thank you for running my script.",
+    "but some of you are getting a little too comfortable...",
+    "so look up.",
+}
+State.ADMINSHOW_ANIM_PACK = "" -- (OFF by default: Roblox refuses animations it does not own and spams the console with warnings. Put a pack id here to try it once; a failure is remembered.) was "122624202931600" -- <<< Roblox asset id of an animation pack (Toolbox model with Animation objects named Walk / Idle ...). It is tried first; if Roblox refuses to play it the default walk is used
+State.ADMINSHOW_SONG_YT = "uAZJ85b7xdI"  -- <<< YouTube id of the show's song. Roblox can't play YouTube audio, so the hub looks the song up on Deezer and plays its 30 s preview instead
+State.ADMINSHOW_SONG_QUERY = ""          -- <<< optional: "artist title" to search on Deezer instead of using the YouTube title
+State.ADMINSHOW_SONG_TRACK = nil         -- <<< optional: exact Deezer track number (deezer.com/track/NUMBER)
+State.ADMINSHOW_SONG_DROP = 0            -- <<< seconds into the 30 s preview where the beat drops (0 = auto-detect from the loudness)
+State.ADMINSHOW_SONG_VOLUME = 0.5
+State.ADMINSHOW_DAMAGE  = true          -- <<< the flying blocks hurt (and the rift in the ground drops you into lava). false = harmless special effects
+State.ADMINSHOW_BLOCK_DAMAGE = 20       -- <<< health lost per flying block that hits you
+State.ADMINSHOW_KILL    = true          -- <<< at the very end the laser eyes lock onto the viewer and kill their character (set false to disable)
+State.ADMINSHOW_STOMP_SOUND = true      -- <<< soft deep thud that plays with the camera shake (footsteps / landing). false = silent shake
+State.ADMINSHOW_ROAR_SOUND  = false     -- <<< the roar sound
 State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / roar (0 = silent, 0.3 = default, 1 = loud)
 ;(function()
     if PF.skip("adminshow") then return end
@@ -4901,7 +5007,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
     local assetOf = getcustomasset or getsynasset
     local TAU = math.pi * 2
     local UP = Vector3.new(0, 1, 0)
-    local SOUND_VER = "v2"
+    local SOUND_VER = "v6"
     local function flat(v) return Vector3.new(v.X, 0, v.Z) end
     local function unit(v, fb) if v.Magnitude < 1e-4 then return fb or Vector3.new(0, 0, -1) end return v.Unit end
     local function rotY(v, a) local c, s = math.cos(a), math.sin(a) return Vector3.new(v.X * c + v.Z * s, v.Y, -v.X * s + v.Z * c) end
@@ -4924,26 +5030,46 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         return "RIFF" .. u32(36 + #data) .. "WAVEfmt " .. u32(16) .. string.pack("<I2I2", 1, 1) .. u32(RATE) .. u32(RATE * 2) .. string.pack("<I2I2", 2, 16) .. "data" .. u32(#data) .. data
     end
     local GEN = {
-        stomp = { 1.3, function()
-            local ph, lp1, lp2, seed = 0, 0, 0, 777
+        stomp = { 0.9, function() -- soft deep thud: pitch-dropping sine + low rumble, no harsh noise
+            local ph, lp, seed = 0, 0, 777
             return function(t)
-                ph = ph + TAU * (24 + 60 * math.exp(-t * 15)) / RATE
+                ph = ph + TAU * (34 + 46 * math.exp(-t * 20)) / RATE
                 seed = (seed * 1103515245 + 12345) % 2147483648
-                local w = seed / 1073741824 - 1
-                lp1 = lp1 + (w - lp1) * 0.10
-                lp2 = lp2 + (w - lp2) * 0.015
-                local x = math.sin(ph) * math.exp(-t * 4.5) + lp1 * math.exp(-t * 11) * 2.2 + lp2 * math.exp(-t * 2.6) * 6
-                return sat(x * math.min(t / 0.004, 1) * 1.7)
+                lp = lp + ((seed / 1073741824 - 1) - lp) * 0.025
+                local x = math.sin(ph) * math.exp(-t * 6.5) + lp * math.exp(-t * 9) * 3
+                return sat(x * math.min(t / 0.006, 1) * 1.3) * 0.9
             end
         end },
-        laser = { 0.5, function() -- seamless loop (every frequency is a whole number of cycles per 0.5s)
+        snap = { 0.35, function() -- finger snap: very sharp noise click, a bright ring and a short hollow "pop" of the palm
+            local seed, lp, lp2 = 5, 0, 0
             return function(t)
-                local ph = TAU * 440 * t + 3 * math.sin(TAU * 20 * t)
-                local x = 0
-                for k = 1, 5 do x = x + math.sin(k * ph) / (k ^ 0.9) end
-                x = x * 0.55 + 0.28 * math.sin(TAU * 2200 * t + 5 * math.sin(TAU * 60 * t)) + 0.2 * math.sin(TAU * 90 * t)
-                x = x * (0.82 + 0.18 * (math.sin(TAU * 50 * t) > 0 and 1 or -1))
-                return sat(x * 0.9)
+                seed = (seed * 1103515245 + 12345) % 2147483648
+                local w = seed / 1073741824 - 1
+                lp = lp + (w - lp) * 0.5
+                lp2 = lp2 + (w - lp2) * 0.12
+                local click = (w - lp) * math.exp(-t * 220) * 2.4                  -- bright transient
+                local crack = (lp - lp2) * math.exp(-t * 90) * 1.6                 -- mid-band snap body
+                local ring = math.sin(TAU * 3100 * t) * math.exp(-t * 70) * 0.5 + math.sin(TAU * 1650 * t) * math.exp(-t * 48) * 0.4
+                local pop = math.sin(TAU * (480 - 900 * t) * t) * math.exp(-t * 38) * 0.7 -- hollow palm thump, pitch drops fast
+                return sat((click + crack + ring + pop) * 1.1)
+            end
+        end },
+        type = { 0.06, function() -- tiny keyboard tick for the typed messages
+            local seed = 99
+            return function(t)
+                seed = (seed * 1103515245 + 12345) % 2147483648
+                local w = seed / 1073741824 - 1
+                return sat((math.sin(TAU * 2300 * t) * 0.55 + w * 0.45) * math.exp(-t * 95) * 1.1)
+            end
+        end },
+        laser = { 0.5, function() -- deep heat-ray hum + hissing shimmer + crackle; seamless loop (every frequency is a whole number of cycles per 0.5 s)
+            return function(t)
+                local x = 0.9 * math.sin(TAU * 96 * t) + 0.55 * math.sin(TAU * 192 * t + 1.6 * math.sin(TAU * 6 * t)) + 0.3 * math.sin(TAU * 288 * t)
+                local shimmer = math.sin(TAU * 3000 * t + 3 * math.sin(TAU * 10 * t)) * (0.5 + 0.5 * math.sin(TAU * 14 * t))
+                local crackle = math.sin(TAU * 1600 * t) * math.sin(TAU * 38 * t) * ((math.sin(TAU * 22 * t + 0.7) > 0.55) and 1 or 0)
+                x = x + 0.16 * shimmer + 0.22 * crackle
+                x = x * (0.85 + 0.15 * math.sin(TAU * 8 * t))
+                return sat(x * 0.55)
             end
         end },
         charge = { 1.4, function()
@@ -4990,12 +5116,14 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             end)
         end
     end
-    local function sfx(name, parent, v, speed, looped)
+    local function sfx(name, parent, v, speed, looped, raw)
         local id = snd[name]
         if not id or not parent then return end
+        if name == "stomp" and State.ADMINSHOW_STOMP_SOUND ~= true then return end
+        if name == "roar" and State.ADMINSHOW_ROAR_SOUND ~= true then return end
         local s = Instance.new("Sound")
         s.SoundId = id
-        s.Volume = math.clamp(v * vol(), 0, 2)
+        s.Volume = raw and math.clamp(v, 0, 10) or math.clamp(v * vol(), 0, 2)
         s.PlaybackSpeed = speed or 1
         s.Looped = looped == true
         s.RollOffMode = Enum.RollOffMode.InverseTapered
@@ -5008,6 +5136,90 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
     end
 
     ---------------------------------------------------------------- the show
+    ---------------------------------------------------------------- the show's song: Deezer 30 s preview of the YouTube song (Roblox only plays mp3/ogg, YouTube serves m4a/webm)
+    local SONG = { state = "idle", file = nil, info = nil }
+    local function httpGet(url)
+        if not REQ then return nil end
+        local ok, res = pcall(REQ, { Url = url, Method = "GET" })
+        if not ok or type(res) ~= "table" then return nil end
+        if (tonumber(res.StatusCode) or 0) >= 400 or type(res.Body) ~= "string" then return nil end
+        return res.Body
+    end
+    local function jsonGet(url)
+        local b = httpGet(url)
+        if not b then return nil end
+        local ok, j = pcall(function() return HttpService:JSONDecode(b) end)
+        return ok and j or nil
+    end
+    local function cleanTitle(t)
+        t = tostring(t or "")
+        t = t:gsub("%b()", " "):gsub("%b[]", " "):gsub("[Oo]fficial", " "):gsub("[Mm]usic [Vv]ideo", " "):gsub("[Ll]yrics?", " "):gsub("[Vv]ideo", " "):gsub("[Aa]udio", " "):gsub("%s+", " ")
+        return (t:gsub("^%s+", ""):gsub("%s+$", ""))
+    end
+    local function songPrefetch()
+        if SONG.state ~= "idle" then return end
+        SONG.state = "loading"
+        task.spawn(function()
+            local ok, err = pcall(function()
+                if not (assetOf and writefile and REQ) then error("this executor has no getcustomasset / writefile / request", 0) end
+                local yt = tostring(State.ADMINSHOW_SONG_YT or ""):gsub("[^%w_%-]", "")
+                local query = tostring(State.ADMINSHOW_SONG_QUERY or "")
+                local track = tonumber(State.ADMINSHOW_SONG_TRACK)
+                local tag = track and ("t" .. track) or (query ~= "" and ("q" .. #query .. "_" .. (select(2, query:gsub("%w", "")) % 997))) or yt
+                local base = "HeadlessHub_showsong_" .. tag
+                for _, e in ipairs({ "mp3", "ogg" }) do
+                    if isfile and isfile(base .. "." .. e) then
+                        SONG.file = base .. "." .. e
+                        SONG.info = (isfile(base .. ".txt") and readfile(base .. ".txt")) or tag
+                        return
+                    end
+                end
+                local function tryTrack(t)
+                    if type(t) ~= "table" or type(t.preview) ~= "string" or t.preview == "" then return false end
+                    local body = httpGet(t.preview)
+                    if not body or #body < 20000 then return false end
+                    if not (body:sub(1, 3) == "ID3" or body:byte(1) == 0xFF or body:sub(1, 4) == "OggS") then return false end
+                    local ext = body:sub(1, 4) == "OggS" and "ogg" or "mp3"
+                    writefile(base .. "." .. ext, body)
+                    local info = (type(t.artist) == "table" and tostring(t.artist.name) or "?") .. " - " .. tostring(t.title)
+                    pcall(writefile, base .. ".txt", info)
+                    SONG.file, SONG.info = base .. "." .. ext, info
+                    return true
+                end
+                if track then
+                    if tryTrack(jsonGet("https://api.deezer.com/track/" .. track)) then return end
+                    error("Deezer track " .. track .. " has no preview", 0)
+                end
+                local q = query
+                if q == "" then
+                    local o = jsonGet("https://www.youtube.com/oembed?format=json&url=" .. HttpService:UrlEncode("https://www.youtube.com/watch?v=" .. yt))
+                    if type(o) ~= "table" or type(o.title) ~= "string" then error("couldn't read the YouTube title", 0) end
+                    local title = cleanTitle(o.title)
+                    local found
+                    for _, sep in ipairs({ " - ", " – ", " — ", " | " }) do
+                        local i, j = title:find(sep, 1, true)
+                        if i then found = title:sub(1, i - 1) .. " " .. title:sub(j + 1) break end
+                    end
+                    if found then q = found
+                    else
+                        local au = tostring(o.author_name or ""):gsub(" %- Topic$", ""):gsub("VEVO$", "")
+                        q = title .. " " .. cleanTitle(au)
+                    end
+                    SONG.ytTitle = o.title
+                end
+                local j = jsonGet("https://api.deezer.com/search?limit=10&q=" .. HttpService:UrlEncode(q))
+                if type(j) == "table" and type(j.data) == "table" then
+                    for _, t in ipairs(j.data) do if tryTrack(t) then return end end
+                end
+                error("no Deezer preview found for '" .. q .. "'", 0)
+            end)
+            SONG.state = ok and "ready" or "failed"
+            SONG.err = (not ok) and tostring(err) or nil
+            if not ok then warn("[Headless Hub] owner show song unavailable: " .. tostring(err)) end
+        end)
+    end
+    State.AdminShowSong = SONG
+
     local current -- the running show (only one at a time)
     local function lerpA(a, b, k) return a + (b - a) * k end
 
@@ -5019,7 +5231,9 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         local folder = Instance.new("Folder")
         folder.Name = "HH_OwnerShow"
         folder.Parent = cam
+        S.folder = folder
         local ui = Instance.new("ScreenGui")
+        S.ui = ui
         ui.Name = "HH_OwnerShowUI"
         ui.ResetOnSpawn = false
         ui.IgnoreGuiInset = true
@@ -5035,6 +5249,8 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         local procedural = false
         local sc = tonumber(State.ADMINSHOW_SCALE) or 5
         sc = math.clamp(sc, 1, 12)
+        local targetSc = sc
+        sc = targetSc / 2.2 -- he starts smaller and gets bigger with every step he takes
         local speed = math.clamp(tonumber(State.ADMINSHOW_SPEED) or 20, 6, 60)
 
         local rp = RaycastParams.new()
@@ -5090,21 +5306,127 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         local barB = frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 3 })
         local flash = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 20, 30), BackgroundTransparency = 1, ZIndex = 2 })
         local fade = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 9 })
-        local strip = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.25, ClipsDescendants = true, ZIndex = 4 })
-        local title = text(strip, "THE OWNER IS SHOWING UP", 46, Color3.fromRGB(255, 52, 64), Enum.Font.GothamBlack,
-            { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.new(1, 0, 0, 60), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
-        local sub = text(strip, "L O O K   C L O S E L Y . . .", 22, Color3.fromRGB(255, 235, 235), Enum.Font.GothamBold,
+        local strip = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.fromRGB(8, 8, 12), BackgroundTransparency = 0.1, ClipsDescendants = true, ZIndex = 4 })
+        local accT = frame({ Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(255, 60, 70), ZIndex = 5 }) accT.Parent = strip
+        local accB = frame({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.fromRGB(255, 60, 70), ZIndex = 5 }) accB.Parent = strip
+        local title = text(strip, 'THE <font color="#FF3C46">OWNER</font> IS SHOWING UP', 48, Color3.new(1, 1, 1), Enum.Font.GothamBlack,
+            { RichText = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.new(1, 0, 0, 60), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+        local sub = text(strip, "L O O K   C L O S E L Y", 20, Color3.fromRGB(255, 150, 156), Enum.Font.GothamBold,
             { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.new(1, 0, 0, 30), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
         local tScale = Instance.new("UIScale") tScale.Scale = 1.5 tScale.Parent = title
-        local lower = frame({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.06, -60, 1, -90), Size = UDim2.fromOffset(420, 80), BackgroundTransparency = 1, ZIndex = 5 })
-        local lowerBar = frame({ Parent = lower, Size = UDim2.fromOffset(5, 70), BackgroundColor3 = Color3.fromRGB(255, 52, 64), ZIndex = 5 })
-        lowerBar.Parent = lower
         local nm = tostring(State.OWNER_NAME or "Owner")
         local badge = tostring(State.OWNER_BADGE or "")
+        local MSGS = type(State.ADMINSHOW_MESSAGES) == "table" and State.ADMINSHOW_MESSAGES or { "hey everyone. it's me, the owner of Headless Hub." }
+        local function lines(m) return math.max(1, math.ceil((utf8.len(m) or #m) / 34)) end
+        local bubbleH = {}
+        local panelH = 108
+        for i, m in ipairs(MSGS) do bubbleH[i] = 26 + lines(tostring(m)) * 27 panelH = panelH + bubbleH[i] + 8 end
+        panelH = panelH + 10
+        local card = Instance.new("CanvasGroup")
+        card.Name = "OwnerMsgCard"
+        card.AnchorPoint, card.Position, card.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.09, -24), UDim2.fromOffset(580, panelH)
+        card.BackgroundTransparency, card.BorderSizePixel, card.GroupTransparency, card.ZIndex = 1, 0, 1, 6
+        card.Visible = false
+        card.Parent = ui
+        do local us = Instance.new("UIScale") us.Scale = math.clamp((cam.ViewportSize.Y or 1080) / 1080, 0.8, 1.3) us.Parent = card end
+        local bg = Instance.new("Frame")
+        bg.Size, bg.BackgroundColor3, bg.BackgroundTransparency, bg.BorderSizePixel, bg.ZIndex, bg.ClipsDescendants = UDim2.fromScale(1, 1), Color3.fromRGB(11, 11, 16), 0, 0, 6, true
+        bg.Parent = card
+        do
+            local c1 = Instance.new("UICorner") c1.CornerRadius = UDim.new(0, 20) c1.Parent = bg
+            local st = Instance.new("UIStroke") st.Color, st.Thickness, st.Transparency = Color3.fromRGB(255, 60, 70), 2, 0.3 st.Parent = bg
+            local g = Instance.new("UIGradient") g.Rotation = 90
+            g.Color = ColorSequence.new(Color3.fromRGB(34, 16, 24), Color3.fromRGB(12, 12, 18)) g.Parent = bg
+            local bar = Instance.new("Frame") bar.Size, bar.BackgroundColor3, bar.BorderSizePixel, bar.ZIndex = UDim2.new(1, 0, 0, 4), Color3.fromRGB(255, 60, 70), 0, 7 bar.Parent = bg
+        end
+        local pfp = Instance.new("ImageLabel")
+        pfp.Position, pfp.Size, pfp.BackgroundColor3, pfp.BorderSizePixel, pfp.ZIndex = UDim2.fromOffset(18, 20), UDim2.fromOffset(54, 54), Color3.fromRGB(34, 34, 46), 0, 8
+        pfp.Parent = bg
+        do
+            local c2 = Instance.new("UICorner") c2.CornerRadius = UDim.new(1, 0) c2.Parent = pfp
+            local s2 = Instance.new("UIStroke") s2.Color, s2.Thickness = Color3.fromRGB(255, 60, 70), 2 s2.Parent = pfp
+            local dot = Instance.new("Frame") dot.Position, dot.Size, dot.BackgroundColor3, dot.BorderSizePixel, dot.ZIndex = UDim2.fromOffset(62, 62), UDim2.fromOffset(14, 14), Color3.fromRGB(60, 220, 110), 0, 9
+            dot.Parent = bg
+            local c3 = Instance.new("UICorner") c3.CornerRadius = UDim.new(1, 0) c3.Parent = dot
+            local s3 = Instance.new("UIStroke") s3.Color, s3.Thickness = Color3.fromRGB(13, 13, 19), 2.5 s3.Parent = dot
+        end
+        task.spawn(function()
+            local okT, img = pcall(function() return Players:GetUserThumbnailAsync(OWNER_ID, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+            if okT and img and pfp.Parent then pfp.Image = img end
+        end)
+        local function lbl(parent, str, size, color, font, props)
+            local l = Instance.new("TextLabel")
+            l.BackgroundTransparency, l.Text, l.TextSize, l.TextColor3, l.Font, l.ZIndex = 1, str, size, color, font, 8
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            for k, v in pairs(props or {}) do l[k] = v end
+            l.Parent = parent
+            return l
+        end
+        lbl(bg, nm .. (badge ~= "" and (" " .. badge) or ""), 24, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(86, 20), Size = UDim2.fromOffset(300, 26) })
+        local pill = Instance.new("Frame")
+        pill.Position, pill.Size, pill.BackgroundColor3, pill.BorderSizePixel, pill.ZIndex = UDim2.fromOffset(86, 50), UDim2.fromOffset(56, 20), Color3.fromRGB(255, 60, 70), 0, 8
+        pill.Parent = bg
+        do local c4 = Instance.new("UICorner") c4.CornerRadius = UDim.new(1, 0) c4.Parent = pill end
+        lbl(pill, "OWNER", 11, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+        lbl(bg, "to everyone using Headless Hub", 14, Color3.fromRGB(150, 150, 168), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(152, 50), Size = UDim2.fromOffset(300, 20) })
+        lbl(bg, "now", 12, Color3.fromRGB(110, 110, 128), Enum.Font.GothamMedium, { Position = UDim2.new(1, -62, 0, 24), Size = UDim2.fromOffset(46, 16), TextXAlignment = Enum.TextXAlignment.Right })
+        local sep = Instance.new("Frame") sep.Position, sep.Size, sep.BackgroundColor3, sep.BackgroundTransparency, sep.BorderSizePixel, sep.ZIndex = UDim2.fromOffset(18, 88), UDim2.new(1, -36, 0, 1), Color3.new(1, 1, 1), 0.88, 0, 8 sep.Parent = bg
+        local list = Instance.new("Frame")
+        list.Position, list.Size, list.BackgroundTransparency, list.ZIndex = UDim2.fromOffset(18, 102), UDim2.new(1, -36, 1, -112), 1, 8
+        list.Parent = bg
+        do local ll = Instance.new("UIListLayout") ll.Padding, ll.SortOrder = UDim.new(0, 8), Enum.SortOrder.LayoutOrder ll.Parent = list end
+        local function hold(t) local t0 = os.clock() while os.clock() - t0 < t and not S.dead do RunService.Heartbeat:Wait() end end
+        local function showMessages()
+            card.Visible = true
+            tween(card, 0.55, { GroupTransparency = 0, Position = UDim2.new(0.5, 0, 0.09, 0) }, Enum.EasingStyle.Cubic)
+            hold(0.5)
+            for i, m in ipairs(MSGS) do
+                if S.dead then return end
+                m = tostring(m)
+                local bub = Instance.new("Frame")
+                bub.LayoutOrder, bub.Size, bub.BackgroundColor3, bub.BackgroundTransparency, bub.BorderSizePixel, bub.ZIndex = i, UDim2.new(1, 0, 0, bubbleH[i]), Color3.fromRGB(38, 38, 54), 1, 0, 8
+                bub.Parent = list
+                local c5 = Instance.new("UICorner") c5.CornerRadius = UDim.new(0, 16) c5.Parent = bub
+                local tx = lbl(bub, "", 21, Color3.fromRGB(245, 245, 250), Enum.Font.GothamMedium,
+                    { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Center })
+                tween(bub, 0.25, { BackgroundTransparency = 0 })
+                -- typing indicator
+                tx.Text = "●"
+                for k = 1, 6 do if S.dead then return end tx.Text = string.rep("● ", 1 + (k % 3)) hold(0.08) end
+                tx.Text, tx.MaxVisibleGraphemes = m, 0
+                for g = 1, (utf8.len(m) or #m) do
+                    if S.dead then return end
+                    tx.MaxVisibleGraphemes = g
+                    if m:sub(g, g) ~= " " then sfx("type", ui, 0.55, 0.92 + math.random() * 0.25) end
+                    hold(0.02)
+                end
+                hold(0.5)
+            end
+            hold(0.4)
+            tween(card, 0.5, { GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.09, -24) })
+            hold(0.6)
+            card.Visible = false
+        end
+        local lowerHidden, lowerShownPos = UDim2.new(0.06, -60, 0.885, -22), UDim2.new(0.06, 0, 0.885, -22) -- sits just above the bottom letterbox bar, fully on screen
+        local lower = Instance.new("CanvasGroup")
+        lower.AnchorPoint, lower.Position, lower.Size, lower.BackgroundTransparency, lower.GroupTransparency, lower.ZIndex, lower.Visible = Vector2.new(0, 1), lowerHidden, UDim2.fromOffset(460, 84), 1, 1, 5, false
+        lower.Parent = ui
+        local lowerBar = Instance.new("Frame")
+        lowerBar.Size, lowerBar.BackgroundColor3, lowerBar.BorderSizePixel, lowerBar.ZIndex = UDim2.fromOffset(5, 72), Color3.fromRGB(255, 52, 64), 0, 5
+        lowerBar.Parent = lower
+        local function lowerShow(on)
+            if on then
+                lower.Visible = true
+                tween(lower, 0.8, { GroupTransparency = 0, Position = lowerShownPos }, Enum.EasingStyle.Cubic)
+            else
+                tween(lower, 0.7, { GroupTransparency = 1, Position = lowerHidden })
+                task.delay(0.8, function() if lower.Parent then lower.Visible = false end end)
+            end
+        end
         local lowerT = text(lower, string.upper(nm) .. (badge ~= "" and (" " .. badge) or ""), 44, Color3.new(1, 1, 1), Enum.Font.GothamBlack,
-            { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 0, 46), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+            { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 0, 46), TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.3, ZIndex = 5 })
         local lowerS = text(lower, "HEADLESS HUB  ·  OWNER", 18, Color3.fromRGB(255, 90, 100), Enum.Font.GothamBold,
-            { Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -18, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+            { Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -18, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 0.4, ZIndex = 5 })
 
         ------------------------------------------------------------ cinematic camera (smooth lock-on) + screen shake
         local cine, shot -- cine = true while the scripted camera is active; shot(dt) returns wantPos, wantLook, fov
@@ -5124,6 +5446,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                         c.FieldOfView = camFov
                     end
                 end
+                if S.moon and S.moon.Parent then S.moon.CFrame = CFrame.new(c.CFrame.Position + (S.moonDir or Vector3.new(0, 1, 0)) * 2400) end
                 if S.shake > 0.015 then
                     local a = S.shake
                     c.CFrame = c.CFrame * CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * a * 0.012)
@@ -5163,15 +5486,66 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                 if d:IsA("BasePart") then d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = false, false, false, false end
             end
             animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+            ENV.HH_AnimBad = ENV.HH_AnimBad or {}
             local function load(id)
-                id = tostring(id or ""):gsub("%D", "")
-                if id == "" then return nil end
+                id = tostring(id or "")
+                if id:match("^%d+$") then id = "rbxassetid://" .. id end
+                if id == "" or ENV.HH_AnimBad[id] then return nil end
                 local a = Instance.new("Animation")
-                a.AnimationId = "rbxassetid://" .. id
+                a.AnimationId = id
                 local okA, tr = pcall(function() return animator:LoadAnimation(a) end)
                 if okA and tr then tr.Looped = true tr.Priority = Enum.AnimationPriority.Action return tr end
             end
-            walkTrack, idleTrack = load(State.ADMINSHOW_WALK_ID), load(State.ADMINSHOW_IDLE_ID)
+            local function trackWorks(tr)
+                if not tr then return false end
+                local aid = tr.Animation and tr.Animation.AnimationId
+                tr:Play(0)
+                local t0 = os.clock()
+                while tr.Length <= 0 and os.clock() - t0 < 2 do task.wait(0.05) end
+                local good = tr.Length > 0
+                tr:Stop(0)
+                if not good and aid then ENV.HH_AnimBad[aid] = true end -- never try (and warn about) this id again
+                return good
+            end
+            local packWalk, packIdle
+            local packId = tostring(State.ADMINSHOW_ANIM_PACK or ""):gsub("%D", "")
+            if packId ~= "" and type(game.GetObjects) == "function" and not ENV.HH_AnimBad["pack" .. packId] then
+                ENV.HH_AnimBad["pack" .. packId] = true -- tried once per session, success or not
+                local okP, objs = pcall(function() return game:GetObjects("rbxassetid://" .. packId) end)
+                if okP and type(objs) == "table" then
+                    local names = {}
+                    for _, o in ipairs(objs) do
+                        local list = { o }
+                        for _, d in ipairs(o:GetDescendants()) do list[#list + 1] = d end
+                        for _, d in ipairs(list) do
+                            if d:IsA("Animation") and d.AnimationId ~= "" then
+                                local nl = d.Name:lower()
+                                names[#names + 1] = d.Name
+                                if not packWalk and nl:find("walk", 1, true) then packWalk = d.AnimationId
+                                elseif not packIdle and nl:find("idle", 1, true) then packIdle = d.AnimationId end
+                            end
+                        end
+                    end
+                    print("[Headless Hub] owner show animation pack " .. packId .. " contains: " .. (#names > 0 and table.concat(names, ", ") or "(no Animation objects)"))
+                else
+                    S.animNote = "The animation pack couldn't be loaded (GetObjects failed), using the default walk."
+                end
+            end
+            if packWalk then
+                walkTrack = load(packWalk)
+                if not trackWorks(walkTrack) then walkTrack = nil S.animNote = "Roblox refused to play the pack's walk animation (it only plays animations owned by Roblox or the experience), so the default walk is used." end
+            elseif packId ~= "" and not S.animNote then
+                S.animNote = "No animation named Walk was found in the pack (see the console), using the default walk."
+            end
+            if not walkTrack then
+                walkTrack = load(State.ADMINSHOW_WALK_ID)
+                if not trackWorks(walkTrack) then walkTrack = nil end
+            end
+            if packIdle then idleTrack = load(packIdle) if not trackWorks(idleTrack) then idleTrack = nil end end
+            if not idleTrack then
+                idleTrack = load(State.ADMINSHOW_IDLE_ID)
+                if not trackWorks(idleTrack) then idleTrack = nil end
+            end
             -- laser eyes: two glowing red balls welded to the head + a red light
             for _, sx in ipairs({ -1, 1 }) do
                 local eye = Instance.new("Part")
@@ -5190,6 +5564,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             local bb = Instance.new("BillboardGui")
             bb.Size, bb.AlwaysOnTop, bb.StudsOffsetWorldSpace, bb.MaxDistance, bb.Adornee = UDim2.fromOffset(260, 56), true, Vector3.new(0, head.Size.Y * 0.9, 0), 2000, head
             bb.Parent = head
+            S.bb = bb
             text(bb, nm .. (badge ~= "" and (" " .. badge) or ""), 30, Color3.fromRGB(255, 70, 80), Enum.Font.GothamBlack, { Size = UDim2.new(1, 0, 0.6, 0) })
             text(bb, "OWNER", 16, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(1, 0, 0.4, 0) })
             S.rootOff = hum.HipHeight + hrp.Size.Y / 2
@@ -5221,6 +5596,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         S.face = fwd
         local function place(dt, wantFace)
             if not (hrp and hrp.Parent) then return end
+            if S.ovr then model:PivotTo(S.ovr) return end
             local gy = groundAt(S.pos.X, S.pos.Z, S.gy + 6)
             S.gy = S.gy + (gy - S.gy) * math.min(1, dt * 7)
             if wantFace then S.face = unit(S.face:Lerp(wantFace, math.min(1, dt * 3.2)), wantFace) end
@@ -5262,6 +5638,10 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                     d.v = d.v + Vector3.new(0, -115 * dt, 0)
                     local cf = d.p.CFrame
                     d.p.CFrame = CFrame.new(cf.Position + d.v * dt) * cf.Rotation * CFrame.Angles(d.spin.X * dt, d.spin.Y * dt, d.spin.Z * dt)
+                    if d.dmg and S.rootPos and S.damage and (d.p.Position - S.rootPos).Magnitude < d.p.Size.Magnitude * 0.55 + 3 then
+                        d.dmg = false
+                        S.damage(tonumber(State.ADMINSHOW_BLOCK_DAMAGE) or 20)
+                    end
                     if d.life < 0.5 then d.p.Transparency = 1 - d.life / 0.5 end
                     if d.glow and d.life < 1.1 then d.p.Color = Color3.fromRGB(70, 40, 25) d.p.Material = Enum.Material.Slate d.glow = false end
                 end
@@ -5288,12 +5668,67 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         local function stomp(footPart)
             if S.t - lastStep < 0.35 then return end
             lastStep = S.t
+            if S.onStep then pcall(S.onStep) end
             local pos = Vector3.new(footPart.Position.X, S.gy, footPart.Position.Z)
-            sfx("stomp", footPart, 4.5, 0.9 + math.random() * 0.2)
+            sfx("stomp", footPart, 3, 0.9 + math.random() * 0.2)
             shockwave(pos, false)
             dustBurst(pos, 22)
             spawnDebris(pos, 7, nil, 0.8)
             shakeFrom(pos, 2.6)
+        end
+
+        -- scorched trench line + cracks in the ground (flat parts laid on the surface)
+        S.marks = {}
+        local function addMark(p)
+            S.marks[#S.marks + 1] = p
+            if #S.marks > 900 then local o = table.remove(S.marks, 1) if o and o.Parent then o:Destroy() end end
+            return p
+        end
+        local function flatSeg(a, b, n, w, col, mat, tr, y, temp)
+            local d = b - a
+            local f = d - n * d:Dot(n)
+            if f.Magnitude < 0.05 then return nil end
+            local len = f.Magnitude
+            f = f.Unit
+            local r = f:Cross(n)
+            local p = mkPart(Vector3.new(w, 0.1, len + w * 0.35), col, mat, tr)
+            p.CFrame = CFrame.fromMatrix((a + b) / 2 + n * (y or 0.08), r, n, -f)
+            if temp then return p end
+            return addMark(p)
+        end
+        local function trench(a, b, n)
+            local k = sc / 5
+            local burn = flatSeg(a, b, n, 3.4 * k, Color3.fromRGB(18, 12, 10), Enum.Material.Slate, 0.04, 0.07)
+            if burn then tween(burn, 20, { Transparency = 0.18 }, Enum.EasingStyle.Linear) end
+            local hot = flatSeg(a, b, n, 1.5 * k, Color3.fromRGB(255, 150, 40), Enum.Material.Neon, 0.05, 0.14, true)
+            if hot then
+                tween(hot, 2.6, { Transparency = 1, Color = Color3.fromRGB(120, 20, 8) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                game:GetService("Debris"):AddItem(hot, 3)
+            end
+        end
+        local function crackChain(from, ang, nseg, width)
+            local k = sc / 5
+            local cur = from
+            for i = 1, nseg do
+                ang = ang + (math.random() - 0.5) * 0.9
+                local len = (3 + math.random() * 6) * k * (1 - (i - 1) * 0.08)
+                local nx, nz = cur.X + math.cos(ang) * len, cur.Z + math.sin(ang) * len
+                local nxt = Vector3.new(nx, groundAt(nx, nz, cur.Y + 2), nz)
+                local w = math.max(0.25, width * (1 - (i - 1) / (nseg + 1))) * k
+                flatSeg(cur, nxt, UP, w, Color3.fromRGB(10, 8, 7), Enum.Material.Slate, 0, 0.06)
+                local gl = flatSeg(cur, nxt, UP, w * 0.45, Color3.fromRGB(255, 110, 30), Enum.Material.Neon, 0.1, 0.1, true)
+                if gl then
+                    tween(gl, 3 + math.random() * 2, { Transparency = 1, Color = Color3.fromRGB(110, 20, 8) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                    game:GetService("Debris"):AddItem(gl, 5.5)
+                end
+                if math.random() < 0.28 and i < nseg then
+                    crackChain(nxt, ang + (math.random() < 0.5 and 1 or -1) * (0.6 + math.random() * 0.6), nseg - i, width * 0.6)
+                end
+                cur = nxt
+            end
+        end
+        local function crackAt(pos, count, width, nseg)
+            for _ = 1, count do crackChain(pos, math.random() * TAU, nseg or 4, width or 1.1) end
         end
 
         -- laser beams
@@ -5337,8 +5772,9 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             local dirv = rotY(sweepBase, yaw)
             local tx, tz = S.pos.X + dirv.X * dist, S.pos.Z + dirv.Z * dist
             local lv = liveV()
-            if Vector3.new(tx - lv.X, 0, tz - lv.Z).Magnitude < 20 then tx, tz = tx + right.X * 30, tz + right.Z * 30 end -- never aim at the viewer
+            if aimMode ~= "viewer" and Vector3.new(tx - lv.X, 0, tz - lv.Z).Magnitude < 20 then tx, tz = tx + right.X * 30, tz + right.Z * 30 end -- never aim at the viewer
             local target = Vector3.new(tx, groundAt(tx, tz, S.gy + 4), tz)
+            if aimMode == "viewer" then target = lv + Vector3.new(0, 1.2, 0) end
             local hitPos, hitPart, hitN = target, nil, UP
             local pulse = 1 + 0.18 * math.sin(aimT * 40)
             for i, nmEye in ipairs({ "HHEyeL", "HHEyeR" }) do
@@ -5348,6 +5784,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                     local d = target - o
                     rp.FilterDescendantsInstances = { folder, LP.Character, model }
                     local r = workspace:Raycast(o, d.Unit * (d.Magnitude + 30), rp)
+                    if aimMode == "viewer" then r = nil end
                     local e = r and r.Position or target
                     if i == 1 then hitPos, hitPart, hitN = e, r and r.Instance, r and r.Normal or UP end
                     local len = (e - o).Magnitude
@@ -5367,24 +5804,23 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                 spawnDebris(hitPos, 3, hitPart, 1)
                 addShake(0.5)
             end
-            if S.t - lastExp > 0.5 then
+            if S.t - lastExp > 0.8 then
                 lastExp = S.t
                 local ex = Instance.new("Explosion")
-                ex.BlastPressure, ex.BlastRadius, ex.DestroyJointRadiusPercent, ex.ExplosionType = 0, 14 * sc / 5, 0, Enum.ExplosionType.NoCraters
+                ex.BlastPressure, ex.BlastRadius, ex.DestroyJointRadiusPercent, ex.ExplosionType = 0, 9 * sc / 5, 0, Enum.ExplosionType.NoCraters
                 ex.Position = hitPos + Vector3.new((math.random() - 0.5) * 8, 1, (math.random() - 0.5) * 8)
                 ex.Parent = folder
                 game:GetService("Debris"):AddItem(ex, 2)
-                shockwave(hitPos, false)
             end
-            if S.t - lastCrater > 0.3 and S.craters < 26 then
-                lastCrater = S.t
-                S.craters = S.craters + 1
-                local c = mkPart(Vector3.new(0.25, 9 * sc / 5, 9 * sc / 5), Color3.fromRGB(22, 14, 10), Enum.Material.Slate, 0.1)
-                c.Shape = Enum.PartType.Cylinder
-                c.CFrame = CFrame.lookAt(hitPos + hitN * 0.15, hitPos + hitN * 2) * CFrame.Angles(0, math.rad(90), 0)
-                tween(c, 3.2, { Transparency = 1 })
-                task.delay(3.3, function() S.craters = S.craters - 1 if c.Parent then c:Destroy() end end)
-            end
+            -- the beam burns a continuous trench along its path and cracks the ground around it (no circles)
+            if hitPart then
+                if S.lastHit and S.lastHit:Dot(S.lastHit) >= 0 then
+                    local dd = (hitPos - S.lastHit).Magnitude
+                    if dd > 45 then S.lastHit = nil
+                    elseif dd >= 5 then trench(S.lastHit, hitPos, hitN) S.lastHit = hitPos end
+                else S.lastHit = hitPos end
+                if S.t - (S.lastCrack or 0) > 0.28 then S.lastCrack = S.t crackAt(hitPos, 1, 0.9, 3) end
+            else S.lastHit = nil end
         end
 
         -- footsteps: a step happens when a foot comes back down after being lifted
@@ -5417,7 +5853,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             end
         end
         local function proceduralFrame()
-            if not procedural then return end
+            if not procedural or S.flying then return end
             local ph = S.t * math.pi * 2 * speed / (16 * sc) * 0.9 * 1.6
             local amp = S.walking and 0.7 or 0
             local function set(n, a) if joints[n] then joints[n].Transform = CFrame.Angles(a, 0, 0) end end
@@ -5426,10 +5862,439 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             set("LeftKnee", math.max(0, -math.sin(ph)) * amp) set("RightKnee", math.max(0, math.sin(ph)) * amp)
         end
 
+        ------------------------------------------------------------ the world "cooks": red sky, rift in the ground, flying blocks, embers, red carpet, growing
+        S.riftParts, S.rugs = {}, {}
+        local lightOrig, atm = {}, nil
+        local function lightSave()
+            for _, k in ipairs({ "Ambient", "OutdoorAmbient", "Brightness", "FogColor", "FogStart", "FogEnd", "ClockTime", "ColorShift_Top", "ExposureCompensation" }) do lightOrig[k] = Lighting[k] end
+            atm = Lighting:FindFirstChildOfClass("Atmosphere")
+            if atm then S.atmOrig = { Color = atm.Color, Decay = atm.Decay, Density = atm.Density, Haze = atm.Haze, Glare = atm.Glare }
+            else atm = Instance.new("Atmosphere") atm.Name = "HH_OwnerShowAtm" atm.Density, atm.Haze = 0, 0 atm.Parent = Lighting S.atmMade = true end
+            S.lightSaved = true
+        end
+        local function redSky(dur)
+            tween(Lighting, dur, { Ambient = Color3.fromRGB(140, 25, 20), OutdoorAmbient = Color3.fromRGB(190, 35, 25), Brightness = 1.4, FogColor = Color3.fromRGB(150, 20, 15),
+                FogStart = 80, FogEnd = 900, ClockTime = 17.4, ColorShift_Top = Color3.fromRGB(255, 60, 40), ExposureCompensation = -0.2 })
+            if atm then tween(atm, dur, { Color = Color3.fromRGB(255, 60, 40), Decay = Color3.fromRGB(120, 10, 10), Density = 0.5, Haze = 2.4, Glare = 0.6 }) end
+            if cc then tween(cc, dur, { TintColor = Color3.fromRGB(255, 120, 110), Contrast = 0.22, Saturation = 0.25 }) end
+        end
+        local function skyBack(dur)
+            if not S.lightSaved then return end
+            tween(Lighting, dur, lightOrig)
+            if atm then tween(atm, dur, S.atmOrig or { Density = 0, Haze = 0, Glare = 0 }) end
+            if cc then tween(cc, dur, { TintColor = Color3.fromRGB(255, 226, 226), Contrast = 0.12, Saturation = -0.12 }) end
+        end
+        local function skyProps()
+            S.moon = mkPart(Vector3.new(520, 520, 520), Color3.fromRGB(255, 40, 30), Enum.Material.Neon, 1, Enum.PartType.Ball)
+            tween(S.moon, 3, { Transparency = 0.12 })
+            S.emberPart = mkPart(Vector3.new(160, 1, 160), Color3.new(1, 1, 1), nil, 1)
+            newEmitter(S.emberPart, "rbxasset://textures/particles/sparkles_main.dds", { Rate = 90, Lifetime = NumberRange.new(3, 5), Speed = NumberRange.new(0, 3), SpreadAngle = Vector2.new(180, 180), LightEmission = 1,
+                Color = ColorSequence.new(Color3.fromRGB(255, 150, 40), Color3.fromRGB(255, 40, 10)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) }), Acceleration = Vector3.new(0, 4, 0) })
+        end
+
+        -- damage to the viewer (blocks / lava). Client side, on your own character.
+        local lastDmg = -9
+        S.damage = function(amount)
+            if State.ADMINSHOW_DAMAGE == false or S.t - lastDmg < 0.5 then return end
+            lastDmg = S.t
+            pcall(function()
+                local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                if h and h.Health > 0 then h:TakeDamage(amount) end
+            end)
+            flash.BackgroundColor3, flash.BackgroundTransparency = Color3.fromRGB(255, 20, 20), 0.55
+            tween(flash, 0.5, { BackgroundTransparency = 1 })
+            addShake(2.5)
+        end
+        local function chunk(pos, vel, dmg)
+            if #S.debris > 140 then return end
+            local k = math.clamp(sc / 5, 0.7, 1.5)
+            local s1 = (1.8 + math.random() * 2.4) * k
+            local hot = math.random() < 0.35
+            local p = mkPart(Vector3.new(s1, s1 * (0.6 + math.random() * 0.6), s1), hot and Color3.fromRGB(255, 90, 25) or Color3.fromRGB(62, 44, 40), hot and Enum.Material.Neon or Enum.Material.Slate, 0)
+            p.CFrame = CFrame.new(pos) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+            S.debris[#S.debris + 1] = { p = p, v = vel, spin = Vector3.new((math.random() - 0.5) * 8, (math.random() - 0.5) * 8, (math.random() - 0.5) * 8), life = 3.6, dmg = dmg == true }
+        end
+
+        -- the rift: a long jagged split in the ground between you and him. Walking into it drops you through the world into lava.
+        local rift = { on = false, segs = {} }
+        local riftC, riftA, riftN
+        local function segPos(i)
+            local sg = rift.segs[i]
+            local q = riftC + riftA * (i * 10) + riftN * sg.off
+            return Vector3.new(q.X, groundAt(q.X, q.Z, riftC.Y + 4), q.Z)
+        end
+        local function riftBuild()
+            local c0 = V + fwd * 30
+            riftC = Vector3.new(c0.X, groundAt(c0.X, c0.Z, V.Y), c0.Z)
+            riftA, riftN = right, fwd
+            rift.gy = riftC.Y
+            for i = -24, 24 do
+                rift.segs[i] = { t = math.abs(i) * 0.12, hw = 9 + math.sin(i * 0.9 + 1) * 2 - (math.abs(i) > 20 and 3 or 0), off = math.sin(i * 0.7) * 2.5 + math.sin(i * 1.9) * 1.2 }
+            end
+            local lf = mkPart(Vector3.new(40, 1, 540), Color3.fromRGB(255, 70, 20), Enum.Material.Neon, 0.05) -- the lava far below: what you see while falling
+            lf.CFrame = CFrame.lookAt(riftC - UP * 38, riftC - UP * 38 + riftA)
+            S.riftParts[#S.riftParts + 1] = lf
+            rift.on, rift.t0 = true, S.t
+        end
+        local function riftWarn(i)
+            local a, b = segPos(i) - riftA * 5, segPos(i) + riftA * 5
+            local w = flatSeg(a, b, UP, 1.6, Color3.fromRGB(255, 120, 30), Enum.Material.Neon, 0.1, 0.12, true)
+            if w then tween(w, 1.0, { Transparency = 1 }) game:GetService("Debris"):AddItem(w, 1.6) end
+            dustBurst(segPos(i), 4)
+        end
+        local function riftCollapse(i)
+            local sg, pos = rift.segs[i], segPos(i)
+            local base = mkPart(Vector3.new(sg.hw * 2, 0.3, 10.6), Color3.fromRGB(10, 5, 5), Enum.Material.Slate, 0)
+            base.CFrame = CFrame.lookAt(pos + UP * 0.2, pos + UP * 0.2 + riftA)
+            local lava = mkPart(Vector3.new(sg.hw * 1.25, 0.3, 10.8), Color3.fromRGB(255, 80, 20), Enum.Material.Neon, 0.05)
+            lava.CFrame = CFrame.lookAt(pos + UP * 0.32, pos + UP * 0.32 + riftA)
+            pcall(function() TweenService:Create(lava, TweenInfo.new(0.7 + math.random() * 0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Color = Color3.fromRGB(190, 25, 10) }):Play() end)
+            S.riftParts[#S.riftParts + 1] = base
+            S.riftParts[#S.riftParts + 1] = lava
+            for _, sgn in ipairs({ -1, 1 }) do
+                local lip = mkPart(Vector3.new(2.8, 2.4, 10.4), Color3.fromRGB(48, 36, 32), Enum.Material.Slate, 0)
+                local lp0 = pos + riftN * (sgn * (sg.hw + 0.4)) + UP * 0.8
+                lip.CFrame = CFrame.lookAt(lp0, lp0 + riftA) * CFrame.Angles(0, 0, sgn * 0.35)
+                S.riftParts[#S.riftParts + 1] = lip
+            end
+            for _ = 1, 3 do chunk(pos + UP * 2, Vector3.new((math.random() - 0.5) * 40, 55 + math.random() * 45, (math.random() - 0.5) * 40), true) end
+            dustBurst(pos, 10)
+            shakeFrom(pos, 1.0)
+        end
+        local function restoreChar()
+            if S.fallParts then
+                for _, e in ipairs(S.fallParts) do pcall(function() e[1].CanCollide = e[2] end) end
+                S.fallParts = nil
+            end
+            S.falling = false
+        end
+        S.restoreChar = restoreChar
+        local function riftFall()
+            local ch = LP.Character
+            local rr = ch and ch:FindFirstChild("HumanoidRootPart")
+            if not rr then S.falling, S.fallParts = false, nil return end
+            local rel = rr.Position - riftC
+            local along, across = rel:Dot(riftA), rel:Dot(riftN)
+            local sg = rift.segs[math.clamp(math.floor(along / 10 + 0.5), -24, 24)]
+            local inside = sg ~= nil and sg.done == true and math.abs(across - sg.off) < sg.hw - 0.3 and math.abs(along) < 245
+            if inside and not S.falling and rr.Position.Y < rift.gy + 6 then
+                S.falling, S.fallParts = true, {}
+                for _, d in ipairs(ch:GetDescendants()) do
+                    if d:IsA("BasePart") then S.fallParts[#S.fallParts + 1] = { d, d.CanCollide } d.CanCollide = false end
+                end
+            elseif S.falling and not inside and rr.Position.Y > rift.gy - 1.5 then
+                restoreChar()
+            end
+            if S.falling and rr.Position.Y < rift.gy - 38 and not S.lavaKilled then
+                S.lavaKilled = true
+                if State.ADMINSHOW_DAMAGE ~= false then pcall(function() local h = ch:FindFirstChildOfClass("Humanoid") if h then h.Health = 0 end end) end
+            end
+        end
+
+        -- red carpet that rolls out ahead of his feet while he walks in
+        local function rugLay(a, b)
+            local dir = unit(flat(b - a))
+            local ya = groundAt((a.X + b.X) / 2, (a.Z + b.Z) / 2, S.gy + 3)
+            a, b = Vector3.new(a.X, ya, a.Z), Vector3.new(b.X, ya, b.Z)
+            local off = dir:Cross(UP) * (1.05 * sc) -- the yellow stripe runs right next to the red line
+            local parts = {
+                flatSeg(a, b, UP, 1.3 * sc, Color3.fromRGB(235, 20, 32), Enum.Material.Neon, 0, 0.1, true),
+                flatSeg(a + off, b + off, UP, 0.32 * sc, Color3.fromRGB(255, 212, 40), Enum.Material.Neon, 0, 0.11, true),
+            }
+            for _, pt in ipairs(parts) do
+                pt.Transparency = 1
+                tween(pt, 0.3, { Transparency = 0 })
+                S.rugs[#S.rugs + 1] = pt
+            end
+        end
+        local function rugFrame()
+            if not S.rugOn then return end
+            local rem = flat(S.rugTarget - S.rugEnd).Magnitude
+            while rem > 0.1 and flat(S.rugEnd - S.pos):Dot(S.rugDir) < 18 do
+                local l = math.min(9, rem)
+                local nxt = S.rugEnd + S.rugDir * l
+                rugLay(S.rugEnd, nxt)
+                S.rugEnd = nxt
+                rem = rem - l
+            end
+        end
+        -- every step he takes makes him bigger
+        local function grow()
+            if sc >= targetSc or not (model and model.Parent) then return end
+            sc = math.min(targetSc, sc * 1.19)
+            pcall(function() model:ScaleTo(sc) end)
+            if hum and hrp then S.rootOff = hum.HipHeight + hrp.Size.Y / 2 end
+            if S.bb and head then S.bb.StudsOffsetWorldSpace = Vector3.new(0, head.Size.Y * 0.9, 0) end
+            if walkTrack then walkTrack:AdjustSpeed(math.clamp(speed / (16 * sc), 0.12, 1.6)) end
+            addShake(1.2)
+        end
+
+        -- lightning, orbiting rocks, light column, meteors
+        local function boltBetween(a, b, th, col)
+            local pts, n, d = { a }, 7, b - a
+            for i = 1, n - 1 do
+                pts[#pts + 1] = a + d * (i / n) + Vector3.new((math.random() - 0.5) * d.Magnitude * 0.12, (math.random() - 0.5) * d.Magnitude * 0.04, (math.random() - 0.5) * d.Magnitude * 0.12)
+            end
+            pts[#pts + 1] = b
+            local made = {}
+            for i = 1, #pts - 1 do
+                local len = (pts[i + 1] - pts[i]).Magnitude
+                if len > 0.05 then
+                    local pt = mkPart(Vector3.new(th, th, len), col or Color3.fromRGB(190, 220, 255), Enum.Material.Neon, 0)
+                    pt.CFrame = CFrame.lookAt(pts[i], pts[i + 1]) * CFrame.new(0, 0, -len / 2)
+                    made[#made + 1] = pt
+                end
+            end
+            task.delay(0.1 + math.random() * 0.08, function() for _, pt in ipairs(made) do if pt.Parent then pt:Destroy() end end end)
+        end
+        local function strike(pos)
+            boltBetween(pos + Vector3.new((math.random() - 0.5) * 50, 330, (math.random() - 0.5) * 50), pos, 1.2 + sc * 0.15, Color3.fromRGB(215, 230, 255))
+            dustBurst(pos, 6)
+            shakeFrom(pos, 1.6)
+        end
+        S.orbit = {}
+        local function orbitRocks(n)
+            for i = 1, n do
+                local s1 = (1.4 + math.random() * 2) * math.clamp(sc / 5, 0.6, 2)
+                local pt = mkPart(Vector3.new(s1, s1 * 0.8, s1), Color3.fromRGB(70, 52, 46), Enum.Material.Slate, 0)
+                S.orbit[#S.orbit + 1] = { p = pt, ang = math.random() * TAU, r = (4 + math.random() * 4) * sc, spd = 0.7 + math.random() * 1.1, h = math.random() * 3 * sc, rise = 0.6 + math.random() * 1.6, t0 = S.t }
+            end
+        end
+        local function orbitFrame(dt)
+            if #S.orbit == 0 or not (hrp and hrp.Parent) then return end
+            local c = hrp.Position
+            for _, o in ipairs(S.orbit) do
+                o.ang = o.ang + o.spd * dt
+                local age = S.t - o.t0
+                local y = S.gy + 1 + o.h + math.min(age * o.rise * sc * 0.5, 4 * sc)
+                o.p.CFrame = CFrame.new(c.X + math.cos(o.ang) * o.r, y, c.Z + math.sin(o.ang) * o.r) * CFrame.Angles(o.ang, o.ang * 0.7, 0)
+            end
+        end
+        local function orbitRelease()
+            for _, o in ipairs(S.orbit) do
+                local pos = o.p.Position
+                local out = unit(flat(pos - hrp.Position), fwd)
+                local pt = o.p
+                if S.debris then
+                    S.debris[#S.debris + 1] = { p = pt, v = out * (40 + math.random() * 50) + Vector3.new(0, 30 + math.random() * 50, 0), spin = Vector3.new((math.random() - 0.5) * 8, (math.random() - 0.5) * 8, (math.random() - 0.5) * 8), life = 3.4, dmg = true }
+                end
+            end
+            S.orbit = {}
+        end
+        S.meteors = {}
+        local function meteor()
+            local lv = liveV()
+            local ang, dist = math.random() * TAU, 14 + math.random() * 55
+            local ix, iz = lv.X + math.cos(ang) * dist, lv.Z + math.sin(ang) * dist
+            local impact = Vector3.new(ix, groundAt(ix, iz, lv.Y + 5), iz)
+            local from = impact + Vector3.new(-90 + math.random() * 60, 330, -90 + math.random() * 60)
+            local pt = mkPart(Vector3.new(9, 9, 9), Color3.fromRGB(255, 120, 30), Enum.Material.Neon, 0, Enum.PartType.Ball)
+            newEmitter(pt, "rbxasset://textures/particles/fire_main.dds", { Rate = 70, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(2, 8), SpreadAngle = Vector2.new(30, 30), LightEmission = 1,
+                Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 50, 20)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 14), NumberSequenceKeypoint.new(1, 2) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) })
+            S.meteors[#S.meteors + 1] = { p = pt, from = from, to = impact, t = 0, dur = 1.4 }
+        end
+        local function meteorFrame(dt)
+            for i = #S.meteors, 1, -1 do
+                local m = S.meteors[i]
+                m.t = m.t + dt
+                local a = math.min(m.t / m.dur, 1)
+                m.p.CFrame = CFrame.new(m.from:Lerp(m.to, a))
+                if a >= 1 then
+                    local ex = Instance.new("Explosion")
+                    ex.BlastPressure, ex.BlastRadius, ex.DestroyJointRadiusPercent, ex.ExplosionType = 0, 16, 0, Enum.ExplosionType.NoCraters
+                    ex.Position = m.to + UP * 2
+                    ex.Parent = folder
+                    game:GetService("Debris"):AddItem(ex, 2)
+                    shockwave(m.to, false)
+                    dustBurst(m.to, 18)
+                    spawnDebris(m.to, 8, nil, 1.2)
+                    crackAt(m.to, 4, 1.3, 3)
+                    shakeFrom(m.to, 3)
+                    if (m.to - liveV()).Magnitude < 13 and S.damage then S.damage(25) end
+                    m.p:Destroy()
+                    table.remove(S.meteors, i)
+                end
+            end
+        end
+        -- "admin abuse" chat that keeps scrolling while the show runs
+        local feed = Instance.new("Frame")
+        feed.Name = "OwnerFeed"
+        feed.Position, feed.Size, feed.BackgroundColor3, feed.BackgroundTransparency, feed.BorderSizePixel, feed.ZIndex, feed.Visible = UDim2.fromOffset(12, 84), UDim2.fromOffset(420, 240), Color3.new(0, 0, 0), 1, 0, 4, false
+        feed.ClipsDescendants = true
+        feed.Parent = ui
+        do
+            local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 12) c.Parent = feed
+            local pd = Instance.new("UIPadding") pd.PaddingLeft, pd.PaddingRight, pd.PaddingBottom, pd.PaddingTop = UDim.new(0, 10), UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8) pd.Parent = feed
+            local ll = Instance.new("UIListLayout") ll.Padding, ll.SortOrder, ll.VerticalAlignment = UDim.new(0, 4), Enum.SortOrder.LayoutOrder, Enum.VerticalAlignment.Bottom ll.Parent = feed
+        end
+        local FEED_LINES = {
+            "admin abuse time", "!kill all", "!fling all", "who gave me admin", "you guys thought this was a normal script", "reset your characters, i dare you",
+            "[Server]: " .. nm .. " has been given admin powers", "!sky red", "!fire all", "server is mine now", "NO ONE CAN STOP ME", "!bring all", "!freeze all", "skill issue",
+            "!loopkill all", "this is what real power looks like", "[Server]: all players were sent to the shadow realm", "!explode all", "!ban all", "just kidding... or am i",
+            "!meteors all", "ERROR: permissions overflow", "oops i broke the map", "run.", "LOOK UP", "admin abuse time (again)",
+        }
+        local feedN, feedLines = 0, {}
+        local function esc(x) return (tostring(x):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+        local function feedAdd(msg)
+            feedN = feedN + 1
+            local l = Instance.new("TextLabel")
+            l.BackgroundTransparency, l.Size, l.AutomaticSize, l.LayoutOrder = 1, UDim2.new(1, 0, 0, 0), Enum.AutomaticSize.Y, feedN
+            l.RichText, l.TextWrapped, l.TextSize, l.Font, l.TextXAlignment, l.TextColor3 = true, true, 17, Enum.Font.GothamMedium, Enum.TextXAlignment.Left, Color3.new(1, 1, 1)
+            l.TextStrokeTransparency, l.TextTransparency, l.ZIndex = 0.55, 1, 5
+            if msg:sub(1, 8) == "[Server]" then l.Text = '<font color="#ffd25a">' .. esc(msg) .. "</font>"
+            else l.Text = '<font color="#ff4650"><b>[OWNER] ' .. esc(nm) .. '</b></font>: ' .. esc(msg) end
+            l.Parent = feed
+            tween(l, 0.25, { TextTransparency = 0 })
+            feedLines[#feedLines + 1] = l
+            if #feedLines > 10 then local o = table.remove(feedLines, 1) if o then o:Destroy() end end
+        end
+        local function feedStart()
+            feed.Visible = true
+            tween(feed, 0.4, { BackgroundTransparency = 0.55 })
+            task.spawn(function()
+                local i = 0
+                while not S.dead and S.feedOn do
+                    i = i % #FEED_LINES + 1
+                    feedAdd(FEED_LINES[i])
+                    sfx("type", ui, 0.4, 1.1)
+                    task.wait(0.5 + math.random() * 0.5)
+                end
+            end)
+        end
+        local function feedStop()
+            S.feedOn = false
+            tween(feed, 0.8, { BackgroundTransparency = 1 })
+            for _, l in ipairs(feedLines) do if l.Parent then tween(l, 0.8, { TextTransparency = 1, TextStrokeTransparency = 1 }) end end
+            task.delay(0.9, function() if feed.Parent then feed.Visible = false end end)
+        end
+
+S.worldFrame = function(dt)
+            rugFrame()
+            orbitFrame(dt)
+            meteorFrame(dt)
+            if S.column and S.column.Parent then S.column.Transparency = 0.55 + 0.2 * math.sin(S.t * 9) end
+            if S.volley and S.t - (S.lastMeteor or 0) > 0.9 then S.lastMeteor = S.t meteor() end
+            if S.volley and S.t - (S.lastStrike or 0) > 1.2 then
+                S.lastStrike = S.t
+                local lv = liveV()
+                local a, d = math.random() * TAU, 35 + math.random() * 60
+                local px, pz = lv.X + math.cos(a) * d, lv.Z + math.sin(a) * d
+                strike(Vector3.new(px, groundAt(px, pz, lv.Y + 5), pz))
+            end
+            if S.emberPart then S.emberPart.CFrame = CFrame.new(liveV() + Vector3.new(0, 28, 0)) end
+            if not rift.on then return end
+            local rt = S.t - rift.t0
+            for i = -24, 24 do
+                local sg = rift.segs[i]
+                if not sg.warn and rt >= sg.t then sg.warn = true riftWarn(i) end
+                if not sg.done and rt >= sg.t + 0.9 then sg.done = true riftCollapse(i) end
+            end
+            if S.volley and rt > 1.8 then
+                if S.t - (S.lastVolley or 0) > 0.55 then -- blocks thrown AT you (you can dodge by moving)
+                    S.lastVolley = S.t
+                    local lv = liveV()
+                    local idx = math.clamp(math.floor((lv - riftC):Dot(riftA) / 10 + 0.5) + math.random(-3, 3), -24, 24)
+                    if rift.segs[idx].done then
+                        local pos = segPos(idx) + UP * 2
+                        local tt = 1.1 + math.random() * 0.5
+                        local tgt = lv + Vector3.new((math.random() - 0.5) * 10, 0, (math.random() - 0.5) * 10)
+                        chunk(pos, (tgt - pos) / tt + Vector3.new(0, 57.5 * tt, 0), true)
+                    end
+                end
+                if S.t - (S.lastErupt or 0) > 0.25 then
+                    S.lastErupt = S.t
+                    local idx = math.random(-24, 24)
+                    if rift.segs[idx].done then chunk(segPos(idx) + UP * 2, Vector3.new((math.random() - 0.5) * 50, 60 + math.random() * 50, (math.random() - 0.5) * 50), true) end
+                end
+            end
+            riftFall()
+        end
+        S.cleanupWorld = function()
+            pcall(restoreChar)
+            if S.lightSaved then
+                pcall(function() for k, v in pairs(lightOrig) do Lighting[k] = v end end)
+                pcall(function()
+                    if S.atmMade then atm:Destroy()
+                    elseif atm and S.atmOrig then for k, v in pairs(S.atmOrig) do atm[k] = v end end
+                end)
+            end
+        end
+        S.stopWorld = function() rift.on = false S.volley = false end
+        S.skyBack = skyBack
+
+        -- the song: starts with the show, rewinds so the BEAT DROPS exactly when he appears
+        local songHist, songBest = {}, nil
+        local function songStart()
+            if SONG.state ~= "ready" or not SONG.file then return end
+            local okA, asset = pcall(assetOf, SONG.file)
+            if not okA or not asset then return end
+            local sn = Instance.new("Sound")
+            sn.Name, sn.SoundId, sn.Volume, sn.Looped = "HH_ShowSong", asset, 0, false
+            sn.Parent = game:GetService("SoundService")
+            sn:Play()
+            tween(sn, 0.6, { Volume = math.clamp(tonumber(State.ADMINSHOW_SONG_VOLUME) or 0.5, 0, 1.5) })
+            S.song, S.songMon = sn, true
+        end
+        local function songPrepDrop(lead)
+            -- never seeks or restarts the song: if the drop is still ahead, the dark pause is simply stretched so it lands on the giant's appearance
+            local sn = S.song
+            if not sn then return 0 end
+            S.songMon = false
+            local td = tonumber(State.ADMINSHOW_SONG_DROP) or 0
+            if td <= 0 and songBest then td = songBest.t end
+            if td > 0 then
+                local extra = td - lead - sn.TimePosition
+                S.songLoopFrom = td
+                if extra > 0 and extra < 12 then return extra end
+            end
+            return 0
+        end
+        S.songFrame = function(dt)
+            local sn = S.song
+            if not sn or not sn.Parent then return end
+            local pos = sn.TimePosition
+            -- seamless loop: ~2.5 s before the clip ends a second copy fades in from the drop point (or the start) while the first fades out, so the music never stops or audibly restarts
+            local len = sn.TimeLength
+            if len > 6 and not S.songXfading and sn.IsPlaying and pos > len - 2.6 then
+                S.songXfading = true
+                local target = sn.Volume
+                local from = (S.songLoopFrom and S.songLoopFrom > 0 and S.songLoopFrom < len - 8) and S.songLoopFrom or 0
+                local sn2 = sn:Clone()
+                sn2.Volume, sn2.TimePosition = 0, from
+                sn2.Parent = sn.Parent
+                sn2:Play()
+                tween(sn2, 2.2, { Volume = target }, Enum.EasingStyle.Linear)
+                tween(sn, 2.2, { Volume = 0 }, Enum.EasingStyle.Linear)
+                S.song = sn2
+                S.songLoopFrom = from
+                task.delay(2.6, function() pcall(function() sn:Destroy() end) S.songXfading = false end)
+                return
+            end
+            if S.songMon and sn.IsPlaying then
+                songHist[#songHist + 1] = { pos, sn.PlaybackLoudness }
+                while #songHist > 0 and (songHist[1][1] < pos - 3 or songHist[1][1] > pos + 0.5) do table.remove(songHist, 1) end
+                local preS, preN, postS, postN = 0, 0, 0, 0
+                for _, e in ipairs(songHist) do
+                    if e[1] >= pos - 2.0 and e[1] < pos - 0.4 then preS, preN = preS + e[2], preN + 1
+                    elseif e[1] >= pos - 0.4 then postS, postN = postS + e[2], postN + 1 end
+                end
+                if preN > 12 and postN > 6 then
+                    local pre, post = preS / preN, postS / postN
+                    local score = post - pre
+                    if post > pre * 1.5 + 10 and score > 40 and pos - 0.4 > 0.8 and (not songBest or score > songBest.score) then songBest = { t = pos - 0.4, score = score } end
+                end
+            end
+        end
+
         ------------------------------------------------------------ main loop helpers
         local function common(dt)
             S.t = S.t + dt
+            local rr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            S.rootPos = rr and rr.Position or nil
             updateDebris(dt)
+            if S.worldFrame then S.worldFrame(dt) end
+            if S.songFrame then S.songFrame(dt) end
             laserFrame(dt)
             stepFrame(dt)
             proceduralFrame()
@@ -5450,6 +6315,13 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                     if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.4) end
                     if not walkTrack.IsPlaying then walkTrack:Play(0.4) end
                     walkTrack:AdjustSpeed(math.clamp(speed / (16 * sc), 0.12, 1.6))
+                    task.delay(1.0, function() -- if the animation isn't really moving the legs, switch to the built-in walk cycle
+                        if not S.walking or S.dead or procedural then return end
+                        local alive = walkTrack.IsPlaying and walkTrack.Length > 0
+                        local j = joints.LeftHip
+                        if alive and j then local x = j.Transform:ToEulerAnglesXYZ() alive = math.abs(x) > 0.01 end
+                        if not alive then procedural = true pcall(function() walkTrack:Stop(0) end) end
+                    end)
                 else
                     walkTrack:Stop(0.5)
                     if idleTrack and not idleTrack.IsPlaying then idleTrack:Play(0.5) end
@@ -5471,15 +6343,17 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             flash.BackgroundTransparency = 0.88
             tween(flash, 0.9, { BackgroundTransparency = 1 })
             tween(strip, 0.45, { Size = UDim2.new(1, 0, 0, 140) }, Enum.EasingStyle.Back)
-            tween(title, 0.5, { TextTransparency = 0, TextStrokeTransparency = 0.2 })
+            tween(title, 0.5, { TextTransparency = 0 })
             tween(tScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
-            task.delay(0.5, function() tween(sub, 0.6, { TextTransparency = 0.05, TextStrokeTransparency = 0.4 }) end)
+            task.delay(0.5, function() tween(sub, 0.6, { TextTransparency = 0 }) end)
             task.delay(1.4, function() flash.BackgroundTransparency = 0.92 tween(flash, 0.7, { BackgroundTransparency = 1 }) sfx("stomp", ui, 1.5, 0.5) addShake(1.2) end)
         end
         local function hideBanner()
             tween(title, 0.6, { TextTransparency = 1, TextStrokeTransparency = 1 })
             tween(sub, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
             tween(strip, 0.6, { BackgroundTransparency = 1 })
+            tween(accT, 0.5, { BackgroundTransparency = 1 })
+            tween(accB, 0.5, { BackgroundTransparency = 1 })
         end
         local function bars(on)
             local h = on and 0.115 or 0
@@ -5505,6 +6379,8 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             pcall(releaseCamera)
             pcall(function() if walkTrack then walkTrack:Stop() end if idleTrack then idleTrack:Stop() end end)
             pcall(function() if laserSound then laserSound:Destroy() end end)
+            pcall(function() if S.cleanupWorld then S.cleanupWorld() end end)
+            pcall(function() if S.song then S.song:Destroy() end end)
             pcall(function() if cc then cc:Destroy() end end)
             pcall(function() folder:Destroy() end)
             pcall(function() ui:Destroy() end)
@@ -5525,20 +6401,22 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                 cc = Instance.new("ColorCorrectionEffect") cc.Name = "HH_OwnerShowCC" cc.Parent = Lighting
                 tween(cc, 2, { TintColor = Color3.fromRGB(255, 226, 226), Contrast = 0.12, Saturation = -0.12 })
 
-                -- 1) banner
+                -- 1) the song starts the moment the show does, and the owner talks
+                if SONG.state == "idle" then songPrefetch() end
+                do local w0 = os.clock() while SONG.state == "loading" and os.clock() - w0 < 3 and not S.dead do RunService.Heartbeat:Wait() end end
+                songStart()
+                if isTest then notify("Owner show song", SONG.state == "ready" and tostring(SONG.info) or ("not available: " .. tostring(SONG.err or SONG.state)), 8) end
+                showMessages()
+                if S.dead then return end
+                -- 2) banner
                 playIntroBanner()
                 local t0 = os.clock()
-                while not S.dead and (os.clock() - t0 < 3.3 or not S.buildDone) and os.clock() - t0 < 14 do RunService.Heartbeat:Wait() end
+                while not S.dead and (os.clock() - t0 < 2.6 or not S.buildDone) and os.clock() - t0 < 14 do RunService.Heartbeat:Wait() end
                 if S.dead then return end
                 if not built then notify("Owner show can't start", "Couldn't build your avatar here: " .. tostring(S.buildErr or "unknown"):sub(1, 140), 12) return end
-                task.wait(0.01)
+                if isTest and S.animNote then notify("Owner show animation", S.animNote, 9) end
                 jointsInit()
                 if not walkTrack then procedural = true end
-                -- 2) spawn near the viewer, lock the trailer camera on, walk up
-                S.pos = V + fwd * 135 - right * 95
-                S.gy = groundAt(S.pos.X, S.pos.Z, V.Y)
-                S.face = unit(flat((V + fwd * 60) - S.pos))
-                place(1, S.face)
                 hideBanner()
                 bars(true)
                 pcall(function()
@@ -5547,92 +6425,180 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
                     S.controls:Disable()
                 end)
                 local side = function() return unit(S.face:Cross(UP), right) end
+                local function smooth(x) x = math.clamp(x, 0, 1) return x * x * (3 - 2 * x) end
+                local function faceV() return unit(flat(liveV() - S.pos), S.face) end
+                lightSave()
+                S.moonDir = unit(fwd * 0.55 + UP * 0.5)
+                -- 3) the pause before the drop: the screen goes dark and the song rewinds so the BEAT DROPS exactly when he appears
+                local LEAD = 1.2
+                local extraWait = songPrepDrop(LEAD)
+                tween(fade, 0.35, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine)
+                sfx("charge", ui, 1.8, 1.0)
+                hold(LEAD + extraWait)
+                if S.dead then return end
+                -- *** DROP ***: he appears, white flash, shockwave, the red carpet starts rolling, the chat starts spamming
+                S.pos = V + fwd * 135 - right * 95
+                S.gy = groundAt(S.pos.X, S.pos.Z, V.Y)
+                S.face = unit(flat((V + fwd * 60) - S.pos))
+                place(1, S.face)
+                setAlpha(1)
+                local target = V + fwd * 60
+                S.rugOn, S.rugEnd, S.rugTarget, S.rugDir = true, S.pos, target, unit(flat(target - S.pos))
+                S.onStep = grow
                 shot = function() -- A: low wide shot from the side, tracking him as he walks in
                     local p = hrp.Position
-                    return Vector3.new(p.X, S.gy + 4, p.Z) + side() * 78 + S.face * -10, p + Vector3.new(0, 3.2 * sc, 0), 58
+                    return Vector3.new(p.X, S.gy + 4, p.Z) + side() * (14 * sc) + S.face * (-2 * sc), p + Vector3.new(0, 3.2 * sc, 0), 58
                 end
+                do local wp, wl, wf = shot(0) camPos, camLook, camFov = wp, wl, wf end
                 cine = true
-                task.spawn(function()
-                    local w = 0
-                    while w < 0.9 and not S.dead do w = w + RunService.Heartbeat:Wait() setAlpha(w / 0.9) end
-                    setAlpha(1)
-                end)
-                sfx("roar", head, 2.2, 1.15)
-                local startPos = S.pos
-                local target = V + fwd * 60
-                local total = flat(target - startPos).Magnitude / speed
-                task.delay(total * 0.45, function()
+                fade.BackgroundTransparency = 1
+                flash.BackgroundColor3, flash.BackgroundTransparency = Color3.new(1, 1, 1), 0.1
+                tween(flash, 1.0, { BackgroundTransparency = 1 })
+                shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
+                dustBurst(Vector3.new(S.pos.X, S.gy, S.pos.Z), 50)
+                addShake(5)
+                S.feedOn = true
+                feedStart()
+                local total = flat(target - S.pos).Magnitude / speed
+                task.delay(total * 0.5, function()
                     if S.dead then return end
                     shot = function() -- B: low hero angle, camera ahead of him looking up at his head
                         local p = hrp.Position
-                        return Vector3.new(p.X, S.gy + 3, p.Z) + S.face * 62 + side() * 16, head.Position, 66
+                        return Vector3.new(p.X, S.gy + 3, p.Z) + S.face * (11 * sc) + side() * (3 * sc), head.Position, 66
                     end
-                    tween(lowerT, 0.7, { TextTransparency = 0, TextStrokeTransparency = 0.3 })
-                    tween(lowerS, 0.7, { TextTransparency = 0.1, TextStrokeTransparency = 0.4 })
-                    tween(lower, 0.8, { Position = UDim2.new(0.06, 0, 1, -90) }, Enum.EasingStyle.Cubic)
+                    lowerShow(true)
                 end)
                 walkTo(target)
+                S.onStep, S.rugOn = nil, false
                 if S.dead then return end
-                -- 3) hero shot at the stop: turn to face them, roar, charge, fire
+                -- 4) POWER UP: aura, light column, orbiting rocks, lightning, rings, and he keeps growing
                 setWalking(false)
-                tween(lowerT, 0.8, { TextTransparency = 1, TextStrokeTransparency = 1 })
-                tween(lowerS, 0.8, { TextTransparency = 1, TextStrokeTransparency = 1 })
-                tween(lower, 0.8, { Position = UDim2.new(0.06, -60, 1, -90) })
+                lowerShow(false)
+                if idleTrack then idleTrack:Stop(0.2) end
+                S.flying = true
+                targetSc = targetSc * 1.6
+                local aura = Instance.new("Highlight")
+                aura.FillColor, aura.OutlineColor, aura.FillTransparency, aura.OutlineTransparency = Color3.fromRGB(255, 60, 40), Color3.fromRGB(255, 220, 120), 0.75, 0.1
+                aura.Adornee, aura.Parent = model, model
+                S.column = mkPart(Vector3.new(5 * sc, 420, 5 * sc), Color3.fromRGB(255, 70, 50), Enum.Material.Neon, 0.6)
+                S.column.CFrame = CFrame.new(S.pos.X, S.gy + 210, S.pos.Z)
+                orbitRocks(16)
+                local humSnd = sfx("laser", head, 1.0, 0.5, true)
+                sfx("charge", head, 3, 0.8)
+                task.delay(1.6, function() if not S.dead then sfx("charge", head, 3, 1.0) end end)
+                task.delay(3.2, function() if not S.dead then sfx("charge", head, 3, 1.3) end end)
+                local orbA, lastG, lastRing, lastBolt, lastStrike2 = 0, -9, -9, -9, -9
+                shot = function(dt)
+                    orbA = orbA + dt * 0.45
+                    local p = hrp.Position + Vector3.new(0, 2.4 * sc, 0)
+                    local r = 16 * sc
+                    return p + Vector3.new(math.cos(orbA) * r, -1.2 * sc, math.sin(orbA) * r), p, 62
+                end
+                run(5.6, function(dt, t, a)
+                    place(dt, faceV())
+                    setEyes(math.min(1, a * 1.5))
+                    aura.FillTransparency = 0.75 - 0.25 * math.abs(math.sin(t * 5)) * a
+                    if t - lastG > 0.7 then lastG = t grow() end
+                    if t - lastRing > 0.32 then lastRing = t shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), false) end
+                    if t - lastBolt > 0.12 then
+                        lastBolt = t
+                        local c = hrp.Position
+                        local a1 = math.random() * TAU
+                        boltBetween(c + Vector3.new((math.random() - 0.5) * sc, (math.random() - 0.3) * 2 * sc, (math.random() - 0.5) * sc),
+                            c + Vector3.new(math.cos(a1) * 9 * sc, (math.random() - 0.2) * 4 * sc, math.sin(a1) * 9 * sc), 0.35 + sc * 0.05, Color3.fromRGB(255, 200, 150))
+                    end
+                    if t - lastStrike2 > 0.9 then
+                        lastStrike2 = t
+                        local a2, d2 = math.random() * TAU, (20 + math.random() * 50)
+                        local px, pz = S.pos.X + math.cos(a2) * d2, S.pos.Z + math.sin(a2) * d2
+                        strike(Vector3.new(px, groundAt(px, pz, S.gy + 4), pz))
+                    end
+                    addShake(0.4 + a * 2.2)
+                end)
+                -- 5) he raises his LEFT hand and snaps
+                local arm = joints.LeftShoulder
                 local heroT = 0
                 shot = function(dt)
                     heroT = heroT + dt
                     local p = head.Position
-                    local d = math.max(26, 44 - heroT * 3.2)
-                    return p + S.face * d + side() * 20 + Vector3.new(0, -sc * 0.9, 0), p, math.max(34, 52 - heroT * 3)
+                    local d = math.max(12 * sc, 15.5 * sc - heroT * sc * 0.9)
+                    return p + S.face * d - side() * (4.5 * sc) + Vector3.new(0, -sc * 0.9, 0), p + Vector3.new(0, -sc * 0.4, 0), math.max(36, 54 - heroT * 4)
                 end
-                local toViewer = unit(flat(liveV() - S.pos), S.face)
-                sfx("roar", head, 3.5, 0.9)
-                run(0.5, function(dt) place(dt, toViewer) addShake(1.6) end)
-                run(1.5, function(dt) place(dt, toViewer) addShake(1.2) end)
-                sfx("charge", head, 3, 1)
-                run(0.5, function(dt, t, a) place(dt, toViewer) setEyes(a * 0.6) addShake(0.8) end)
-                run(0.9, function(dt, t, a) place(dt, toViewer) setEyes(0.6 + a * 0.4) addShake(1.0 + a) end)
-                aimMode = "fwd"
-                laserOn(true)
-                shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
-                dustBurst(Vector3.new(S.pos.X, S.gy, S.pos.Z), 40)
-                run(3.4, function(dt) place(dt, toViewer) addShake(1.4) end)
-                if S.dead then return end
-                -- 4) smooth fade to black, hand the camera back, fade in
-                tween(fade, 0.9, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-                run(1.0)
+                run(1.2, function(dt, t, a) place(dt, faceV()) if arm then arm.Transform = CFrame.Angles(0, 0, -math.pi * 0.86 * smooth(a)) end addShake(1.2) end)
+                run(0.7, function(dt, t, a) place(dt, faceV()) addShake(1.5 + a * 2) end)
+                -- *snap*
+                sfx("snap", ui, 3, 1, false, true)
+                sfx("snap", ui, 1.5, 1.45, false, true)
+                if humSnd then humSnd:Destroy() end
+                pcall(function() aura:Destroy() end)
+                pcall(function() S.column:Destroy() S.column = nil end)
+                orbitRelease()
+                flash.BackgroundColor3, flash.BackgroundTransparency = Color3.new(1, 1, 1), 0
+                pcall(function()
+                    local hand = model:FindFirstChild("LeftHand")
+                    local hp = hand and hand.Position or head.Position
+                    local sp = mkPart(Vector3.new(1, 1, 1), Color3.new(1, 1, 1), nil, 1)
+                    sp.CFrame = CFrame.new(hp)
+                    newEmitter(sp, "rbxasset://textures/particles/sparkles_main.dds", { Rate = 0, Lifetime = NumberRange.new(0.3, 0.7), Speed = NumberRange.new(20, 60), SpreadAngle = Vector2.new(180, 180), LightEmission = 1,
+                        Color = ColorSequence.new(Color3.fromRGB(255, 240, 160)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 0) }) }):Emit(45)
+                    game:GetService("Debris"):AddItem(sp, 2)
+                end)
+                run(0.1, function(dt, t, a) place(dt, faceV()) if arm then arm.Transform = CFrame.Angles(0, 0, -math.pi * (0.86 + 0.07 * math.sin(a * math.pi))) end end)
                 releaseCamera()
                 bars(false)
-                S.pos = Vector3.new(S.pos.X, S.gy, S.pos.Z)
-                tween(fade, 1.1, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-                -- 5) free play: circles the viewer tearing up the map
-                aimMode = "out"
-                setWalking(true)
-                local theta = 0
-                local R = 60
-                local arcEnd = 4.1
-                local walkedBack = false
-                run((arcEnd * R) / speed, function(dt)
-                    theta = theta + dt * speed / R
-                    local lv = liveV()
-                    local dirv = fwd * math.cos(theta) + right * math.sin(theta)
-                    S.pos = Vector3.new(lv.X, 0, lv.Z) + dirv * R
-                    place(dt, unit(fwd * -math.sin(theta) + right * math.cos(theta)))
-                    if not walkedBack and theta > 2 then walkedBack = true sfx("roar", head, 3.2, 1.05) addShake(2) end
+                shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
+                addShake(6)
+                -- 6) the world gets cooked: red sky, the ground splits in half, blocks + meteors fall, lightning
+                redSky(1.4)
+                riftBuild()
+                skyProps()
+                S.volley = true
+                tween(flash, 1.6, { BackgroundTransparency = 1 })
+                aimMode = "fwd"
+                local lasered = false
+                run(14, function(dt, t, a)
+                    place(dt, faceV())
+                    if arm then arm.Transform = CFrame.Angles(0, 0, -math.pi * 0.86 * (1 - smooth((t - 1.0) / 1.5))) end
+                    if t > 1.6 and not lasered then lasered = true laserOn(true) end
+                    addShake(0.5)
                 end)
-                if S.dead then return end
-                -- 6) finale: stop, final blast, disintegrate
+                -- 7) finale: he turns on YOU, the laser kills you, then he disintegrates and everything he broke fades with him
                 setWalking(false)
                 aimMode = "fwd"
                 sfx("roar", head, 3.2, 0.85)
-                run(2.2, function(dt) place(dt, unit(flat(liveV() - S.pos), S.face)) addShake(1.6) end)
+                run(1.6, function(dt) place(dt, unit(flat(liveV() - S.pos), S.face)) addShake(1.2) end)
+                if S.dead then return end
+                aimMode = "viewer"
+                sfx("charge", head, 2, 1.2)
+                run(1.8, function(dt, t, a) place(dt, unit(flat(liveV() - S.pos), S.face)) addShake(0.6 + a * 1.6) setEyes(1) end)
+                if State.ADMINSHOW_KILL ~= false then
+                    flash.BackgroundColor3, flash.BackgroundTransparency = Color3.new(1, 1, 1), 0
+                    tween(flash, 1.6, { BackgroundTransparency = 1 })
+                    pcall(function()
+                        local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                        if h then h.Health = 0 end
+                    end)
+                end
+                addShake(3)
+                run(0.5)
+                S.songLoopFrom = nil
+                if S.song then tween(S.song, 3, { Volume = 0 }) end
+                feedStop()
                 laserOn(false)
+                aimMode = "fwd"
                 shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
                 dustBurst(Vector3.new(S.pos.X, S.gy, S.pos.Z), 50)
                 spawnDebris(Vector3.new(S.pos.X, S.gy, S.pos.Z), 22, nil, 1.5)
-                addShake(4)
+                addShake(3)
                 run(1.4, function(dt, t, a) setAlpha(1 - a) setEyes(1 - a) place(dt) end)
-                run(2.0)
+                for _, lst in ipairs({ S.marks, S.rugs, S.riftParts }) do
+                    for _, m in ipairs(lst) do if m.Parent then tween(m, 2.4, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In) end end
+                end
+                if S.moon then tween(S.moon, 2.4, { Transparency = 1 }) end
+                S.stopWorld()
+                pcall(S.restoreChar)
+                S.skyBack(2.8)
+                run(2.6)
             end)
             if not ok then warn("[Headless Hub] owner show stopped: " .. tostring(err)) notify("Owner show stopped", tostring(err):sub(1, 160), 12) end
             finish()
@@ -5642,6 +6608,8 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
     local function runSafe(isTest)
         local ok, e = pcall(runShow, isTest)
         if not ok then
+            local cur = current
+            if cur then pcall(function() if cur.ui then cur.ui:Destroy() end end) pcall(function() if cur.folder then cur.folder:Destroy() end end) end
             notify("Owner show failed to start", tostring(e):sub(1, 160), 12)
             current = nil
             pcall(function() RunService:UnbindFromRenderStep("HH_OwnerShowCam") end)
@@ -5654,7 +6622,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
     if LP.UserId == OWNER_ID then -- proof for the owner that this version of the script is the one running
         task.spawn(function()
             task.wait(8)
-            notify("👑 Owner show ready", "Type !adminshow test to preview on your screen, or !adminshow to send it to everyone (needs the new worker.js).", 9)
+            notify("👑 Owner show ready", "Type !adminshowtest to preview on your screen, or !adminshow to send it to everyone (needs the new worker.js).", 9)
         end)
     end
     local function allowed()
@@ -5692,6 +6660,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
         task.spawn(function()
             task.wait(7 + math.random() * 4)
             pcall(prepareSounds) -- every hub builds + caches the sound files once, so the show has no delay later
+            pcall(songPrefetch) -- and downloads the show song (a small mp3) once
             while Gui.Parent do
                 pcall(pollShow)
                 task.wait(4 + math.random() * 2)
