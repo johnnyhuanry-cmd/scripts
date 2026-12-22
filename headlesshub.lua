@@ -5175,7 +5175,7 @@ State.ADMINSHOW_VOLUME  = 0.3           -- <<< loudness for stomps / lasers / ro
             -- laser eyes: two glowing red balls welded to the head + a red light
             for _, sx in ipairs({ -1, 1 }) do
                 local eye = Instance.new("Part")
-                eye.Shape, eye.Material, eye.Color = Enum.Shape.Ball, Enum.Material.Neon, Color3.fromRGB(255, 20, 30)
+                eye.Shape, eye.Material, eye.Color = Enum.PartType.Ball, Enum.Material.Neon, Color3.fromRGB(255, 20, 30)
                 eye.Size = Vector3.new(head.Size.X * 0.2, head.Size.X * 0.2, head.Size.X * 0.2)
                 eye.CanCollide, eye.CanQuery, eye.CanTouch, eye.Massless, eye.CastShadow = false, false, false, true, false
                 eye.CFrame = head.CFrame * CFrame.new(sx * head.Size.X * 0.2, head.Size.Y * 0.08, -head.Size.Z * 0.48)
