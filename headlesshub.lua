@@ -1,7 +1,7 @@
 --!nocheck
 --!nolint
 --[[
-    HEADLESS HUB v5 — Sidebar Edition
+    HEADLESS HUB v5 — Island Edition
     Press K (changeable in Settings) to hide / show.
     Commands work from the Commands tab or chat: !shaders !hide !unhide !to !phase !headphase !aimbot ...
 ]]
@@ -206,7 +206,7 @@ do
 
             local dim = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = sg })
             local card = mk("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H),
-                BackgroundColor3 = Color3.fromRGB(30, 31, 36), BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = sg }, {
+                BackgroundColor3 = Color3.fromRGB(21, 25, 46), BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = sg }, {
                 rnd(24), line(WHITE, 1, 0.7),
                 mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215)), Transparency = NumberSequence.new(0, 0.1) }),
             })
@@ -216,27 +216,27 @@ do
                 mk("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
 
             local function txt(text, y, h, size, color, font, parent)
-                return mk("TextLabel", { BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color, Font = font or Enum.Font.GothamMedium,
+                return mk("TextLabel", { BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color, Font = font or Enum.Font.BuilderSansMedium,
                     Position = UDim2.fromOffset(24, y), Size = UDim2.new(1, -48, 0, h), TextXAlignment = Enum.TextXAlignment.Center,
                     TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = true, Parent = parent or card })
             end
             -- header (drag the card by it)
             local head = mk("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 92), Active = true, Parent = card })
-            txt(KEY_CONFIG.Title, 26, 28, 22, Color3.fromRGB(240, 240, 246), Enum.Font.GothamBold, head)
-            txt(KEY_CONFIG.Subtitle, 56, 18, 13, SUB, Enum.Font.Gotham, head)
+            txt(KEY_CONFIG.Title, 26, 28, 22, Color3.fromRGB(240, 240, 246), Enum.Font.BuilderSansBold, head)
+            txt(KEY_CONFIG.Subtitle, 56, 18, 13, SUB, Enum.Font.BuilderSans, head)
             mk("Frame", { Position = UDim2.fromOffset(24, 92), Size = UDim2.new(1, -48, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0, Parent = card })
 
-            txt("LICENSE KEY", 106, 14, 10, SUB, Enum.Font.GothamBold, card).TextXAlignment = Enum.TextXAlignment.Left
+            txt("LICENSE KEY", 106, 14, 10, SUB, Enum.Font.BuilderSansBold, card).TextXAlignment = Enum.TextXAlignment.Left
             local inputBox = mk("Frame", { Position = UDim2.fromOffset(24, 126), Size = UDim2.new(1, -48, 0, 44), BackgroundColor3 = Color3.fromRGB(14, 14, 18), BackgroundTransparency = 0.25, BorderSizePixel = 0, Parent = card }, { rnd(12) })
             local inStroke = line(WHITE, 1, 0.8) inStroke.Parent = inputBox
             local input = mk("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), Text = startKey or "", PlaceholderText = "Paste your key here",
-                PlaceholderColor3 = Color3.fromRGB(110, 112, 124), TextColor3 = Color3.fromRGB(240, 240, 246), TextSize = 15, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false,
+                PlaceholderColor3 = Color3.fromRGB(110, 112, 124), TextColor3 = Color3.fromRGB(240, 240, 246), TextSize = 15, Font = Enum.Font.BuilderSansMedium, ClearTextOnFocus = false,
                 TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = inputBox })
-            local status = txt("", 178, 34, 12, SUB, Enum.Font.GothamMedium, card)
+            local status = txt("", 178, 34, 12, SUB, Enum.Font.BuilderSansMedium, card)
 
             local function button(text, x, y, w, h, solid)
                 local b = mk("TextButton", { AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = text, TextSize = solid and 15 or 13,
-                    Font = Enum.Font.GothamBold, TextColor3 = solid and Color3.fromRGB(20, 21, 26) or Color3.fromRGB(225, 226, 234),
+                    Font = Enum.Font.BuilderSansBold, TextColor3 = solid and Color3.fromRGB(20, 21, 26) or Color3.fromRGB(225, 226, 234),
                     BackgroundColor3 = solid and Color3.fromRGB(240, 242, 250) or Color3.fromRGB(255, 255, 255), BackgroundTransparency = solid and 0.04 or 0.9,
                     BorderSizePixel = 0, Parent = card }, { rnd(12) })
                 if not solid then line(WHITE, 1, 0.78).Parent = b end
@@ -483,13 +483,13 @@ end
 
 ------------------------------------------------------------------ theme
 local Theme = {
-    Bg     = Color3.fromRGB(9, 9, 12),
-    Bar    = Color3.fromRGB(13, 13, 17),
-    Card   = Color3.fromRGB(19, 19, 24),
-    Card2  = Color3.fromRGB(29, 29, 36),
-    Stroke = Color3.fromRGB(46, 46, 56),
-    Text   = Color3.fromRGB(244, 245, 250),
-    Sub    = Color3.fromRGB(144, 146, 160),
+    Bg     = Color3.fromRGB(10, 12, 25),
+    Bar    = Color3.fromRGB(14, 17, 33),
+    Card   = Color3.fromRGB(21, 25, 45),
+    Card2  = Color3.fromRGB(32, 37, 64),
+    Stroke = Color3.fromRGB(52, 60, 96),
+    Text   = Color3.fromRGB(240, 244, 255),
+    Sub    = Color3.fromRGB(140, 150, 190),
     Icon   = Color3.fromRGB(230, 231, 240),
     Good   = Color3.fromRGB(60, 210, 140),
     Bad    = Color3.fromRGB(240, 82, 98),
@@ -554,7 +554,7 @@ end
 local function label(parent, text, size, color, font, props)
     local l = new("TextLabel", {
         BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color,
-        Font = font or Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, Parent = parent,
+        Font = font or Enum.Font.BuilderSansMedium, TextXAlignment = Enum.TextXAlignment.Left, Parent = parent,
     })
     for k, v in pairs(props or {}) do l[k] = v end
     return l
@@ -788,45 +788,45 @@ do
         mk("Frame", { Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = ACC, BorderSizePixel = 0, Parent = card }, {
             rnd(22), mk("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.78, 1) }) })
         local function txt(t, y, h, size, col, font, parent, left)
-            return mk("TextLabel", { BackgroundTransparency = 1, Text = t, TextSize = size, TextColor3 = col, Font = font or Enum.Font.GothamMedium, Position = UDim2.fromOffset(left or 28, y),
+            return mk("TextLabel", { BackgroundTransparency = 1, Text = t, TextSize = size, TextColor3 = col, Font = font or Enum.Font.BuilderSansMedium, Position = UDim2.fromOffset(left or 28, y),
                 Size = UDim2.new(1, -(left or 28) * 2, 0, h), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, Parent = parent or card })
         end
         local icon = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 28), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = ACC, BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = card },
             { rnd(39), mk("UIStroke", { Color = ACC, Thickness = 2, Transparency = 0.2 }) })
-        txt(sus and "⏳" or "⛔", 0, 78, 36, WHITE, Enum.Font.GothamBold, icon, 0)
-        local title = txt(sus and "You are suspended" or "You have been banned", 118, 34, 28, WHITE, Enum.Font.GothamBlack)
-        local sub = txt(sus and "Headless Hub is paused on this account until the timer reaches zero." or "Headless Hub has been unloaded and will not load on this account.", 154, 38, 14, SUB, Enum.Font.Gotham)
+        txt(sus and "⏳" or "⛔", 0, 78, 36, WHITE, Enum.Font.BuilderSansBold, icon, 0)
+        local title = txt(sus and "You are suspended" or "You have been banned", 118, 34, 28, WHITE, Enum.Font.BuilderSansExtraBold)
+        local sub = txt(sus and "Headless Hub is paused on this account until the timer reaches zero." or "Headless Hub has been unloaded and will not load on this account.", 154, 38, 14, SUB, Enum.Font.BuilderSans)
         mk("Frame", { Position = UDim2.fromOffset(28, 200), Size = UDim2.new(1, -56, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = card })
         local function panel(y, h, x, w)
             return mk("Frame", { Position = UDim2.fromOffset(x or 28, y), Size = w and UDim2.fromOffset(w, h) or UDim2.new(1, -56, 0, h), BackgroundColor3 = Color3.fromRGB(26, 26, 34), BorderSizePixel = 0, Parent = card },
                 { rnd(12), mk("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.92 }) })
         end
-        local function cap(p, t) return txt(t, 9, 14, 10, SUB, Enum.Font.GothamBold, p, 14) end
+        local function cap(p, t) return txt(t, 9, 14, 10, SUB, Enum.Font.BuilderSansBold, p, 14) end
         local rp = panel(214, 86)
         cap(rp, "REASON").TextXAlignment = Enum.TextXAlignment.Left
-        local why = txt("", 26, 54, 15, Color3.fromRGB(236, 236, 242), Enum.Font.GothamMedium, rp, 14)
+        local why = txt("", 26, 54, 15, Color3.fromRGB(236, 236, 242), Enum.Font.BuilderSansMedium, rp, 14)
         why.TextXAlignment, why.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
         local timeT, bar, by1, by2
         local y2 = 314
         if sus then
             local tp = panel(y2, 108)
             cap(tp, "TIME REMAINING")
-            timeT = txt("--:--:--", 26, 52, 40, ACC, Enum.Font.GothamBlack, tp, 14)
+            timeT = txt("--:--:--", 26, 52, 40, ACC, Enum.Font.BuilderSansExtraBold, tp, 14)
             local track = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 88), Size = UDim2.new(1, -40, 0, 6), BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, Parent = tp }, { rnd(3) })
             bar = mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = ACC, BorderSizePixel = 0, Parent = track }, { rnd(3) })
-            by1 = txt("", 432, 18, 12, SUB, Enum.Font.Gotham)
+            by1 = txt("", 432, 18, 12, SUB, Enum.Font.BuilderSans)
         else
             local half = (W - 56 - 10) / 2
             local a, b = panel(y2, 66, 28, half), panel(y2, 66, 38 + half, half)
             cap(a, "ISSUED BY").TextXAlignment = Enum.TextXAlignment.Left
-            by1 = txt("", 28, 30, 17, WHITE, Enum.Font.GothamBold, a, 14) by1.TextXAlignment = Enum.TextXAlignment.Left
+            by1 = txt("", 28, 30, 17, WHITE, Enum.Font.BuilderSansBold, a, 14) by1.TextXAlignment = Enum.TextXAlignment.Left
             cap(b, "LENGTH").TextXAlignment = Enum.TextXAlignment.Left
-            by2 = txt("Permanent", 28, 30, 17, ACC, Enum.Font.GothamBold, b, 14) by2.TextXAlignment = Enum.TextXAlignment.Left
+            by2 = txt("Permanent", 28, 30, 17, ACC, Enum.Font.BuilderSansBold, b, 14) by2.TextXAlignment = Enum.TextXAlignment.Left
         end
         local foot = txt(sus and (live and "When the timer ends you can run Headless Hub again." or "When the timer ends the hub loads by itself. You can leave this open.")
-            or "This is checked on the server, so re-running the script won't remove it. If you think it's a mistake, contact the hub owner.", sus and 458 or 392, 44, 12, SUB, Enum.Font.Gotham)
+            or "This is checked on the server, so re-running the script won't remove it. If you think it's a mistake, contact the hub owner.", sus and 458 or 392, 44, 12, SUB, Enum.Font.BuilderSans)
         local closeB = mk("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.fromOffset(160, 38), BackgroundColor3 = Color3.fromRGB(240, 242, 250), Text = "Close",
-            TextColor3 = Color3.fromRGB(20, 21, 26), Font = Enum.Font.GothamBold, TextSize = 14, AutoButtonColor = true, Visible = false, Parent = card }, { rnd(12) })
+            TextColor3 = Color3.fromRGB(20, 21, 26), Font = Enum.Font.BuilderSansBold, TextSize = 14, AutoButtonColor = true, Visible = false, Parent = card }, { rnd(12) })
         closeB.MouseButton1Click:Connect(function() obj.close() end)
         TweenService:Create(bg, TweenInfo.new(0.45), { BackgroundTransparency = 0 }):Play()
         TweenService:Create(sc, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -1193,6 +1193,32 @@ ICONS.target = function(h)
 end
 end
 
+;(function() -- ICON SET v2: crisp, single-tone glyphs on a whole-pixel 22px grid (no soft layers, no scaling), solid shapes + 2px outlines
+    local function F(h, w, hh, x, y, r, rot)
+        local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, hh), Rotation = rot or 0, BorderSizePixel = 0,
+            BackgroundColor3 = Theme.Icon, Parent = h }, { new("UICorner", { CornerRadius = r and UDim.new(0, r) or UDim.new(1, 0) }) })
+        f:SetAttribute("fill", true)
+        return f
+    end
+    local function O(h, w, hh, x, y, r, th) -- 2px outline shape (r = nil -> ellipse)
+        return new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, hh), BackgroundTransparency = 1, Parent = h },
+            { new("UICorner", { CornerRadius = r and UDim.new(0, r) or UDim.new(1, 0) }), new("UIStroke", { Thickness = th or 2, Color = Theme.Icon }) })
+    end
+    ICONS.search = function(h) O(h, 14, 14, 9, 9) F(h, 3, 8, 17, 17, 1, -45) end
+    ICONS.list = function(h) F(h, 8, 8, 6, 6, 2) F(h, 8, 8, 16, 6, 2) F(h, 8, 8, 6, 16, 2) F(h, 8, 8, 16, 16, 2) end
+    ICONS.terminal = function(h) O(h, 20, 16, 11, 11, 4) F(h, 5, 2, 7, 9, 1, 40) F(h, 5, 2, 7, 13, 1, -40) F(h, 6, 2, 14, 14, 1) end
+    ICONS.sun = function(h) F(h, 8, 8, 11, 11) for i = 0, 7 do local a = math.rad(i * 45) F(h, 2, 4, 11 + math.floor(math.sin(a) * 8.4 + 0.5), 11 - math.floor(math.cos(a) * 8.4 + 0.5), 1, i * 45) end end
+    ICONS.userplus = function(h) F(h, 8, 8, 8, 7) F(h, 14, 8, 8, 17, 4) F(h, 8, 2, 18, 12, 1) F(h, 2, 8, 18, 12, 1) end
+    ICONS.server = function(h) for i = 0, 2 do O(h, 18, 6, 11, 4 + i * 7, 3) F(h, 2, 2, 6, 4 + i * 7, 1) end end
+    ICONS.scroll = function(h) F(h, 2, 18, 5, 11, 1) F(h, 12, 8, 12, 7, 2) end
+    ICONS.music = function(h) local hs = { 8, 14, 18, 12, 6 } for i, v in ipairs(hs) do F(h, 3, v, 3.5 + (i - 1) * 4, 11, 1.5) end end
+    ICONS.gear = function(h) local ys, ks = { 5, 11, 17 }, { 7, 15, 9 } for i = 1, 3 do F(h, 18, 2, 11, ys[i], 1) F(h, 6, 6, ks[i], ys[i]) end end
+    ICONS.user = function(h) F(h, 8, 8, 11, 6) F(h, 16, 10, 11, 17, 5) end
+    ICONS.users = function(h) F(h, 6, 6, 11, 6) F(h, 10, 8, 11, 16, 4) F(h, 6, 6, 4, 9) F(h, 8, 6, 4, 17, 3) F(h, 6, 6, 18, 9) F(h, 8, 6, 18, 17, 3) end
+    ICONS.globe = function(h) O(h, 18, 18, 11, 11) O(h, 8, 18, 11, 11) F(h, 18, 2, 11, 11, 1) end
+    ICONS.target = function(h) O(h, 16, 16, 11, 11) F(h, 6, 6, 11, 11) F(h, 2, 4, 11, 2, 1) F(h, 2, 4, 11, 20, 1) F(h, 4, 2, 2, 11, 1) F(h, 4, 2, 20, 11, 1) end
+end)()
+
 -- picture icons: a few icons are real images packed into the script. The hub saves each one as a file once
 -- and loads it from there (needs an executor that can load files as pictures; otherwise the drawn icon is used).
 local imgIcon
@@ -1246,7 +1272,7 @@ end
 local function makeIcon(name, parent, size, color)
     local holder = new("Frame", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1, Parent = parent })
     new("UIScale", { Scale = (size or 22) / 22, Parent = holder })
-    local pic = imgIcon(name)
+    local pic = nil -- the old picture icon pack is retired: every icon is drawn in code (original solid duotone set)
     if pic then
         local im = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
             Image = pic, ImageColor3 = color or Theme.Icon, Parent = holder })
@@ -1272,9 +1298,9 @@ end
 ------------------------------------------------------------------ notifications
 local notify
 do
-local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -80, 1, -18), Size = UDim2.fromOffset(310, 400), -- (-80: clear of the right-side dock)
+local ToastHolder = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 58), Size = UDim2.fromOffset(310, 400), -- (right edge is free now: the dock lives bottom-centre)
     BackgroundTransparency = 1, Parent = Gui }, {
-    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+    new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Top, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local toastN = 0
 local TextSvc = game:GetService("TextService")
@@ -1298,7 +1324,7 @@ notify = function(title, text, dur)
     local W, TXW = 310, 310 - 52 - 16
     local th = 14
     if text then
-        pcall(function() th = math.clamp(TextSvc:GetTextSize(text, 12, Enum.Font.Gotham, Vector2.new(TXW, 1000)).Y, 14, 96) end)
+        pcall(function() th = math.clamp(TextSvc:GetTextSize(text, 12, Enum.Font.BuilderSans, Vector2.new(TXW, 1000)).Y, 14, 96) end)
     end
     local h = text and math.max(58, 36 + th + 14) or 44
     local r = 16
@@ -1337,9 +1363,9 @@ notify = function(title, text, dur)
         BorderSizePixel = 0, ZIndex = 5, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
         new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 225)), Transparency = NumberSequence.new(0.1) }) })
     tw(halo, 0.9, { Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 0.9 }, Enum.EasingStyle.Quint) -- one soft pulse on arrival
-    label(card, title, 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, text and 10 or 0), Size = UDim2.new(1, -52 - 14, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5 })
+    label(card, title, 13, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(52, text and 10 or 0), Size = UDim2.new(1, -52 - 14, 0, text and 18 or h), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5 })
     if text then
-        label(card, text, 12, Color3.fromRGB(180, 181, 194), Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - 14, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
+        label(card, text, 12, Color3.fromRGB(180, 181, 194), Enum.Font.BuilderSans, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -52 - 14, 0, th), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
     end
     -- subtle countdown: thin glowing line along the bottom
     local timer = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -4), Size = UDim2.new(1, -28, 0, 2), BackgroundColor3 = accent, BackgroundTransparency = 0.45,
@@ -1377,7 +1403,7 @@ end
 local Active = {}
 local Registry = { hub = {} } -- searchable settings + hub users (read by search & player rows)
 do
-    local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(0, 32),
+    local Tray = new("Frame", { Name = "ActiveTray", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(0, 32),
         AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 15, Parent = Gui }, {
         new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
             VerticalAlignment = Enum.VerticalAlignment.Center }) })
@@ -1394,7 +1420,7 @@ do
         local dot = new("Frame", { Size = UDim2.fromOffset(8, 8), BackgroundColor3 = danger and Color3.new(1, 1, 1) or Theme.Accent, LayoutOrder = 1, ZIndex = 16, Parent = p },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Text = text,
-            TextColor3 = Color3.new(1, 1, 1), TextSize = 12, Font = Enum.Font.GothamBold, LayoutOrder = 2, ZIndex = 16, Parent = p })
+            TextColor3 = Color3.new(1, 1, 1), TextSize = 12, Font = Enum.Font.BuilderSansBold, LayoutOrder = 2, ZIndex = 16, Parent = p })
         local x = new("Frame", { Size = UDim2.fromOffset(22, 22), BackgroundColor3 = danger and Color3.fromRGB(150, 40, 50) or Theme.Card2, LayoutOrder = 3, ZIndex = 16, Parent = p },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local xi = makeIcon("close", x, 10, Color3.fromRGB(220, 220, 228))
@@ -1472,14 +1498,20 @@ end
 local Toggles = {}
 
 local function card(parent, h, order)
-    return new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Theme.Card,
-        LayoutOrder = order or nextO(), Parent = parent }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
+    local c = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Theme.Card, BackgroundTransparency = 0.04,
+        LayoutOrder = order or nextO(), Parent = parent }, { corner(14), stroke(Theme.Stroke, 1, 0.3),
+        new("UIGradient", { Name = "CardSheen", Rotation = 0, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 198, 210)) }) }) -- frosted fill, a touch darker toward the right
+    local edge = new("Frame", { Name = "AccentEdge", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.new(0, 3, 0, 0), BackgroundColor3 = Theme.Accent,
+        BorderSizePixel = 0, ZIndex = 3, Parent = c }, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) }) -- accent edge: grows out of the left side on hover
+    onAccent(function(a) edge.BackgroundColor3 = a end)
+    return c
 end
 local function hoverable(c, base, hov)
     base = base or Theme.Card
     hov = hov or Theme.Card2
-    c.MouseEnter:Connect(function() play("hover") tw(c, 0.18, { BackgroundColor3 = hov }) end)
-    c.MouseLeave:Connect(function() tw(c, 0.25, { BackgroundColor3 = base }) end)
+    local edge = c:FindFirstChild("AccentEdge")
+    c.MouseEnter:Connect(function() play("hover") tw(c, 0.18, { BackgroundColor3 = hov }) if edge then tw(edge, 0.28, { Size = UDim2.new(0, 3, 0.56, 0) }, Enum.EasingStyle.Back) end end)
+    c.MouseLeave:Connect(function() tw(c, 0.25, { BackgroundColor3 = base }) if edge then tw(edge, 0.2, { Size = UDim2.new(0, 3, 0, 0) }) end end)
 end
 local function ripple(c, x, y)
     local r = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x - c.AbsolutePosition.X + Gui.AbsolutePosition.X, y - c.AbsolutePosition.Y + Gui.AbsolutePosition.Y),
@@ -1496,8 +1528,13 @@ local function press(c)
 end
 
 local function section(parent, text)
-    local f = new("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = parent })
-    return label(f, text, 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(4, 6), Size = UDim2.new(1, -8, 0, 14) })
+    local f = new("Frame", { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = parent })
+    local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 2), Size = UDim2.fromOffset(14, 3), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = f },
+        { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }) -- little accent dash before every section title
+    onAccent(function(a) dot.BackgroundColor3 = a end)
+    local ln = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 2), Size = UDim2.new(1, -120, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 0, Parent = f })
+    ln.Visible = false
+    return label(f, text, 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(24, 7), Size = UDim2.new(1, -28, 0, 14) })
 end
 
 -- toggle{parent, id, text, desc, default, cb, swatch}
@@ -1513,13 +1550,13 @@ local function toggle(o)
             BackgroundColor3 = Color3.new(1, 1, 1), Parent = c }, { corner(9), new("UIGradient", { Color = o.swatch, Rotation = 45 }) })
     end
     local rw = o.id and 112 or 66
-    label(c, o.text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(tx, o.desc and 11 or 0), Size = UDim2.new(1, -tx - rw, 0, o.desc and 18 or h) })
+    label(c, o.text, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(tx, o.desc and 11 or 0), Size = UDim2.new(1, -tx - rw, 0, o.desc and 18 or h) })
     if o.desc then
-        label(c, o.desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(tx, 31), Size = UDim2.new(1, -tx - rw, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(c, o.desc, 12, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(tx, 31), Size = UDim2.new(1, -tx - rw, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
     end
     if o.id then -- keybind chip: tap it, then press any key
         local chip = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -66, 0.5, 0), Size = UDim2.fromOffset(40, 22), BackgroundColor3 = Theme.Card2,
-            AutoButtonColor = false, Text = "", TextSize = 10, Font = Enum.Font.GothamBold, TextColor3 = Theme.Sub, Parent = c }, { corner(7) })
+            AutoButtonColor = false, Text = "", TextSize = 10, Font = Enum.Font.BuilderSansBold, TextColor3 = Theme.Sub, Parent = c }, { corner(7) })
         local function refreshChip()
             local k = Saved.binds and Saved.binds[o.id]
             chip.Text = k and (#k > 5 and k:sub(1, 5) or k) or "KEY"
@@ -1584,8 +1621,8 @@ local function slider(parent, text, min, max, default, step, suffix, cb, fmt)
     local c = card(parent, 60)
     hoverable(c)
     Registry[#Registry + 1] = { card = c, text = text, desc = "Slider · " .. min .. " to " .. max }
-    label(c, text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -110, 0, 20) })
-    local val = label(c, "", 13, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9),
+    label(c, text, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -110, 0, 20) })
+    local val = label(c, "", 13, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9),
         Size = UDim2.fromOffset(100, 20), TextXAlignment = Enum.TextXAlignment.Right })
     local bar = new("Frame", { Position = UDim2.new(0, 14, 0, 40), Size = UDim2.new(1, -28, 0, 6), BackgroundColor3 = Theme.Card2, Parent = c }, { corner(3) })
     local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = bar }, { corner(3) })
@@ -1657,8 +1694,8 @@ local function button(parent, text, desc, cb, iconName)
         ic.Position = UDim2.fromScale(0.5, 0.5)
         onAccent(function(a) paint(ic, a, 0) end)
     end
-    label(c, text, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(tx, desc and 10 or 0), Size = UDim2.new(1, -tx - 40, 0, desc and 18 or h) })
-    if desc then label(c, desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(tx, 30), Size = UDim2.new(1, -tx - 40, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd }) end
+    label(c, text, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(tx, desc and 10 or 0), Size = UDim2.new(1, -tx - 40, 0, desc and 18 or h) })
+    if desc then label(c, desc, 12, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(tx, 30), Size = UDim2.new(1, -tx - 40, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd }) end
     local arrow = makeIcon("chev", c, 14, Theme.Sub)
     arrow.Position = UDim2.new(1, -20, 0.5, 0)
     c.MouseEnter:Connect(function() tw(arrow, 0.2, { Position = UDim2.new(1, -16, 0.5, 0) }) paint(arrow, Theme.Text) end)
@@ -1679,7 +1716,7 @@ local function inputBox(parent, placeholder, order)
     st.Parent = c
     local ic = makeIcon("search", c, 16, Theme.Sub)
     ic.Position = UDim2.fromOffset(20, 21)
-    local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -46, 1, 0), Font = Enum.Font.GothamMedium,
+    local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -46, 1, 0), Font = Enum.Font.BuilderSansMedium,
         TextSize = 14, Text = "", PlaceholderText = placeholder, PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text,
         TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = c })
     tb.Focused:Connect(function() play("click") tw(st, 0.2, { Color = Theme.Accent, Thickness = 1.6, Transparency = 0 }) paint(ic, Theme.Accent) end)
@@ -1704,7 +1741,7 @@ end
 
 local function pill(parent, text, xOff, w, color, cb)
     local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xOff, 0.5, 0), Size = UDim2.fromOffset(w, 28),
-        BackgroundColor3 = color, Text = text, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 12,
+        BackgroundColor3 = color, Text = text, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.BuilderSansBold, TextSize = 12,
         AutoButtonColor = false, Parent = parent }, { corner(9) })
     local sc = new("UIScale", { Parent = b })
     b.MouseEnter:Connect(function() play("hover") tw(sc, 0.18, { Scale = 1.07 }) end)
@@ -1735,13 +1772,13 @@ local function playerRow(parent, plr, order, reserve, animDelay)
     local av = new("ImageLabel", { Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = r }, { corner(17) })
     if Registry.hub[plr.UserId] then
         new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(26, 43), Size = UDim2.fromOffset(28, 13), BackgroundColor3 = Theme.Accent,
-            Text = "HUB", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.GothamBlack, ZIndex = 3, Parent = r },
+            Text = "HUB", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.BuilderSansExtraBold, ZIndex = 3, Parent = r },
             { corner(6), new("UIStroke", { Color = Theme.Card, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
     end
     headshot(av, plr.UserId)
-    label(r, plr.DisplayName, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+    label(r, plr.DisplayName, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
     local idB = new("TextButton", { Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId, AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(52, 27),
-        Size = UDim2.new(1, -60 - reserve, 0, 16), Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
+        Size = UDim2.new(1, -60 - reserve, 0, 16), Font = Enum.Font.BuilderSans, TextSize = 12, TextColor3 = Theme.Sub, TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3, Parent = r })
     idB.MouseEnter:Connect(function() tw(idB, 0.15, { TextColor3 = Theme.Accent }) idB.Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId .. "  · click to copy" end)
     idB.MouseLeave:Connect(function() tw(idB, 0.2, { TextColor3 = Theme.Sub }) idB.Text = "@" .. plr.Name .. "  ·  ID " .. plr.UserId end)
@@ -1758,7 +1795,7 @@ local function playerRow(parent, plr, order, reserve, animDelay)
 end
 local function emptyLabel(parent, text)
     local f = new("Frame", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, LayoutOrder = 99999, Visible = false, Parent = parent })
-    label(f, text, 13, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+    label(f, text, 13, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
     return f
 end
 local function listFrame(parent, pad)
@@ -1934,7 +1971,7 @@ local function spectate(plr)
     if plr and h then
         Spectating = plr
         workspace.CurrentCamera.CameraSubject = h
-        notify("Spectating", plr.DisplayName .. " · tap the side bar to stop")
+        notify("Spectating", plr.DisplayName .. " · tap its pill at the top to stop")
         Active.add("spectate", "Viewing " .. plr.DisplayName, function() spectate(nil) end)
     else
         Active.remove("spectate")
@@ -2054,8 +2091,8 @@ local function espAttach(plr, ch)
         OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = WorldFolder })
     local head = ch:FindFirstChild("Head") or ch:WaitForChild("Head", 5)
     local bb = new("BillboardGui", { Adornee = head, Size = UDim2.fromOffset(200, 44), StudsOffset = Vector3.new(0, 2.4, 0), AlwaysOnTop = true, Parent = WorldFolder })
-    local nameL = label(bb, plr.DisplayName, 13, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
-    local dist = label(bb, "", 11, Theme.Accent, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.6 })
+    local nameL = label(bb, plr.DisplayName, 13, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
+    local dist = label(bb, "", 11, Theme.Accent, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.6 })
     local hpBack = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 33), Size = UDim2.fromOffset(60, 4), BackgroundColor3 = Color3.fromRGB(20, 20, 24), BorderSizePixel = 0, Parent = bb }, { corner(2) })
     local hp = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Good, BorderSizePixel = 0, Parent = hpBack }, { corner(2) })
     ESP.objs[plr] = { hl, bb, dist, hp, nameL, hpBack }
@@ -2315,8 +2352,8 @@ bind(RunService.RenderStepped, function(dt)
     end
 end)
 
------------------------------------------------------------------- SIDEBAR
-local SB = { W = 56, EXP = 178, Expanded = false, Collapsed = false, Visible = true, BW = 56, MARGIN = 10, COLL_H = 98 } -- BW = bar width, MARGIN = gap to the right screen edge (px), COLL_H = height when minimized
+------------------------------------------------------------------ DOCK ISLAND (bottom-centre)
+local SB = { W = 56, EXP = 178, Expanded = false, Collapsed = false, Visible = true, BW = 62, MARGIN = 14, COLL_W = 52, noTips = true } -- BW = bar THICKNESS (the dock is a horizontal island), MARGIN = gap to the bottom screen edge (px), COLL_W = width when minimized
 local TABS = {
     { id = "Search",    icon = "search",   title = "Search",    sub = "Find any setting or command" },
     { id = "Main",      icon = "list",     title = "Main",      sub = "Movement & essentials" },
@@ -2333,13 +2370,16 @@ local TABS = {
     { id = "Troll",     icon = "target",   title = "Troll",     sub = "Harmless gags: phase, copy moves, silly stuff" },
     { id = "Hub",       icon = "globe",    title = "Hub Users", sub = "Everyone using Headless Hub right now" },
 }
+SB.tint = { Search = Color3.fromRGB(150, 205, 255), Main = Color3.fromRGB(235, 236, 246), Commands = Color3.fromRGB(150, 255, 205), Visuals = Color3.fromRGB(255, 218, 140),
+    Friends = Color3.fromRGB(255, 165, 205), Server = Color3.fromRGB(140, 225, 255), Waypoints = Color3.fromRGB(255, 192, 135), Music = Color3.fromRGB(205, 165, 255),
+    Settings = Color3.fromRGB(205, 210, 225), Player = Color3.fromRGB(165, 255, 175), Players = Color3.fromRGB(255, 175, 160), Troll = Color3.fromRGB(255, 130, 150), Hub = Color3.fromRGB(125, 235, 235) } -- per-tab pastel hues
 local TabById = {}
 SB.tabIndex = {}
 for i, t in ipairs(TABS) do if type(t) == "table" then TabById[t.id] = t SB.tabIndex[t.id] = i end end
 
-local SideWrap = new("Frame", { Name = "Dock", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 160, 0.5, 0), BackgroundTransparency = 1, Parent = Gui }) -- docked to the RIGHT edge, vertically centred (starts off-screen, glides in)
-local Side = new("Frame", { Name = "DockBar", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(30, 31, 36), BackgroundTransparency = 0.12, ClipsDescendants = false, Parent = SideWrap }, {
-    corner(24), stroke(Color3.new(1, 1, 1), 1, 0.7),
+local SideWrap = new("Frame", { Name = "Sidebar", Position = UDim2.fromOffset(0, 0), Size = UDim2.new(0, 200, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 6 }) -- left column of the app window (parented to the window below)
+local Side = new("Frame", { Name = "DockBar", Size = UDim2.new(1, 30, 1, 0), BackgroundColor3 = Color3.fromRGB(17, 20, 39), BackgroundTransparency = 0.02, ClipsDescendants = false, Parent = SideWrap }, {
+    corner(26), stroke(Color3.new(1, 1, 1), 1, 0.9), -- 30px wider than the column: the extra is clipped, so only the LEFT corners are rounded
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215)),
         Transparency = NumberSequence.new(0, 0.1) }), -- liquid glass: frosted tint, a little clearer toward the bottom
 })
@@ -2347,12 +2387,14 @@ new("Frame", { Name = "GlassShine", AnchorPoint = Vector2.new(0.5, 0), Position 
     BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 3, Parent = Side }, {
     new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
 
+
 -- logo
 local Logo, LogoScale, LogoIcon, HubTitle, HubVer
 do
-Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(2, 5), Size = UDim2.fromOffset(52, 52), -- bigger crisp logo (was 44), centred in the 56px bar
+Logo = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(52, 52), -- crisp logo capping the left end of the island (62px thick bar)
     BackgroundColor3 = Color3.new(1, 1, 1), Parent = Side }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 local LogoGrad = new("UIGradient", { Parent = Logo })
+Logo.Visible = false -- the round hub logo is gone from the dock; the chevron minimizes it
 onAccent(function(a) LogoGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)), ColorSequenceKeypoint.new(0.7, Theme.Green), ColorSequenceKeypoint.new(1, a) }) end)
 local LogoInner = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(48, 48), -- even size: centres on whole pixels
     BackgroundColor3 = Color3.fromRGB(30, 30, 36), Parent = Logo }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -2448,8 +2490,8 @@ bind(RunService.RenderStepped, function(dt)
     spark.BackgroundTransparency = 0.6 - s * 0.6
 end)
 LogoScale = new("UIScale", { Parent = Logo })
-HubTitle = label(Side, "Headless Hub", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(62, 11), Size = UDim2.fromOffset(110, 18), TextTransparency = 1 })
-HubVer = label(Side, "v15.0 · crystal", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(62, 29), Size = UDim2.fromOffset(110, 14), TextTransparency = 1 })
+HubTitle = label(Side, "Headless Hub", 19, Theme.Text, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(20, 14), Size = UDim2.fromOffset(170, 24) })
+HubVer = label(Side, "v15.0 · crystal", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(20, 37), Size = UDim2.fromOffset(170, 16) })
 local logoAcc = 0
 bind(RunService.RenderStepped, function(dt)
     if true then return end -- LEAN: decorative animation removed
@@ -2463,10 +2505,10 @@ end)
 end
 
 -- tooltip
-local Tip = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
+local Tip = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X,
     BackgroundColor3 = Color3.fromRGB(10, 10, 13), BackgroundTransparency = 1, Visible = false, ZIndex = 20, Parent = Gui }, { corner(9),
     new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
-local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.GothamMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
+local TipText = label(Tip, "", 13, Theme.Text, Enum.Font.BuilderSansMedium, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 21 })
 local tipId = 0
 function SB.spring(x, v, t, w, dt) -- critically damped spring (exact solution, so it is the same at any frame rate)
     local d = x - t
@@ -2475,7 +2517,7 @@ function SB.spring(x, v, t, w, dt) -- critically damped spring (exact solution, 
     return t + (d + c * dt) * e, (v - c * w * dt) * e
 end
 local function showTip(btn, text)
-    if SB.Expanded then return end
+    if SB.Expanded or SB.noTips then return end
     TipText.Text = text
     SB.tipOn = true
     SB.tipBtn = btn
@@ -2542,15 +2584,16 @@ local function addMotes(parent, height, count)
 end
 
 -- panel
-local Panel = new("Frame", { ClipsDescendants = true, AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
-    Visible = false, Parent = Gui }, { corner(22) })
+local Panel = new("Frame", { ClipsDescendants = true, Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(440, 500), BackgroundColor3 = Theme.Bg,
+    Visible = false, Parent = Gui }, { corner(26) })
 do -- liquid glass: soft top sheen, a faint diagonal specular streak and a thin gradient rim (all static, no per-frame cost)
     local KP = NumberSequenceKeypoint.new
-    local ib = innerBorder(Panel, 22, 0)
+    local ib = innerBorder(Panel, 26, 0)
     local ibs = ib:FindFirstChildOfClass("UIStroke")
     ibs.Color = Color3.new(1, 1, 1)
 end
 local PanelScale = new("UIScale", { Parent = Panel })
+SideWrap.Parent = Panel -- the tab list is the left column of the window
 ;(function() -- slow drifting glow blobs behind everything
     do return end -- LEAN: removed
     local blobs = {}
@@ -2600,31 +2643,35 @@ end)()
     end)
 end)()
 local PTint = new("Frame", { Size = UDim2.new(1, 0, 0, 160), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel },
-    { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.68, 1) }) })
+    { corner(26), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.68, 1) }) }) -- same radius as the panel: no square corners poking out
 onAccent(function(a) PTint.BackgroundColor3 = a end)
 addMotes(Panel, 140, 16)
 glowBorder(Panel, 22, 0)
-local HeadIconBox = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Theme.Accent, Parent = Panel }, {
-    corner(12), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(140, 145, 165)) }) })
+new("Frame", { Name = "Grab", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(38, 4), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.78,
+    BorderSizePixel = 0, ZIndex = 5, Parent = Panel }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }) -- grab handle: the panel is a sheet rising out of the dock
+local HeadIconBox = new("Frame", { Position = UDim2.fromOffset(216, 16), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Theme.Accent, Parent = Panel }, {
+    corner(23), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(140, 145, 165)) }) })
 onAccent(function(a) HeadIconBox.BackgroundColor3 = a end)
-local PTitle = label(Panel, "", 20, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(64, 16), Size = UDim2.new(1, -120, 0, 22) })
-local PSub = label(Panel, "", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(64, 38), Size = UDim2.new(1, -120, 0, 16) })
-local PClose = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 19),
-    Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Card, Parent = Panel }, { corner(10) })
+local PTitle = label(Panel, "", 26, Theme.Text, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(276, 14), Size = UDim2.new(1, -350, 0, 30) })
+local PSub = label(Panel, "", 13, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(276, 44), Size = UDim2.new(1, -350, 0, 16) })
+local PClose = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 23),
+    Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Card, Parent = Panel }, { corner(16) })
 local PCloseIc = makeIcon("close", PClose, 13, Theme.Sub)
 PCloseIc.Position = UDim2.fromScale(0.5, 0.5)
-local divider = new("Frame", { Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel }, {
+local divider = new("Frame", { Position = UDim2.fromOffset(200, 76), Size = UDim2.new(1, -200, 0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = Panel }, {
     new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.12), NumberSequenceKeypoint.new(1, 1) }) }) })
 onAccent(function(a) divider.BackgroundColor3 = a end)
-local PageHolder = new("Frame", { Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 1, -102), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Panel })
+local PageHolder = new("Frame", { Position = UDim2.fromOffset(200, 78), Size = UDim2.new(1, -200, 1, -110), BackgroundTransparency = 1, ClipsDescendants = true, Parent = Panel })
 
 ;(function() -- live status footer
-    local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = Theme.Bar,
-        BackgroundTransparency = 0.2, BorderSizePixel = 0, Parent = Panel })
+    local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ClipsDescendants = true, Parent = Panel })
+    new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 80), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.2,
+        BorderSizePixel = 0, Parent = foot }, { corner(26) }) -- rounded bottom corners matching the panel; its top half is clipped away by the 32px strip
     new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
-    local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Good, Parent = foot },
+    local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 216, 0.5, 0), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Good, Parent = foot },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local txt = label(foot, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -40, 1, 0), RichText = true })
+    local txt = label(foot, "", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(230, 0), Size = UDim2.new(1, -242, 1, 0), RichText = true })
     task.spawn(function()
         while Gui.Parent do
             if Panel.Visible then
@@ -2662,15 +2709,62 @@ local CurrentTab, PanelOpen = nil, false
 local TabBtns = {}
 local headIcon
 local function sideWidth() return SB.Expanded and SB.EXP or SB.W end
-function SB.barSpace() -- horizontal room the dock takes from the right edge (screen px, includes the gap to the panel)
-    local sc = SideWrap:FindFirstChildOfClass("UIScale")
-    return SB.MARGIN + SB.BW * (sc and sc.Scale or 1) + 14
-end
-local function panelPos(dx) return UDim2.new(1, -SB.barSpace() + (dx or 0), 0.5, 0) end -- just left of the bar, vertically centred; dx > 0 slides it toward the bar/edge
+function SB.barSpace() return 14 end
+local function panelPos(dx) local h = SB.home or UDim2.new(0.5, 0, 0.5, 0) return UDim2.new(h.X.Scale, h.X.Offset, h.Y.Scale, h.Y.Offset + (dx or 0)) end -- the window's home spot (moves when you drag it); dx > 0 sinks it
 local function fitPanel()
     local vp = workspace.CurrentCamera.ViewportSize
-    Panel.Size = UDim2.fromOffset(math.max(240, math.min(460, vp.X - SB.barSpace() - 16)), math.min(560, vp.Y - 60))
+    Panel.Size = UDim2.fromOffset(940, 660)
+    local sc = math.clamp(math.min((vp.X - 24) / 940, (vp.Y - 24) / 660), 0.4, 1.15) * math.clamp(tonumber(Saved.dockSize) or 1, 0.6, 1.1)
+    PanelScale.Scale = math.min(sc, math.min((vp.X - 12) / 940, (vp.Y - 12) / 660)) -- never larger than the screen, so the whole window is always visible
+    local h = SB.home
+    if h then -- keep a dragged window on screen (its centre stays inside the viewport)
+        local mx, my = math.max(0, vp.X / 2 - 90), math.max(0, vp.Y / 2 - 60)
+        SB.home = UDim2.new(h.X.Scale, math.clamp(h.X.Offset, -mx, mx), h.Y.Scale, math.clamp(h.Y.Offset, -my, my))
+    end
 end
+-- minimized state: a small pill at the bottom-centre; tap it (or press your key) to bring the window back
+local HubMini = new("TextButton", { Name = "HubMini", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 80), Size = UDim2.fromOffset(172, 38),
+    BackgroundColor3 = Color3.fromRGB(17, 20, 39), BackgroundTransparency = 0.04, Visible = false, ZIndex = 20, Parent = Gui }, { corner(19), stroke(Color3.new(1, 1, 1), 1, 0.8) })
+label(HubMini, "Headless Hub", 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -52, 1, 0), ZIndex = 21 })
+do
+    local mic = makeIcon("chev", HubMini, 14, Theme.Text)
+    mic.AnchorPoint, mic.Position, mic.Rotation = Vector2.new(0.5, 0.5), UDim2.new(1, -22, 0.5, 0), -90
+    local mscale = new("UIScale", { Parent = HubMini })
+    HubMini.MouseEnter:Connect(function() play("hover") tw(mscale, 0.2, { Scale = 1.07 }, Enum.EasingStyle.Back) end)
+    HubMini.MouseLeave:Connect(function() tw(mscale, 0.25, { Scale = 1 }) end)
+    HubMini.MouseButton1Click:Connect(function() play("click") if SB.openTab then SB.openTab(SB.lastTab or "Main") end end)
+end
+function SB.syncMini()
+    local show = SB.Visible and not PanelOpen
+    if show then
+        HubMini.Visible = true
+        tw(HubMini, 0.45, { Position = UDim2.new(0.5, 0, 1, -SB.MARGIN) }, Enum.EasingStyle.Back)
+    else
+        tw(HubMini, 0.25, { Position = UDim2.new(0.5, 0, 1, 80) })
+        task.delay(0.27, function() if not (SB.Visible and not PanelOpen) then HubMini.Visible = false end end)
+    end
+end
+local PDrag = new("Frame", { Name = "DragZone", Position = UDim2.fromOffset(200, 0), Size = UDim2.new(1, -250, 0, 76), BackgroundTransparency = 1, Active = true, ZIndex = 3, Parent = Panel })
+;(function() -- drag the window by its header
+    local dragging, start, startPos
+    PDrag.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, start, startPos = true, i.Position, Panel.Position
+            local c
+            c = i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then dragging = false SB.home = Panel.Position c:Disconnect() end
+            end)
+        end
+    end)
+    bind(UIS.InputChanged, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = i.Position - start
+            local vp = workspace.CurrentCamera.ViewportSize
+            local mx, my = math.max(0, vp.X / 2 - 90), math.max(0, vp.Y / 2 - 60)
+            Panel.Position = UDim2.new(startPos.X.Scale, math.clamp(startPos.X.Offset + d.X, -mx, mx), startPos.Y.Scale, math.clamp(startPos.Y.Offset + d.Y, -my, my))
+        end
+    end)
+end)()
 local function refreshTabs() for _, b in pairs(TabBtns) do b.refresh(b.hovered) end if SB.moveSel then SB.moveSel() end end
 
 local PanelCloseId = 0
@@ -2679,6 +2773,7 @@ local function closePanel()
     PanelOpen = false
     CurrentTab = nil
     refreshTabs()
+    if SB.syncMini then SB.syncMini() end
     play("close")
     PanelCloseId = (PanelCloseId or 0) + 1
     local myClose = PanelCloseId
@@ -2688,14 +2783,15 @@ local function closePanel()
 end
 local function openTab(id)
     if id == "Troll" and State.toggleTroll then State.toggleTroll() return end -- the Troll tab is its own floating window
-    if CurrentTab == id and PanelOpen then closePanel() return end
+    if CurrentTab == id and PanelOpen then return end
     local prevTab = CurrentTab
     CurrentTab = id
+    SB.lastTab = id
     refreshTabs()
     local t = TabById[id]
     PTitle.Text, PSub.Text = t.title, t.sub
     if headIcon then headIcon:Destroy() end
-    headIcon = makeIcon(t.icon, HeadIconBox, 20, Color3.new(1, 1, 1))
+    headIcon = makeIcon(t.icon, HeadIconBox, 22, Color3.new(1, 1, 1))
     headIcon.Position = UDim2.fromScale(0.5, 0.5)
     for pid, pg in pairs(Pages) do pg.Visible = (pid == id) end
     local pg = Pages[id]
@@ -2706,8 +2802,8 @@ local function openTab(id)
         PanelOpen = true
         play("open")
         Panel.Visible = true
-        PanelScale.Scale = 1 -- slide only: animating a UIScale over the whole panel re-rasterises every text each frame (big FPS spike)
-        Panel.Position = panelPos(40)
+        if SB.syncMini then SB.syncMini() end
+        Panel.Position = panelPos(36)
         tw(Panel, 0.3, { Position = panelPos(0) }, Enum.EasingStyle.Quint)
     else
         -- slide the new page in from the side you moved toward
@@ -2727,14 +2823,15 @@ local function openTab(id)
     task.delay(0.41, function() hs:Destroy() end)
     SB.moveSel()
 end
+SB.openTab = openTab
 PClose.MouseEnter:Connect(function() play("hover") tw(PClose, 0.15, { BackgroundColor3 = Theme.Bad }) paint(PCloseIc, Color3.new(1, 1, 1)) end)
 PClose.MouseLeave:Connect(function() tw(PClose, 0.2, { BackgroundColor3 = Theme.Card }) paint(PCloseIc, Theme.Sub) end)
 PClose.MouseButton1Click:Connect(function() play("click") closePanel() end)
 
 -- ================= BOTTOM DOCK (icons grow and neighbors slide apart, like macOS) =================
-local DOCK_W = SB.BW
-local MID = DOCK_W / 2 -- icons are centred horizontally in the vertical bar and never grow outside it
-local GAP = 4
+local DOCK_W = 200
+local MID = 100 -- tab rows are centred in the 200px sidebar
+local GAP = 2
 -- active tab: accent-tinted glass tile (static gradient: strong at the top, softer below) + accent rim + a glowing pill marker on the bar side
 local Sel = new("Frame", { Name = "Sel", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, { corner(14),
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.4) }) }) })
@@ -2755,8 +2852,8 @@ function SB.moveSel()
         end
         tw(Sel, 0.3, { BackgroundTransparency = 0.62 })
         tw(SelRim, 0.3, { Transparency = 0.35 })
-        tw(SelBar, 0.45, { Size = UDim2.fromOffset(4, 22) }, Enum.EasingStyle.Back)
-        tw(SelGlow, 0.45, { Size = UDim2.fromOffset(8, 28) }, Enum.EasingStyle.Back)
+        tw(SelBar, 0.45, { Size = UDim2.fromOffset(4, 18) }, Enum.EasingStyle.Back)
+        tw(SelGlow, 0.45, { Size = UDim2.fromOffset(8, 24) }, Enum.EasingStyle.Back)
     else
         tw(Sel, 0.2, { BackgroundTransparency = 1 })
         tw(SelRim, 0.2, { Transparency = 1 })
@@ -2771,24 +2868,24 @@ local Order = {}
 local x = 64
 local Dividers = {}
 do -- ONE hover pill that glides between tabs (spring driven every frame, never restarted tweens)
-    local pf = new("Frame", { Name = "HoverPill", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(MID, 60),
+    local pf = new("Frame", { Name = "HoverPill", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(184, 36), Position = UDim2.fromOffset(MID, 80),
         BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Parent = Side }, { corner(14) })
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.45) }), Parent = pf }) -- lit from above
     local pst = stroke(Color3.new(1, 1, 1), 1.2, 1) -- kept invisible (no ring on hover); the pill is a clean filled glass tile exactly the tab's size
     pst.Parent = pf
-    SB.pill = { f = pf, st = pst, y = 60, yv = 0, a = 0, av = 0, ty = 60 }
+    SB.pill = { f = pf, st = pst, x = 60, xv = 0, a = 0, av = 0, tx = 60 } -- x = position ALONG the island
 end
 for _, t in ipairs(TABS) do
     if t == "divider" then
-        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 4), Size = UDim2.fromOffset(16, 3), BackgroundColor3 = Color3.fromRGB(200, 205, 220), BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = Side },
+        local d = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 4), Size = UDim2.fromOffset(164, 2), BackgroundColor3 = Color3.fromRGB(200, 205, 220), BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = Side },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         Dividers[#Dividers + 1] = d
         Order[#Order + 1] = { d = d }
         x = x + 8 + GAP
     else
         local b = { hovered = false, s = 1, baseX = x, id = t.id }
-        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 20), Size = UDim2.fromOffset(40, 40),
-            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Parent = Side }, { corner(14) })
+        local btn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(MID, x + 18), Size = UDim2.fromOffset(184, 36),
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Parent = Side }, { corner(14) })
         -- modern glass tile (all static): lit-from-above fill, gradient hairline rim (bright top edge fading down), soft top highlight
         local bst = stroke(Color3.new(1, 1, 1), 1, 0.5)
         bst.Parent = btn
@@ -2798,19 +2895,11 @@ for _, t in ipairs(TABS) do
         b.shine = new("Frame", { Name = "TabShine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.new(1, -18, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1),
             BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 2, Parent = btn },
             { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
-        local ic = makeIcon(t.icon, btn, 32, ICON_C) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
-        ic.Position = UDim2.fromScale(0.5, 0.5)
-        -- every line in the icon the same 2px weight: outlines and the solid bars/dots alike
-        for _, d in ipairs(ic:GetDescendants()) do
-            if d:IsA("UIStroke") then d.Thickness = 1.38 -- x1.45 icon scale = 2px on screen
-            elseif d:IsA("Frame") and d.BackgroundTransparency < 1 then
-                local sz = d.Size
-                d.Size = UDim2.fromOffset(math.max(1.38, math.floor(sz.X.Offset + 0.5)), math.max(1.38, math.floor(sz.Y.Offset + 0.5)))
-            end
-        end
+        local ic = makeIcon(t.icon, btn, 22, ICON_C)
+        ic.Position = UDim2.fromOffset(24, 18) -- bigger so the detail shows; the picture icons are 96px so they stay sharp
         local icScale = ic:FindFirstChildOfClass("UIScale")
         local base = icScale.Scale
-        local lbl = label(btn, t.title, 14, Theme.Icon, Enum.Font.GothamMedium, { Visible = false })
+        local lbl = label(btn, t.title, 15, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -54, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
         local glow = new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Theme.Accent,
             BackgroundTransparency = 1, ZIndex = 0, Parent = btn }, { corner(14), new("UIStroke", { Color = Theme.Accent, Thickness = 3, Transparency = 1 }) })
         local glowOuter = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 14), BackgroundColor3 = Theme.Accent,
@@ -2821,7 +2910,8 @@ for _, t in ipairs(TABS) do
             b.active = CurrentTab == t.id and PanelOpen
             glow.BackgroundTransparency, glow.UIStroke.Transparency, glowOuter.BackgroundTransparency = 1, 1, 1
             btn.BackgroundColor3, bst.Color = GlassTint, GlassTint
-            paint(ic, b.active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or ICON_C, 0.22) -- bright white, your colour when the tab is open
+            local tc = SB.tint[t.id] or ICON_C
+            paint(ic, b.active and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.25) or tc:Lerp(ICON_C, 0.35), 0.22) -- every tab has its own pastel hue; your accent colour when the tab is open
         end
         b.bst = bst
         btn.MouseEnter:Connect(function() b.hovered = true SB.hoverB = b play("hover") showTip(btn, t.title) end)
@@ -2837,13 +2927,13 @@ for _, t in ipairs(TABS) do
         b.mag = { Scale = 1 }
         TabBtns[t.id] = b
         Order[#Order + 1] = { b = b }
-        x = x + 40 + GAP
+        x = x + 36 + GAP
     end
 end
 local DockClock
 local function applyBarTheme(a) -- THEME → the whole bar: charcoal glass tinted with the theme colour, light tinted icons so they stay readable on every theme
     local on = Saved.accent ~= 1 -- Default stays neutral charcoal
-    Side.BackgroundColor3 = on and Color3.fromRGB(30, 31, 36):Lerp(a, 0.24) or Color3.fromRGB(30, 31, 36)
+    Side.BackgroundColor3 = on and Color3.fromRGB(21, 25, 46):Lerp(a, 0.07) or Color3.fromRGB(21, 25, 46)
     GlassTint = on and a:Lerp(Color3.new(1, 1, 1), 0.35) or Color3.new(1, 1, 1)
     ICON_C = a:Lerp(Color3.new(1, 1, 1), on and 0.8 or 0.92)
     local ds = Side:FindFirstChildOfClass("UIStroke")
@@ -2854,15 +2944,15 @@ local function applyBarTheme(a) -- THEME → the whole bar: charcoal glass tinte
     if DockClock then
         DockClock.BackgroundColor3 = GlassTint
         local cs = DockClock:FindFirstChildOfClass("UIStroke") if cs then cs.Color = GlassTint end
-        if DockClock:FindFirstChild("T") then DockClock.T.TextColor3 = ICON_C DockClock.S.TextColor3 = ICON_C:Lerp(Color3.fromRGB(30, 31, 36), 0.35) end
+        if DockClock:FindFirstChild("T") then DockClock.T.TextColor3 = ICON_C DockClock.S.TextColor3 = ICON_C:Lerp(Color3.fromRGB(21, 25, 46), 0.35) end
     end
 end
 onAccent(applyBarTheme)
 onAccent(function() refreshTabs() end)
-DockClock = new("Frame", { Position = UDim2.fromOffset(4, x + 2), Size = UDim2.fromOffset(48, 40), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.7),
+DockClock = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(184, 44), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, Parent = Side }, { corner(14), stroke(Color3.new(1, 1, 1), 1, 0.7),
     new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 0.3) }) })
-label(DockClock, "", 13, ICON_C, Enum.Font.GothamBlack, { Name = "T", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
-label(DockClock, "", 9, Color3.fromRGB(170, 176, 195), Enum.Font.GothamBold, { Name = "S", Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+label(DockClock, "", 13, ICON_C, Enum.Font.BuilderSansExtraBold, { Name = "T", Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center })
+label(DockClock, "", 9, Color3.fromRGB(170, 176, 195), Enum.Font.BuilderSansBold, { Name = "S", Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
 applyBarTheme(Theme.Accent)
 task.spawn(function()
     while Gui.Parent do
@@ -2871,9 +2961,9 @@ task.spawn(function()
         task.wait(1)
     end
 end)
-local FULL_H = x + 80 -- length of the bar (top to bottom)
-SB.FULL_H = FULL_H
-for _, it in ipairs(Order) do if it.b then it.b.baseRel = it.b.baseX + 20 - FULL_H / 2 end end
+local FULL_W = x + 52 -- length of the tab column
+SB.FULL_W = FULL_W
+for _, it in ipairs(Order) do if it.b then it.b.baseRel = it.b.baseX + 20 - FULL_W / 2 end end
 local ExpBtn = new("Frame", { Visible = false, Parent = Side })
 local ExpIc = ExpBtn
 local _unused = ExpIc
@@ -2890,14 +2980,7 @@ bind(RunService.RenderStepped, function()
     local nowH = tick()
     local dtH = math.min(nowH - lastH, 0.1)
     lastH = nowH
-    do -- bar length glides between full and minimized (critically damped, no restarted tweens)
-        local hT = SB.Collapsed and SB.COLL_H or FULL_H
-        SB.h, SB.hv = SB.spring(SB.h or hT, SB.hv or 0, hT, 18, dtH)
-        if math.abs(SB.h - hT) < 0.3 and math.abs(SB.hv) < 0.5 then SB.h, SB.hv = hT, 0 end
-        local hh = math.floor(SB.h + 0.5)
-        if SB.lastWH ~= hh then SB.lastWH = hh SideWrap.Size = UDim2.fromOffset(DOCK_W, hh) end
-    end
-    if SB.Collapsed or not SB.Visible then return end
+    if not SB.Visible or not PanelOpen then return end
     local m = UIS:GetMouseLocation()
     local gp = Gui.AbsolutePosition
     local dsc = SideWrap:FindFirstChildOfClass("UIScale")
@@ -2905,7 +2988,7 @@ bind(RunService.RenderStepped, function()
     local left = SideWrap.AbsolutePosition.X - gp.X
     local top = SideWrap.AbsolutePosition.Y - gp.Y
     local centerX = left + SideWrap.AbsoluteSize.X / 2
-    local inside = m.Y > top - 10 and m.Y < top + SideWrap.AbsoluteSize.Y + 10 and m.X > left - 20 and m.X < left + SideWrap.AbsoluteSize.X + 20
+    local inside = m.X > left - 14 and m.X < left + SideWrap.AbsoluteSize.X + 14 and m.Y > top - 20 and m.Y < top + SideWrap.AbsoluteSize.Y + 20
     if inside ~= SB.dockLit then
         SB.dockLit = inside
         tw(Side, 0.35, { BackgroundTransparency = inside and 0.05 or 0.12 })
@@ -2953,10 +3036,11 @@ bind(RunService.RenderStepped, function()
             b.a, b.av = math.clamp(a0, 0, 1), av0
             local kc = math.clamp(b.k, 0, 1.15)
             local cov = math.clamp(math.max(b.a, b.k), 0, 1) -- the tab's own grey glass + 1px outline fade out under the pill, so the highlight is the ONLY thing you see (no grey rim / inner grey)
-            b.btn.BackgroundTransparency = 0.88 + 0.12 * cov
-            b.bst.Transparency = 0.5 + 0.5 * cov
-            if b.shine then b.shine.BackgroundTransparency = 0.6 + 0.4 * cov end
-            if b.flashT then b.btn.BackgroundTransparency = b.btn.BackgroundTransparency * (1 - 0.35 * math.sin(math.clamp((now - b.flashT) / 0.5, 0, 1) * math.pi)) end -- brightness-only click flash
+            b.lbl.TextColor3 = Theme.Sub:Lerp(Theme.Text, math.clamp(math.max(b.a, b.k * 0.85), 0, 1)) -- label brightens under the pill and on the open tab
+            b.btn.BackgroundTransparency = 1 -- flat tabs: no tile behind the icons, only the hover pill and the active underline
+            b.bst.Transparency = 1
+            if b.shine then b.shine.BackgroundTransparency = 1 end
+            if b.flashT then b.btn.BackgroundTransparency = 1 - 0.16 * math.sin(math.clamp((now - b.flashT) / 0.5, 0, 1) * math.pi) end -- brightness-only click flash
             local zoom = 1 + 0.0 * kc -- 40px tabs, 6px gaps: a 48px tab still clears a 40px neighbour (46px between centres) even mid-hand-off
             local w = 40 -- the tab itself NEVER changes size or place (no neighbour shifts, no hitbox flicker); only the icon inside eases a touch
             local flash = 0
@@ -2964,26 +3048,26 @@ bind(RunService.RenderStepped, function()
                 local fk = (now - b.flashT) / 0.5
                 if fk < 1 then flash = math.sin(fk * math.pi) else b.flashT = nil end
             end
-            b.btn.Size = UDim2.fromOffset(w, w)
-            b.btn.Position = UDim2.fromOffset(MID, math.floor(xx + 20 + 0.5))
+            b.btn.Size = UDim2.fromOffset(184, 36)
+            b.btn.Position = UDim2.fromOffset(MID, math.floor(xx + 18 + 0.5))
             b.icScale.Scale = b.base * zoom
-            b.cx = math.floor(xx + 20 + 0.5)
-            xx = xx + 40 + GAP
+            b.cx = math.floor(xx + 18 + 0.5)
+            xx = xx + 36 + GAP
         end
     end
     do -- the single hover pill + tooltip: critically-damped springs, frame-rate independent
         local P, hb = SB.pill, SB.hoverB
         local want = (hb and not SB.Expanded) and 1 or 0
         if hb and hb.cx then
-            if P.a < 0.03 then P.y, P.yv = hb.cx, 0 end -- fresh hover: appear in place, then glide for later moves (cx = the tab's centre, measured down the bar)
-            P.ty = hb.cx
+            if P.a < 0.03 then P.x, P.xv = hb.cx, 0 end -- fresh hover: appear in place, then glide for later moves (cx = the tab's centre, measured along the island)
+            P.tx = hb.cx
         end
-        P.y, P.yv = SB.spring(P.y, P.yv, P.ty, 20, dtH)
+        P.x, P.xv = SB.spring(P.x, P.xv, P.tx, 20, dtH)
         P.a, P.av = SB.spring(P.a, P.av, want, 18, dtH)
         local al = math.clamp(P.a, 0, 1)
         P.f.Visible = al > 0.01
-        P.f.Size = UDim2.fromOffset(40, 40) -- constant size: it only glides, never pulses
-        P.f.Position = UDim2.fromOffset(MID, P.y)
+        P.f.Size = UDim2.fromOffset(184, 36) -- constant size: it only glides, never pulses
+        P.f.Position = UDim2.fromOffset(MID, P.x)
         P.f.BackgroundColor3, P.st.Color = GlassTint, GlassTint
         P.f.BackgroundTransparency = 1 - 0.3 * al
         P.st.Transparency = 1
@@ -2992,28 +3076,27 @@ bind(RunService.RenderStepped, function()
         local tb = hb and hb.btn or T.tipBtn
         if tb and tb.Parent then
             local ap, as = tb.AbsolutePosition, tb.AbsoluteSize
-            T.tipTY = ap.Y - gp.Y + as.Y / 2
+            T.tipTX = ap.X - gp.X + as.X / 2
         end
         local ton = T.tipOn and 1 or 0
         T.tipA = T.tipA or 0
-        if (T.tipA or 0) < 0.03 and ton == 1 then T.tipY, T.tipYv = T.tipTY, 0 end
-        T.tipY, T.tipYv = SB.spring(T.tipY or T.tipTY or 0, T.tipYv or 0, T.tipTY or 0, 22, dtH)
+        if (T.tipA or 0) < 0.03 and ton == 1 then T.tipX, T.tipXv = T.tipTX, 0 end
+        T.tipX, T.tipXv = SB.spring(T.tipX or T.tipTX or 0, T.tipXv or 0, T.tipTX or 0, 22, dtH)
         T.tipA, T.tipAv = SB.spring(T.tipA, T.tipAv or 0, ton, 18, dtH)
         local ta = math.clamp(T.tipA, 0, 1)
         Tip.Visible = ta > 0.01
         if Tip.Visible then
-            Tip.Position = UDim2.fromOffset(left - 20 * scale + (1 - ta) * 8, T.tipY) -- pops out to the LEFT of the bar and slides in from the bar
+            Tip.Position = UDim2.fromOffset(T.tipX, top - 10 * scale + (1 - ta) * 8) -- pops up ABOVE the island, glides sideways between tabs, rises out of the bar
             Tip.BackgroundTransparency = 1 - ta
             TipText.TextTransparency = 1 - ta
         end
     end
-    DockClock.Position = UDim2.fromOffset(4, xx + 2)
     -- keep the whole bar on whole pixels (a half-pixel spot makes every icon look soft); only once it has settled at the edge
     local sp = SideWrap.Position
-    if sp.X.Scale == 1 and math.abs(sp.X.Offset + SB.MARGIN) < 0.8 and sp.Y.Scale == 0.5 and SB.h == FULL_H then
+    if sp.X.Scale == 0.5 and math.abs(sp.Y.Offset + SB.MARGIN) < 0.8 and sp.Y.Scale == 1 and SB.h == FULL_W then
         local ax, ay = SideWrap.AbsolutePosition.X, SideWrap.AbsolutePosition.Y
         local fx, fy = ax - math.floor(ax + 0.5), ay - math.floor(ay + 0.5)
-        if math.abs(fx) > 0.01 or math.abs(fy) > 0.01 then SideWrap.Position = UDim2.new(1, sp.X.Offset - fx, 0.5, sp.Y.Offset - fy) end
+        if math.abs(fx) > 0.01 or math.abs(fy) > 0.01 then SideWrap.Position = UDim2.new(0.5, sp.X.Offset - fx, 1, sp.Y.Offset - fy) end
     end
     do -- settled? (every spring at its target, no tooltip/pill/flash showing) -> next frames can skip the pass above
         local busy = SB.hoverB ~= nil or SB.tipOn or SB.pill.a > 0.005 or (SB.tipA or 0) > 0.005 or math.abs(SB.pill.av or 0) > 0.01 or math.abs(SB.tipAv or 0) > 0.01
@@ -3067,12 +3150,9 @@ if false and not SZN_REAL.off then -- LEAN: removed. snow piled on the dock (Chr
         cap.Visible = show and SZN_REAL.cap ~= nil
     end)
 end
-do -- shrink the dock on narrow screens
-    local sc = new("UIScale", { Parent = SideWrap })
-    if Saved.dockLayout ~= 2 then Saved.dockLayout = 2 Saved.dockSize = 0.8 save() end -- one-time: vertical right-side bar, 0.8 = ~45px wide on a 1920x1080 screen
+do -- scale the whole window to the screen
+    if Saved.dockLayout ~= 4 then Saved.dockLayout = 4 Saved.dockSize = 1 save() end -- one-time: app-window layout, 1.0 = full size
     local function fit()
-        local vp = workspace.CurrentCamera.ViewportSize
-        sc.Scale = math.clamp(math.clamp((vp.Y - 40) / (FULL_H + 40), 0.5, 1) * math.clamp(tonumber(Saved.dockSize) or 0.8, 0.5, 1.1), 0.4, 1.1)
         fitPanel()
         if PanelOpen then Panel.Position = panelPos(0) end
     end
@@ -3082,8 +3162,8 @@ do -- shrink the dock on narrow screens
 end
 do
     local b = TabBtns.Players
-    local badge = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 5, 0, -5), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Theme.Accent,
-        Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 9, Font = Enum.Font.GothamBold, ZIndex = 3, Parent = b.btn },
+    local badge = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(24, 18), BackgroundColor3 = Theme.Accent,
+        Text = "", TextColor3 = Color3.new(1, 1, 1), TextSize = 9, Font = Enum.Font.BuilderSansBold, ZIndex = 3, Parent = b.btn },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Theme.Bar, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
     local bs = new("UIScale", { Parent = badge })
     onAccent(function(a) badge.BackgroundColor3 = a end)
@@ -3097,37 +3177,15 @@ do
     bind(Players.PlayerAdded, upd)
     bind(Players.PlayerRemoving, function() task.defer(upd) end)
 end
-SideWrap.Size = UDim2.fromOffset(DOCK_W, FULL_H)
 
 Logo.MouseEnter:Connect(function() play("hover") tw(LogoScale, 0.3, { Scale = 1.06 }) showTip(Logo, SB.Collapsed and "Open dock" or "Minimize dock") end)
 Logo.MouseLeave:Connect(function() tw(LogoScale, 0.25, { Scale = 1 }) hideTip() end)
-function SB.toggleCollapse()
+function SB.toggleCollapse() -- minimize the window to the pill / bring it back
     play("click")
     hideTip()
-    SB.Collapsed = not SB.Collapsed
-    if SB.Collapsed then closePanel() end
-    for _, b in pairs(TabBtns) do b.btn.Visible = not SB.Collapsed end
-    DockClock.Visible = not SB.Collapsed
-    for _, d in ipairs(Dividers) do d.Visible = not SB.Collapsed end
-    if SB.chevIc then tw(SB.chevIc, 0.4, { Rotation = SB.Collapsed and 180 or 0 }, Enum.EasingStyle.Back) end -- > tucks the bar toward the edge, < pulls it back out
-    SB.moveSel()
-    LogoScale.Scale = 0.8
-    tw(LogoScale, 0.6, { Scale = 1.08 }, Enum.EasingStyle.Elastic)
+    if PanelOpen then closePanel() else openTab(SB.lastTab or "Main") end
 end
 Logo.MouseButton1Click:Connect(SB.toggleCollapse)
-do -- chevron at the bottom of the bar: minimize / expand (points right = tuck away, left = bring back)
-    local cb = new("TextButton", { Name = "Chevron", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6),
-        Size = UDim2.fromOffset(40, 28), BackgroundColor3 = GlassTint, BackgroundTransparency = 0.86, Parent = Side }, { corner(14) })
-    local cst = stroke(GlassTint, 1, 0.7)
-    cst.Parent = cb
-    local cic = makeIcon("chev", cb, 14, ICON_C)
-    cic.Position = UDim2.fromScale(0.5, 0.5)
-    SB.chevIc = cic
-    onAccent(function() cb.BackgroundColor3, cst.Color = GlassTint, GlassTint paint(cic, ICON_C) end)
-    cb.MouseEnter:Connect(function() play("hover") tw(cb, 0.15, { BackgroundTransparency = 0.7 }) showTip(cb, SB.Collapsed and "Expand dock" or "Minimize dock") end)
-    cb.MouseLeave:Connect(function() tw(cb, 0.2, { BackgroundTransparency = 0.86 }) hideTip() end)
-    cb.MouseButton1Click:Connect(SB.toggleCollapse)
-end
 
 ------------------------------------------------------------------ SHADERS WINDOW
 local ShaderWin, openShaders, closeShaders
@@ -3139,7 +3197,7 @@ innerBorder(ShaderWin, 20, 0.1)
 local SWScale = new("UIScale", { Parent = ShaderWin })
 glowBorder(ShaderWin, 20, 4)
 local SWGlow = new("Frame", { Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = ShaderWin }, {
-    new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
+    corner(20), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
 onAccent(function(a) SWGlow.BackgroundColor3 = a end)
 local SWHead = new("Frame", { Size = UDim2.new(1, 0, 0, 70), BackgroundTransparency = 1, Active = true, Parent = ShaderWin })
 local SWIconBox = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Theme.Accent, Parent = SWHead }, {
@@ -3147,8 +3205,8 @@ local SWIconBox = new("Frame", { Position = UDim2.fromOffset(16, 16), Size = UDi
 onAccent(function(a) SWIconBox.BackgroundColor3 = a end)
 local SWSun = makeIcon("sun", SWIconBox, 22, Color3.new(1, 1, 1))
 SWSun.Position = UDim2.fromScale(0.5, 0.5)
-label(SWHead, "Shaders", 19, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 16), Size = UDim2.fromOffset(180, 22) })
-local SWStatus = label(SWHead, "Off", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(200, 16) })
+label(SWHead, "Shaders", 19, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(66, 16), Size = UDim2.fromOffset(180, 22) })
+local SWStatus = label(SWHead, "Off", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(200, 16) })
 local SWClose = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 20),
     Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Card, Parent = SWHead }, { corner(10) })
 local SWCloseIc = makeIcon("close", SWClose, 13, Theme.Sub)
@@ -3206,10 +3264,10 @@ local function presetTile(i, p, cb)
     local shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = t },
         { corner(14), new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.25) }) })
     local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = t }, { corner(14) })
-    label(t, p[1], 15, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -20, 0, 18), ZIndex = 2 })
-    label(t, p[2], 11, Color3.fromRGB(230, 230, 235), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -20, 0, 14), ZIndex = 2, TextTruncate = Enum.TextTruncate.AtEnd })
+    label(t, p[1], 15, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -20, 0, 18), ZIndex = 2 })
+    label(t, p[2], 11, Color3.fromRGB(230, 230, 235), Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -20, 0, 14), ZIndex = 2, TextTruncate = Enum.TextTruncate.AtEnd })
     local chip = new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(36, 18), BackgroundColor3 = Color3.new(0, 0, 0),
-        BackgroundTransparency = 0.5, Text = "OFF", TextColor3 = Color3.fromRGB(220, 220, 225), TextSize = 10, Font = Enum.Font.GothamBold, ZIndex = 2, Parent = t }, { corner(9) })
+        BackgroundTransparency = 0.5, Text = "OFF", TextColor3 = Color3.fromRGB(220, 220, 225), TextSize = 10, Font = Enum.Font.BuilderSansBold, ZIndex = 2, Parent = t }, { corner(9) })
     local obj = { Value = false }
     local function visual()
         local on = obj.Value
@@ -3461,7 +3519,7 @@ do
                 TextXAlignment = al or Enum.TextXAlignment.Left, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, w, 1, 0), Parent = par })
         end
         lbl(head, "PERF MONITOR  (click rows to switch OFF)", 10, 280, nil, Color3.new(1, 1, 1), 12)
-        local x = new("TextButton", { Text = "X", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(170, 50, 60),
+        local x = new("TextButton", { Text = "X", Font = Enum.Font.BuilderSansBold, TextSize = 13, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(170, 50, 60),
             Position = UDim2.new(1, -26, 0, 4), Size = UDim2.fromOffset(20, 20), Parent = head }, { corner(6) })
         x.MouseButton1Click:Connect(close)
         local dragging, dOff
@@ -3488,7 +3546,7 @@ do
             return { b = b, val = val, paint = paint, isOn = isOn }
         end
         for i, sw in ipairs(SWITCHES) do swRows[i] = mkRow(-100000 + i, sw[1], sw[2], sw[3]) swRows[i].val.Text = "render test" swRows[i].val.TextColor3 = Color3.fromRGB(150, 160, 190) end
-        local reset = new("TextButton", { Text = "turn EVERYTHING back on", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 70, 120),
+        local reset = new("TextButton", { Text = "turn EVERYTHING back on", Font = Enum.Font.BuilderSansBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 70, 120),
             Size = UDim2.new(1, -6, 0, 22), LayoutOrder = 200000, Parent = list }, { corner(6) })
         reset.MouseButton1Click:Connect(function()
             for g in pairs(PF.off) do PF.off[g] = nil end
@@ -3498,7 +3556,7 @@ do
         end)
         local benchL = new("TextLabel", { BackgroundColor3 = Color3.fromRGB(20, 22, 30), Font = Enum.Font.Code, TextSize = 12, TextColor3 = Color3.fromRGB(215, 220, 235), TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 6, 1, -162), Size = UDim2.new(1, -12, 0, 156), Text = "Benchmark: click the blue row above, then keep the mouse and camera still for ~25 s.", TextWrapped = true, Parent = win }, { corner(6) })
-        local benchRow = new("TextButton", { Text = "▶ run benchmark (A/B test every part, ~25 s, keep still)", Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 90, 150),
+        local benchRow = new("TextButton", { Text = "▶ run benchmark (A/B test every part, ~25 s, keep still)", Font = Enum.Font.BuilderSansBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), BackgroundColor3 = Color3.fromRGB(40, 90, 150),
             Size = UDim2.new(1, -6, 0, 24), LayoutOrder = -200000, Parent = list }, { corner(6) })
         local benching = false
         benchRow.MouseButton1Click:Connect(function()
@@ -3696,7 +3754,7 @@ end
         Attach.mode, Attach.plr, Attach.a = mode, p, 0
         local nice = mode:sub(1, 1):upper() .. mode:sub(2)
         Active.add("attach", nice .. ": " .. p.DisplayName, stopAttach)
-        notify(nice, p.DisplayName .. " · tap the side bar to stop")
+        notify(nice, p.DisplayName .. " · tap its pill at the top to stop")
     end
 
     local function playAnim(r15, r6, looped)
@@ -3756,7 +3814,7 @@ end
                 cam.CFrame = CFrame.new(FC.pos) * rot
             end)
             Active.add("freecam", "Freecam", function() setFreecam(false) end)
-            notify("Freecam on", "WASD + Q/E · hold right-click to look · tap the side bar to stop")
+            notify("Freecam on", "WASD + Q/E · hold right-click to look · tap its pill at the top to stop")
         else
             cam.CameraType = Enum.CameraType.Custom
             UIS.MouseBehavior = Enum.MouseBehavior.Default
@@ -3862,7 +3920,7 @@ end
         AirPart = new("Part", { Name = "HH_Air", Anchored = true, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 7, 7), Material = Enum.Material.Neon,
             Color = Theme.Accent, Transparency = 0.6, CastShadow = false, Parent = workspace })
         Active.add("airwalk", "Airwalk", stopAir)
-        notify("Airwalk on", "Ctrl = down · E = up · tap the side bar to stop")
+        notify("Airwalk on", "Ctrl = down · E = up · tap its pill at the top to stop")
     end })
     add({ name = "clearparts", desc = "Remove platforms you spawned", run = clearParts })
     add({ name = "refresh", desc = "Respawn right where you are", alias = { "rf" }, run = function()
@@ -4172,7 +4230,7 @@ end
         local d = p.AccountAge
         notify(p.DisplayName .. "'s account", (d >= 365 and (math.floor(d / 365) .. "y " .. (d % 365) .. "d") or (d .. " days")) .. " old")
     end })
-    add({ name = "timer", usage = "seconds", arg = "value", desc = "Start a countdown (shows in the side bar)", run = function(a)
+    add({ name = "timer", usage = "seconds", arg = "value", desc = "Start a countdown (shows as a pill at the top)", run = function(a)
         local m, sec = a:match("^(%d+):(%d+)$") local n = m and (tonumber(m) * 60 + tonumber(sec)) or num(a, 60)
         Fn().timer(n) notify("Timer started", tostring(a ~= "" and a or 60) .. (m and "" or "s"))
     end })
@@ -4274,6 +4332,7 @@ end
         if a == "default" then setAccent(1) notify("Theme", "Default") return end
         notify("Unknown color", "Try default, season, violet, crimson, ocean, mint, amber, snow, neon, cyber, sunset, toxic, royal, gold or rose")
     end })
+    add({ name = "allowownershow", desc = "Allow or block the hub owner's walk-in show (laser eyes, giant stomps) on your screen", alias = { "blockownershow" }, run = function() Saved.allowOwnerShow = Saved.allowOwnerShow == false save() notify("Owner show", Saved.allowOwnerShow == false and "Blocked on your screen" or "Allowed") end })
     add({ name = "uisounds", desc = "Toggle hub sounds", run = function() Saved.uiSounds = not Saved.uiSounds save() notify("UI sounds", Saved.uiSounds and "On" or "Off") end })
     if State.ADMINS[LP.UserId] then
         local secret = "🔒 Secret · only you and the " .. (LP.UserId == 9755612419 and "co-owner" or "owner") .. " can see this · "
@@ -4294,6 +4353,8 @@ end
                 alias = { "js", "scare" }, run = function(a) if State.jumpscareCmd then State.jumpscareCmd(a) else notify("Jumpscare didn't load") end end })
             add({ name = "alltrailer", desc = own .. "play the Headless Hub trailer for EVERYONE running the hub right now, including you (needs your admin token + the new worker.js)",
                 alias = { "alltrail", "trailerall" }, run = function() if State.allTrailerCmd then State.allTrailerCmd() else notify("Trailer didn't load") end end })
+            add({ name = "adminshow", usage = "[test|stop]", arg = "value", desc = own .. "the OWNER SHOW: everyone running the hub sees you (laser eyes, giant stomps) walk up and tear up the map. !adminshow test previews it on your screen only",
+                alias = { "ownershow", "entrance" }, run = function(a) if State.adminShowCmd then State.adminShowCmd(a) else notify("Owner show didn't load") end end })
         end
     end
     add({ name = "sync", desc = "Nametag sync status & refresh", alias = { "tags" }, run = function()
@@ -4379,7 +4440,7 @@ do
         local wrap = new("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, LayoutOrder = shown, ZIndex = 100, Parent = Holder })
         local lbl = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, H), Position = UDim2.fromOffset(0, -18),
             Text = '<font color="rgb(255,200,70)">' .. head .. '</font>' .. esc(text), RichText = true, TextScaled = true, TextWrapped = true,
-            Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeColor3 = Color3.new(0, 0, 0),
+            Font = Enum.Font.BuilderSansExtraBold, TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeColor3 = Color3.new(0, 0, 0),
             TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 100, Parent = wrap }, {
             new("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 11 }) })
         tw(wrap, 0.35, { Size = UDim2.new(1, 0, 0, H) })
@@ -4817,6 +4878,848 @@ State.JUMPSCARE_SEND_GAP = 30    -- seconds before you can jumpscare the same pl
         State.sendJumpscare(plr, tonumber(n))
     end
     onCleanup(function() pcall(function() for _, g in ipairs((gethui and gethui() or game:GetService("CoreGui")):GetChildren()) do if g.Name:sub(1, 6) == "HH_JS_" then g:Destroy() end end end) end)
+end)()
+
+------------------------------------------------------------------ OWNER SHOW (!adminshow)  ·  owner-only cinematic entrance
+-- !adminshow  (owner only, needs your admin token + the new worker.js): every hub user gets a ~35s LOCAL cinematic:
+--   banner "THE OWNER IS SHOWING UP, LOOK CLOSELY" -> your Roblox avatar (built from your UserId, 5x size) walks up near them with a
+--   locked-on trailer camera, letterbox bars and a lower-third -> hero shot: roar, laser eyes charge and fire -> smooth fade to black ->
+--   the camera is theirs again and you keep circling them tearing up the map (laser beams, explosions, flying debris, stomps, shaking screen).
+--   !adminshow test = plays it on YOUR screen only (to preview). !adminshow stop = stops it on your screen.
+-- Everything is built on each viewer's own computer (nothing touches the real map), so only OTHER people see it, never you.
+-- Easy settings:
+State.ADMINSHOW_WALK_ID = "507777826"   -- <<< walk animation id (numbers only). Default = Roblox's own R15 walk. Paste any emote/walk animation id from roblox.com
+State.ADMINSHOW_IDLE_ID = "507766666"   -- <<< idle animation id for the roar/stand pose
+State.ADMINSHOW_SCALE   = 5             -- <<< how big you are (1 = normal player, 5 = giant)
+State.ADMINSHOW_SPEED   = 20            -- <<< walk speed in studs per second (the walk animation is slowed to match the size)
+State.ADMINSHOW_VOLUME  = 1             -- <<< loudness multiplier for stomps / lasers / roar (0 - 2)
+;(function()
+    if PF.skip("adminshow") then return end
+    local OWNER_ID = 9755612419
+    local REQ = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+    local base = tostring(State.ANNOUNCE_URL or ""):gsub("/+$", "")
+    local assetOf = getcustomasset or getsynasset
+    local TAU = math.pi * 2
+    local UP = Vector3.new(0, 1, 0)
+    local SOUND_VER = "v1"
+    local function flat(v) return Vector3.new(v.X, 0, v.Z) end
+    local function unit(v, fb) if v.Magnitude < 1e-4 then return fb or Vector3.new(0, 0, -1) end return v.Unit end
+    local function rotY(v, a) local c, s = math.cos(a), math.sin(a) return Vector3.new(v.X * c + v.Z * s, v.Y, -v.X * s + v.Z * c) end
+    local function vol() return math.clamp(tonumber(State.ADMINSHOW_VOLUME) or 1, 0, 2) end
+
+    ---------------------------------------------------------------- sounds (synthesized .wav files, cached; no downloads, no asset ids)
+    local snd = {}
+    local RATE = 22050
+    local function sat(x) return x / (1 + math.abs(x)) * 1.5 end
+    local function makeWav(dur, gen)
+        local n = math.floor(RATE * dur)
+        local out = table.create(n)
+        for i = 0, n - 1 do
+            if i % 5000 == 4999 then task.wait() end
+            local s = math.clamp(gen(i / RATE), -1, 1)
+            out[i + 1] = string.pack("<i2", math.floor(s * 32760))
+        end
+        local data = table.concat(out)
+        local function u32(v) return string.pack("<I4", v) end
+        return "RIFF" .. u32(36 + #data) .. "WAVEfmt " .. u32(16) .. string.pack("<I2I2", 1, 1) .. u32(RATE) .. u32(RATE * 2) .. string.pack("<I2I2", 2, 16) .. "data" .. u32(#data) .. data
+    end
+    local GEN = {
+        stomp = { 1.3, function()
+            local ph, lp1, lp2, seed = 0, 0, 0, 777
+            return function(t)
+                ph = ph + TAU * (24 + 60 * math.exp(-t * 15)) / RATE
+                seed = (seed * 1103515245 + 12345) % 2147483648
+                local w = seed / 1073741824 - 1
+                lp1 = lp1 + (w - lp1) * 0.10
+                lp2 = lp2 + (w - lp2) * 0.015
+                local x = math.sin(ph) * math.exp(-t * 4.5) + lp1 * math.exp(-t * 11) * 2.2 + lp2 * math.exp(-t * 2.6) * 6
+                return sat(x * math.min(t / 0.004, 1) * 1.7)
+            end
+        end },
+        laser = { 0.5, function() -- seamless loop (every frequency is a whole number of cycles per 0.5s)
+            return function(t)
+                local ph = TAU * 440 * t + 3 * math.sin(TAU * 20 * t)
+                local x = 0
+                for k = 1, 5 do x = x + math.sin(k * ph) / (k ^ 0.9) end
+                x = x * 0.55 + 0.28 * math.sin(TAU * 2200 * t + 5 * math.sin(TAU * 60 * t)) + 0.2 * math.sin(TAU * 90 * t)
+                x = x * (0.82 + 0.18 * (math.sin(TAU * 50 * t) > 0 and 1 or -1))
+                return sat(x * 0.9)
+            end
+        end },
+        charge = { 1.4, function()
+            local ph = 0
+            return function(t)
+                local a = t / 1.4
+                ph = ph + TAU * (220 + 2000 * a * a) / RATE
+                local x = 0
+                for k = 1, 4 do x = x + math.sin(k * ph) / k end
+                x = x * (0.75 + 0.25 * math.sin(TAU * (6 + 14 * a) * t))
+                local env = math.min(t / 0.05, 1) * math.min((1.4 - t) / 0.05, 1) * (0.25 + 0.75 * a)
+                return sat(x * env * 1.4)
+            end
+        end },
+        roar = { 3.0, function()
+            local ph, seed, nz = 0, 4242, 0
+            return function(t)
+                local f0 = 62 + 60 * math.sin(math.pi * t / 3.0) + 6 * math.sin(TAU * 7 * t)
+                ph = ph + TAU * f0 / RATE
+                local x = 0
+                for k = 1, 14 do
+                    local fr = k * f0
+                    local w = math.exp(-((fr - 700) / 500) ^ 2) + 0.7 * math.exp(-((fr - 1500) / 650) ^ 2) + 0.25 / k
+                    x = x + math.sin(k * ph + 0.8 * math.sin(ph * 0.5)) * w / (k ^ 0.4)
+                end
+                seed = (seed * 1103515245 + 12345) % 2147483648
+                nz = nz + ((seed / 1073741824 - 1) - nz) * 0.25
+                x = (x * 0.55 + nz * 0.9) * (0.62 + 0.38 * math.sin(TAU * 27 * t))
+                local env = math.min(t / 0.18, 1) * math.min((3.0 - t) / 0.9, 1)
+                return sat(sat(x * env * 2.2) * 1.3)
+            end
+        end },
+    }
+    local prepared = false
+    local function prepareSounds()
+        if prepared then return end
+        prepared = true
+        if not (assetOf and writefile) then return end
+        for name, g in pairs(GEN) do
+            pcall(function()
+                local file = "HeadlessHub_show_" .. SOUND_VER .. "_" .. name .. ".wav"
+                if not (isfile and isfile(file)) then writefile(file, makeWav(g[1], g[2]())) end
+                snd[name] = assetOf(file)
+            end)
+        end
+    end
+    local function sfx(name, parent, v, speed, looped)
+        local id = snd[name]
+        if not id or not parent then return end
+        local s = Instance.new("Sound")
+        s.SoundId = id
+        s.Volume = math.clamp(v * vol(), 0, 10)
+        s.PlaybackSpeed = speed or 1
+        s.Looped = looped == true
+        s.RollOffMode = Enum.RollOffMode.InverseTapered
+        s.RollOffMinDistance = 70
+        s.RollOffMaxDistance = 1200
+        s.Parent = parent
+        s:Play()
+        if not looped then game:GetService("Debris"):AddItem(s, 6) end
+        return s
+    end
+
+    ---------------------------------------------------------------- the show
+    local current -- the running show (only one at a time)
+    local function lerpA(a, b, k) return a + (b - a) * k end
+
+    local function runShow(isTest)
+        if current then return end
+        local S = { dead = false, debris = {}, craters = 0, shake = 0, lasers = false, t = 0 }
+        current = S
+        local cam = workspace.CurrentCamera
+        local folder = Instance.new("Folder")
+        folder.Name = "HH_OwnerShow"
+        folder.Parent = cam
+        local ui = Instance.new("ScreenGui")
+        ui.Name = "HH_OwnerShowUI"
+        ui.ResetOnSpawn = false
+        ui.IgnoreGuiInset = true
+        ui.DisplayOrder = 2500
+        ui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        pcall(function() ui.Parent = Gui.Parent end)
+        if not ui.Parent then ui.Parent = LP:WaitForChild("PlayerGui") end
+
+        local origType, origSubject, origFov = cam.CameraType, cam.CameraSubject, cam.FieldOfView
+        local cc
+        local model, hum, hrp, head, animator
+        local walkTrack, idleTrack
+        local procedural = false
+        local sc = tonumber(State.ADMINSHOW_SCALE) or 5
+        sc = math.clamp(sc, 1, 12)
+        local speed = math.clamp(tonumber(State.ADMINSHOW_SPEED) or 20, 6, 60)
+
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        local function groundAt(x, z, refY)
+            rp.FilterDescendantsInstances = { folder, LP.Character, model }
+            local r = workspace:Raycast(Vector3.new(x, refY + 250, z), Vector3.new(0, -700, 0), rp)
+            return r and r.Position.Y or refY
+        end
+
+        -- viewer position + facing (the show is built around the viewer's own camera)
+        local camCF = cam.CFrame
+        local root = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        local V = root and root.Position or (camCF.Position + camCF.LookVector * 20)
+        local fwd = unit(flat(camCF.LookVector), unit(flat(root and root.CFrame.LookVector or Vector3.new(0, 0, -1))))
+        local right = unit(fwd:Cross(UP), Vector3.new(1, 0, 0))
+        local function liveV()
+            local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+            return r and r.Position or V
+        end
+
+        local function mkPart(size, color, mat, tr, shape)
+            local p = Instance.new("Part")
+            p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = true, false, false, false, false, true
+            p.Size, p.Color, p.Material, p.Transparency = size, color, mat or Enum.Material.SmoothPlastic, tr or 0
+            if shape then p.Shape = shape end
+            p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+            p.Parent = folder
+            return p
+        end
+        local function tween(o, t, props, style, dir)
+            local ok, tw = pcall(function() return TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props) end)
+            if ok and tw then tw:Play() return tw end
+        end
+
+        ------------------------------------------------------------ UI: banner, letterbox, lower third, fade
+        local function frame(props)
+            local f = Instance.new("Frame")
+            f.BorderSizePixel = 0
+            for k, v in pairs(props) do f[k] = v end
+            f.Parent = ui
+            return f
+        end
+        local function text(parent, str, size, color, font, props)
+            local l = Instance.new("TextLabel")
+            l.BackgroundTransparency, l.Text, l.TextSize, l.TextColor3, l.Font = 1, str, size, color, font or Enum.Font.GothamBlack
+            l.TextStrokeTransparency, l.TextStrokeColor3 = 0.2, Color3.fromRGB(0, 0, 0)
+            for k, v in pairs(props or {}) do l[k] = v end
+            l.Parent = parent
+            return l
+        end
+        local barT = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 3 })
+        local barB = frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 3 })
+        local flash = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 20, 30), BackgroundTransparency = 1, ZIndex = 2 })
+        local fade = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 9 })
+        local strip = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.25, ClipsDescendants = true, ZIndex = 4 })
+        local title = text(strip, "THE OWNER IS SHOWING UP", 46, Color3.fromRGB(255, 52, 64), Enum.Font.GothamBlack,
+            { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.new(1, 0, 0, 60), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+        local sub = text(strip, "L O O K   C L O S E L Y . . .", 22, Color3.fromRGB(255, 235, 235), Enum.Font.GothamBold,
+            { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.new(1, 0, 0, 30), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+        local tScale = Instance.new("UIScale") tScale.Scale = 1.5 tScale.Parent = title
+        local lower = frame({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.06, -60, 1, -90), Size = UDim2.fromOffset(420, 80), BackgroundTransparency = 1, ZIndex = 5 })
+        local lowerBar = frame({ Parent = lower, Size = UDim2.fromOffset(5, 70), BackgroundColor3 = Color3.fromRGB(255, 52, 64), ZIndex = 5 })
+        lowerBar.Parent = lower
+        local nm = tostring(State.OWNER_NAME or "Owner")
+        local badge = tostring(State.OWNER_BADGE or "")
+        local lowerT = text(lower, string.upper(nm) .. (badge ~= "" and (" " .. badge) or ""), 44, Color3.new(1, 1, 1), Enum.Font.GothamBlack,
+            { Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 0, 46), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+        local lowerS = text(lower, "HEADLESS HUB  ·  OWNER", 18, Color3.fromRGB(255, 90, 100), Enum.Font.GothamBold,
+            { Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -18, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 5 })
+
+        ------------------------------------------------------------ cinematic camera (smooth lock-on) + screen shake
+        local cine, shot -- cine = true while the scripted camera is active; shot(dt) returns wantPos, wantLook, fov
+        local camPos, camLook, camFov = camCF.Position, camCF.Position + camCF.LookVector * 40, cam.FieldOfView
+        local function bindCam()
+            RunService:BindToRenderStep("HH_OwnerShowCam", Enum.RenderPriority.Camera.Value + 5, function(dt)
+                local c = workspace.CurrentCamera
+                if not c then return end
+                if cine and shot and model and hrp and hrp.Parent then
+                    local ok, wp, wl, wf = pcall(shot, dt)
+                    if ok and wp then
+                        camPos = camPos:Lerp(wp, 1 - math.exp(-dt * 2.4))
+                        camLook = camLook:Lerp(wl, 1 - math.exp(-dt * 5))
+                        camFov = lerpA(camFov, wf or 60, 1 - math.exp(-dt * 2.5))
+                        c.CameraType = Enum.CameraType.Scriptable
+                        c.CFrame = CFrame.lookAt(camPos, camLook)
+                        c.FieldOfView = camFov
+                    end
+                end
+                if S.shake > 0.015 then
+                    local a = S.shake
+                    c.CFrame = c.CFrame * CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * a * 0.012)
+                    S.shake = S.shake * math.exp(-dt * 3.2)
+                end
+            end)
+        end
+        local function addShake(a) S.shake = math.max(S.shake, a) end
+        local function shakeFrom(pos, amp)
+            local d = (cam.CFrame.Position - pos).Magnitude
+            addShake(amp * math.clamp(260 / (d + 80), 0.12, 2.2))
+        end
+
+        ------------------------------------------------------------ the giant
+        local function buildModel()
+            local desc
+            local okD = pcall(function() desc = Players:GetHumanoidDescriptionFromUserId(OWNER_ID) end)
+            if not okD or not desc then desc = Instance.new("HumanoidDescription") end
+            local ok, m = pcall(function() return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15) end)
+            if not ok or not m then return false end
+            model = m
+            model.Name = "HH_OwnerShowGiant"
+            model.Parent = folder
+            hum = model:FindFirstChildOfClass("Humanoid")
+            hrp = model:FindFirstChild("HumanoidRootPart")
+            head = model:FindFirstChild("Head")
+            if not (hum and hrp and head) then return false end
+            hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+            hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+            pcall(function() model:ScaleTo(sc) end)
+            hrp.Anchored = true
+            for _, d in ipairs(model:GetDescendants()) do
+                if d:IsA("BasePart") then d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = false, false, false, false end
+            end
+            animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+            local function load(id)
+                id = tostring(id or ""):gsub("%D", "")
+                if id == "" then return nil end
+                local a = Instance.new("Animation")
+                a.AnimationId = "rbxassetid://" .. id
+                local okA, tr = pcall(function() return animator:LoadAnimation(a) end)
+                if okA and tr then tr.Looped = true tr.Priority = Enum.AnimationPriority.Action return tr end
+            end
+            walkTrack, idleTrack = load(State.ADMINSHOW_WALK_ID), load(State.ADMINSHOW_IDLE_ID)
+            -- laser eyes: two glowing red balls welded to the head + a red light
+            for _, sx in ipairs({ -1, 1 }) do
+                local eye = Instance.new("Part")
+                eye.Shape, eye.Material, eye.Color = Enum.Shape.Ball, Enum.Material.Neon, Color3.fromRGB(255, 20, 30)
+                eye.Size = Vector3.new(head.Size.X * 0.2, head.Size.X * 0.2, head.Size.X * 0.2)
+                eye.CanCollide, eye.CanQuery, eye.CanTouch, eye.Massless, eye.CastShadow = false, false, false, true, false
+                eye.CFrame = head.CFrame * CFrame.new(sx * head.Size.X * 0.2, head.Size.Y * 0.08, -head.Size.Z * 0.48)
+                eye.Name = sx < 0 and "HHEyeL" or "HHEyeR"
+                eye.Parent = model
+                local w = Instance.new("WeldConstraint") w.Part0, w.Part1 = head, eye w.Parent = eye
+                eye.Transparency = 1
+            end
+            local light = Instance.new("PointLight") light.Color, light.Range, light.Brightness, light.Enabled = Color3.fromRGB(255, 30, 30), 40, 0, true light.Parent = head
+            S.eyeLight = light
+            -- name tag
+            local bb = Instance.new("BillboardGui")
+            bb.Size, bb.AlwaysOnTop, bb.StudsOffsetWorldSpace, bb.MaxDistance, bb.Adornee = UDim2.fromOffset(260, 56), true, Vector3.new(0, head.Size.Y * 0.9, 0), 2000, head
+            bb.Parent = head
+            text(bb, nm .. (badge ~= "" and (" " .. badge) or ""), 30, Color3.fromRGB(255, 70, 80), Enum.Font.GothamBlack, { Size = UDim2.new(1, 0, 0.6, 0) })
+            text(bb, "OWNER", 16, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(1, 0, 0.4, 0) })
+            S.rootOff = hum.HipHeight + hrp.Size.Y / 2
+            S.parts = {}
+            for _, d in ipairs(model:GetDescendants()) do
+                if d:IsA("BasePart") then S.parts[#S.parts + 1] = { d, d.Transparency } end
+            end
+            -- start invisible, fade in later
+            for _, e in ipairs(S.parts) do e[1].Transparency = 1 end
+            return true
+        end
+        local function setAlpha(a) -- a = 0 invisible .. 1 as built
+            if not S.parts then return end
+            for _, e in ipairs(S.parts) do
+                local p = e[1]
+                if p.Name ~= "HHEyeL" and p.Name ~= "HHEyeR" and p.Parent then p.Transparency = 1 - (1 - e[2]) * a end
+            end
+        end
+        local function setEyes(a) -- 0..1 glow
+            if S.eyeLight then S.eyeLight.Brightness = a * 6 end
+            for _, n in ipairs({ "HHEyeL", "HHEyeR" }) do
+                local p = model and model:FindFirstChild(n)
+                if p then p.Transparency = 1 - a end
+            end
+        end
+
+        S.pos = Vector3.new(0, 0, 0)
+        S.gy = V.Y - 3
+        S.face = fwd
+        local function place(dt, wantFace)
+            if not (hrp and hrp.Parent) then return end
+            local gy = groundAt(S.pos.X, S.pos.Z, S.gy + 6)
+            S.gy = S.gy + (gy - S.gy) * math.min(1, dt * 7)
+            if wantFace then S.face = unit(S.face:Lerp(wantFace, math.min(1, dt * 3.2)), wantFace) end
+            local p = Vector3.new(S.pos.X, S.gy + S.rootOff, S.pos.Z)
+            model:PivotTo(CFrame.lookAt(p, p + S.face))
+        end
+
+        ------------------------------------------------------------ effects
+        local function newEmitter(parent, tex, props)
+            local e = Instance.new("ParticleEmitter")
+            e.Texture = tex
+            for k, v in pairs(props) do e[k] = v end
+            e.Parent = parent
+            return e
+        end
+        local function spawnDebris(pos, n, srcPart, power)
+            for _ = 1, n do
+                if #S.debris > 110 then return end
+                local s = (0.5 + math.random() * 1.7) * math.clamp(sc / 4, 0.6, 2)
+                local col, mat = Color3.fromRGB(110, 95, 80), Enum.Material.Slate
+                if srcPart and srcPart:IsA("BasePart") then col, mat = srcPart.Color, srcPart.Material end
+                local p = mkPart(Vector3.new(s, s * (0.5 + math.random()), s), col, mat, 0)
+                p.CFrame = CFrame.new(pos + Vector3.new((math.random() - 0.5) * 3, 0.5, (math.random() - 0.5) * 3)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+                local a = math.random() * TAU
+                local out = (8 + math.random() * 26) * (power or 1)
+                S.debris[#S.debris + 1] = { p = p, v = Vector3.new(math.cos(a) * out, (30 + math.random() * 50) * (power or 1), math.sin(a) * out),
+                    spin = Vector3.new((math.random() - 0.5) * 9, (math.random() - 0.5) * 9, (math.random() - 0.5) * 9), life = 1.6 + math.random() * 1.2, glow = math.random() < 0.3 }
+                if S.debris[#S.debris].glow then p.Color, p.Material = Color3.fromRGB(255, 120, 30), Enum.Material.Neon end
+            end
+        end
+        local function updateDebris(dt)
+            for i = #S.debris, 1, -1 do
+                local d = S.debris[i]
+                d.life = d.life - dt
+                if d.life <= 0 or not d.p.Parent then
+                    if d.p.Parent then d.p:Destroy() end
+                    table.remove(S.debris, i)
+                else
+                    d.v = d.v + Vector3.new(0, -115 * dt, 0)
+                    local cf = d.p.CFrame
+                    d.p.CFrame = CFrame.new(cf.Position + d.v * dt) * cf.Rotation * CFrame.Angles(d.spin.X * dt, d.spin.Y * dt, d.spin.Z * dt)
+                    if d.life < 0.5 then d.p.Transparency = 1 - d.life / 0.5 end
+                    if d.glow and d.life < 1.1 then d.p.Color = Color3.fromRGB(70, 40, 25) d.p.Material = Enum.Material.Slate d.glow = false end
+                end
+            end
+        end
+        local function shockwave(pos, big)
+            local r = mkPart(Vector3.new(0.4, 2, 2), Color3.fromRGB(255, 235, 210), Enum.Material.Neon, 0.35, Enum.PartType and Enum.PartType.Cylinder or nil)
+            r.Shape = Enum.PartType.Cylinder
+            r.CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90))
+            local d = (big and 130 or 80) * math.clamp(sc / 5, 0.5, 2)
+            tween(r, big and 0.9 or 0.65, { Size = Vector3.new(0.4, d, d), Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            game:GetService("Debris"):AddItem(r, 1.2)
+        end
+        local function dustBurst(pos, n)
+            local a = mkPart(Vector3.new(1, 1, 1), Color3.new(1, 1, 1), nil, 1)
+            a.CFrame = CFrame.new(pos + Vector3.new(0, 1, 0))
+            local e = newEmitter(a, "rbxasset://textures/particles/smoke_main.dds", { Rate = 0, Lifetime = NumberRange.new(1.2, 2.4), Speed = NumberRange.new(14, 38), SpreadAngle = Vector2.new(80, 80),
+                Color = ColorSequence.new(Color3.fromRGB(150, 135, 115)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4 * sc / 5), NumberSequenceKeypoint.new(1, 14 * sc / 5) }), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-40, 40), Acceleration = Vector3.new(0, 4, 0) })
+            e:Emit(n)
+            game:GetService("Debris"):AddItem(a, 3)
+        end
+        local lastStep = -9
+        local function stomp(footPart)
+            if S.t - lastStep < 0.35 then return end
+            lastStep = S.t
+            local pos = Vector3.new(footPart.Position.X, S.gy, footPart.Position.Z)
+            sfx("stomp", footPart, 4.5, 0.9 + math.random() * 0.2)
+            shockwave(pos, false)
+            dustBurst(pos, 22)
+            spawnDebris(pos, 7, nil, 0.8)
+            shakeFrom(pos, 2.6)
+        end
+
+        -- laser beams
+        local beams, core = {}, {}
+        for i = 1, 2 do
+            beams[i] = mkPart(Vector3.new(1, 1, 1), Color3.fromRGB(255, 25, 35), Enum.Material.Neon, 1)
+            core[i] = mkPart(Vector3.new(1, 1, 1), Color3.fromRGB(255, 235, 235), Enum.Material.Neon, 1)
+        end
+        local imp = mkPart(Vector3.new(1, 1, 1), Color3.new(1, 1, 1), nil, 1)
+        local impLight = Instance.new("PointLight") impLight.Color, impLight.Range, impLight.Brightness, impLight.Enabled = Color3.fromRGB(255, 130, 40), 45, 6, false impLight.Parent = imp
+        local fire = newEmitter(imp, "rbxasset://textures/particles/fire_main.dds", { Rate = 45, Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(10, 30), SpreadAngle = Vector2.new(180, 180), LightEmission = 1,
+            Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7 * sc / 5), NumberSequenceKeypoint.new(1, 1) }), Enabled = false })
+        local smoke = newEmitter(imp, "rbxasset://textures/particles/smoke_main.dds", { Rate = 25, Lifetime = NumberRange.new(1.6, 2.8), Speed = NumberRange.new(6, 22), SpreadAngle = Vector2.new(60, 60),
+            Color = ColorSequence.new(Color3.fromRGB(60, 55, 52)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6 * sc / 5), NumberSequenceKeypoint.new(1, 18 * sc / 5) }), Acceleration = Vector3.new(0, 10, 0), Enabled = false })
+        local sparks = newEmitter(imp, "rbxasset://textures/particles/sparkles_main.dds", { Rate = 60, Lifetime = NumberRange.new(0.4, 0.9), Speed = NumberRange.new(40, 95), SpreadAngle = Vector2.new(70, 70), LightEmission = 1,
+            Color = ColorSequence.new(Color3.fromRGB(255, 230, 120)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 0) }), Acceleration = Vector3.new(0, -90, 0), Enabled = false })
+        local laserSound
+        local function laserOn(on)
+            if S.lasers == on then return end
+            S.lasers = on
+            fire.Enabled, smoke.Enabled, sparks.Enabled, impLight.Enabled = on, on, on, on
+            if on then
+                setEyes(1)
+                if head and not laserSound then laserSound = sfx("laser", head, 3, 1, true) end
+            else
+                for i = 1, 2 do beams[i].Transparency, core[i].Transparency = 1, 1 end
+                if laserSound then laserSound:Destroy() laserSound = nil end
+            end
+        end
+        local aimT, lastFx, lastExp, lastCrater = 0, 0, 0, 0
+        local aimMode = "fwd" -- "fwd": sweep in front of the giant, "out": sweep away from the viewer
+        local function laserFrame(dt)
+            if not (S.lasers and head and head.Parent) then return end
+            aimT = aimT + dt
+            local sweepBase = S.face
+            if aimMode == "out" then sweepBase = unit(flat(S.pos - liveV()), S.face) end
+            local yaw = math.sin(aimT * 1.9) * 0.95 + math.sin(aimT * 0.73) * 0.3
+            local dist = 48 + 28 * math.sin(aimT * 1.3 + 1) + (aimMode == "out" and 25 or 0)
+            local dirv = rotY(sweepBase, yaw)
+            local tx, tz = S.pos.X + dirv.X * dist, S.pos.Z + dirv.Z * dist
+            local lv = liveV()
+            if Vector3.new(tx - lv.X, 0, tz - lv.Z).Magnitude < 20 then tx, tz = tx + right.X * 30, tz + right.Z * 30 end -- never aim at the viewer
+            local target = Vector3.new(tx, groundAt(tx, tz, S.gy + 4), tz)
+            local hitPos, hitPart, hitN = target, nil, UP
+            local pulse = 1 + 0.18 * math.sin(aimT * 40)
+            for i, nmEye in ipairs({ "HHEyeL", "HHEyeR" }) do
+                local eye = model:FindFirstChild(nmEye)
+                if eye then
+                    local o = eye.Position
+                    local d = target - o
+                    rp.FilterDescendantsInstances = { folder, LP.Character, model }
+                    local r = workspace:Raycast(o, d.Unit * (d.Magnitude + 30), rp)
+                    local e = r and r.Position or target
+                    if i == 1 then hitPos, hitPart, hitN = e, r and r.Instance, r and r.Normal or UP end
+                    local len = (e - o).Magnitude
+                    local th = 0.55 * sc / 5 * pulse
+                    beams[i].Size = Vector3.new(th * 1.8, th * 1.8, len)
+                    beams[i].CFrame = CFrame.lookAt(o, e) * CFrame.new(0, 0, -len / 2)
+                    beams[i].Transparency = 0.25
+                    core[i].Size = Vector3.new(th * 0.7, th * 0.7, len)
+                    core[i].CFrame = beams[i].CFrame
+                    core[i].Transparency = 0
+                end
+            end
+            imp.CFrame = CFrame.new(hitPos + hitN * 1.5)
+            if laserSound then laserSound.PlaybackSpeed = 1 + 0.08 * math.sin(aimT * 9) end
+            if S.t - lastFx > 0.1 then
+                lastFx = S.t
+                spawnDebris(hitPos, 3, hitPart, 1)
+                addShake(0.5)
+            end
+            if S.t - lastExp > 0.5 then
+                lastExp = S.t
+                local ex = Instance.new("Explosion")
+                ex.BlastPressure, ex.BlastRadius, ex.DestroyJointRadiusPercent, ex.ExplosionType = 0, 14 * sc / 5, 0, Enum.ExplosionType.NoCraters
+                ex.Position = hitPos + Vector3.new((math.random() - 0.5) * 8, 1, (math.random() - 0.5) * 8)
+                ex.Parent = folder
+                game:GetService("Debris"):AddItem(ex, 2)
+                shockwave(hitPos, false)
+            end
+            if S.t - lastCrater > 0.3 and S.craters < 26 then
+                lastCrater = S.t
+                S.craters = S.craters + 1
+                local c = mkPart(Vector3.new(0.25, 9 * sc / 5, 9 * sc / 5), Color3.fromRGB(22, 14, 10), Enum.Material.Slate, 0.1)
+                c.Shape = Enum.PartType.Cylinder
+                c.CFrame = CFrame.lookAt(hitPos + hitN * 0.15, hitPos + hitN * 2) * CFrame.Angles(0, math.rad(90), 0)
+                tween(c, 3.2, { Transparency = 1 })
+                task.delay(3.3, function() S.craters = S.craters - 1 if c.Parent then c:Destroy() end end)
+            end
+        end
+
+        -- footsteps: a step happens when a foot comes back down after being lifted
+        local feet = {}
+        local function stepFrame(dt)
+            if not S.walking or not model then return end
+            for _, nmF in ipairs({ "LeftFoot", "RightFoot" }) do
+                local f = model:FindFirstChild(nmF)
+                if f then
+                    local st = feet[nmF] or { up = false }
+                    feet[nmF] = st
+                    local rise = f.Position.Y - S.gy - f.Size.Y / 2
+                    if rise > 0.22 * sc then st.up = true
+                    elseif st.up and rise < 0.09 * sc then st.up = false S.fallback = S.t stomp(f) end
+                end
+            end
+            if S.t - (S.fallback or 0) > 2.4 then -- if the animation has no readable foot lift, keep a steady stomping beat anyway
+                S.fallback = S.t
+                local f = model:FindFirstChild(math.random() < 0.5 and "LeftFoot" or "RightFoot")
+                if f then stomp(f) end
+            end
+        end
+
+        ------------------------------------------------------------ procedural walk (only if the animation id fails to load)
+        local joints = {}
+        local function jointsInit()
+            for _, jn in ipairs({ "LeftHip", "RightHip", "LeftShoulder", "RightShoulder", "LeftKnee", "RightKnee" }) do
+                local j = model:FindFirstChild(jn, true)
+                if j and j:IsA("Motor6D") then joints[jn] = j end
+            end
+        end
+        local function proceduralFrame()
+            if not procedural then return end
+            local ph = S.t * math.pi * 2 * speed / (16 * sc) * 0.9 * 1.6
+            local amp = S.walking and 0.7 or 0
+            local function set(n, a) if joints[n] then joints[n].Transform = CFrame.Angles(a, 0, 0) end end
+            set("LeftHip", math.sin(ph) * amp) set("RightHip", -math.sin(ph) * amp)
+            set("LeftShoulder", -math.sin(ph) * amp * 0.8) set("RightShoulder", math.sin(ph) * amp * 0.8)
+            set("LeftKnee", math.max(0, -math.sin(ph)) * amp) set("RightKnee", math.max(0, math.sin(ph)) * amp)
+        end
+
+        ------------------------------------------------------------ main loop helpers
+        local function common(dt)
+            S.t = S.t + dt
+            updateDebris(dt)
+            laserFrame(dt)
+            stepFrame(dt)
+            proceduralFrame()
+        end
+        local function run(dur, fn)
+            local t = 0
+            while t < dur and not S.dead do
+                local dt = RunService.Heartbeat:Wait()
+                t = t + dt
+                common(dt)
+                if fn then fn(dt, t, math.min(t / dur, 1)) end
+            end
+        end
+        local function setWalking(on)
+            S.walking = on
+            if walkTrack then
+                if on then
+                    if idleTrack and idleTrack.IsPlaying then idleTrack:Stop(0.4) end
+                    if not walkTrack.IsPlaying then walkTrack:Play(0.4) end
+                    walkTrack:AdjustSpeed(math.clamp(speed / (16 * sc), 0.12, 1.6))
+                else
+                    walkTrack:Stop(0.5)
+                    if idleTrack and not idleTrack.IsPlaying then idleTrack:Play(0.5) end
+                end
+            elseif not on and idleTrack then idleTrack:Play(0.5) end
+        end
+        local function walkTo(target, wantFaceFn)
+            local start = S.pos
+            local dist = flat(target - start).Magnitude
+            setWalking(true)
+            run(dist / speed, function(dt, t, a)
+                S.pos = start:Lerp(target, a)
+                place(dt, unit(flat(target - start), S.face))
+            end)
+        end
+        local function playIntroBanner()
+            addShake(2.2)
+            sfx("stomp", ui, 6, 0.6)
+            flash.BackgroundTransparency = 0.7
+            tween(flash, 0.9, { BackgroundTransparency = 1 })
+            tween(strip, 0.45, { Size = UDim2.new(1, 0, 0, 140) }, Enum.EasingStyle.Back)
+            tween(title, 0.5, { TextTransparency = 0, TextStrokeTransparency = 0.2 })
+            tween(tScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+            task.delay(0.5, function() tween(sub, 0.6, { TextTransparency = 0.05, TextStrokeTransparency = 0.4 }) end)
+            task.delay(1.4, function() flash.BackgroundTransparency = 0.78 tween(flash, 0.7, { BackgroundTransparency = 1 }) sfx("stomp", ui, 5, 0.5) addShake(2) end)
+        end
+        local function hideBanner()
+            tween(title, 0.6, { TextTransparency = 1, TextStrokeTransparency = 1 })
+            tween(sub, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
+            tween(strip, 0.6, { BackgroundTransparency = 1 })
+        end
+        local function bars(on)
+            local h = on and 0.115 or 0
+            tween(barT, 0.9, { Size = UDim2.new(1, 0, h, 0) }, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
+            tween(barB, 0.9, { Size = UDim2.new(1, 0, h, 0) }, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
+        end
+        local function releaseCamera()
+            cine = false
+            local c = workspace.CurrentCamera
+            if c then
+                c.CameraType = origType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or origType
+                local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+                c.CameraSubject = h or origSubject
+                c.FieldOfView = origFov
+            end
+            if S.controls then pcall(function() S.controls:Enable() end) S.controls = nil end
+        end
+        local function finish()
+            if S.finished then return end
+            S.finished = true
+            S.dead = true
+            pcall(function() RunService:UnbindFromRenderStep("HH_OwnerShowCam") end)
+            pcall(releaseCamera)
+            pcall(function() if walkTrack then walkTrack:Stop() end if idleTrack then idleTrack:Stop() end end)
+            pcall(function() if laserSound then laserSound:Destroy() end end)
+            pcall(function() if cc then cc:Destroy() end end)
+            pcall(function() folder:Destroy() end)
+            pcall(function() ui:Destroy() end)
+            current = nil
+            State.AdminShowStop = nil
+        end
+        State.AdminShowStop = function() S.dead = true end
+        S.finish = finish
+
+        ------------------------------------------------------------ the timeline
+        task.spawn(function()
+            local ok, err = pcall(function()
+                bindCam()
+                task.spawn(function() prepareSounds() end)
+                local built = false
+                task.spawn(function() built = buildModel() S.buildDone = true end)
+                -- mood: slight red grade for the whole show
+                cc = Instance.new("ColorCorrectionEffect") cc.Name = "HH_OwnerShowCC" cc.Parent = Lighting
+                tween(cc, 2, { TintColor = Color3.fromRGB(255, 226, 226), Contrast = 0.12, Saturation = -0.12 })
+
+                -- 1) banner
+                playIntroBanner()
+                local t0 = os.clock()
+                while not S.dead and (os.clock() - t0 < 3.3 or not S.buildDone) and os.clock() - t0 < 14 do RunService.Heartbeat:Wait() end
+                if S.dead then return end
+                if not built then notify("Owner show", "Couldn't build the owner's avatar here.", 5) return end
+                task.wait(0.01)
+                jointsInit()
+                if not walkTrack then procedural = true end
+                -- 2) spawn near the viewer, lock the trailer camera on, walk up
+                S.pos = V + fwd * 135 - right * 95
+                S.gy = groundAt(S.pos.X, S.pos.Z, V.Y)
+                S.face = unit(flat((V + fwd * 60) - S.pos))
+                place(1, S.face)
+                hideBanner()
+                bars(true)
+                pcall(function()
+                    local pm = require(LP:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 3))
+                    S.controls = pm:GetControls()
+                    S.controls:Disable()
+                end)
+                local side = function() return unit(S.face:Cross(UP), right) end
+                shot = function() -- A: low wide shot from the side, tracking him as he walks in
+                    local p = hrp.Position
+                    return Vector3.new(p.X, S.gy + 4, p.Z) + side() * 78 + S.face * -10, p + Vector3.new(0, 3.2 * sc, 0), 58
+                end
+                cine = true
+                task.spawn(function()
+                    local w = 0
+                    while w < 0.9 and not S.dead do w = w + RunService.Heartbeat:Wait() setAlpha(w / 0.9) end
+                    setAlpha(1)
+                end)
+                sfx("roar", head, 2.2, 1.15)
+                local startPos = S.pos
+                local target = V + fwd * 60
+                local total = flat(target - startPos).Magnitude / speed
+                task.delay(total * 0.45, function()
+                    if S.dead then return end
+                    shot = function() -- B: low hero angle, camera ahead of him looking up at his head
+                        local p = hrp.Position
+                        return Vector3.new(p.X, S.gy + 3, p.Z) + S.face * 62 + side() * 16, head.Position, 66
+                    end
+                    tween(lowerT, 0.7, { TextTransparency = 0, TextStrokeTransparency = 0.3 })
+                    tween(lowerS, 0.7, { TextTransparency = 0.1, TextStrokeTransparency = 0.4 })
+                    tween(lower, 0.8, { Position = UDim2.new(0.06, 0, 1, -90) }, Enum.EasingStyle.Cubic)
+                end)
+                walkTo(target)
+                if S.dead then return end
+                -- 3) hero shot at the stop: turn to face them, roar, charge, fire
+                setWalking(false)
+                tween(lowerT, 0.8, { TextTransparency = 1, TextStrokeTransparency = 1 })
+                tween(lowerS, 0.8, { TextTransparency = 1, TextStrokeTransparency = 1 })
+                tween(lower, 0.8, { Position = UDim2.new(0.06, -60, 1, -90) })
+                local heroT = 0
+                shot = function(dt)
+                    heroT = heroT + dt
+                    local p = head.Position
+                    local d = math.max(26, 44 - heroT * 3.2)
+                    return p + S.face * d + side() * 20 + Vector3.new(0, -sc * 0.9, 0), p, math.max(34, 52 - heroT * 3)
+                end
+                local toViewer = unit(flat(liveV() - S.pos), S.face)
+                sfx("roar", head, 3.5, 0.9)
+                run(0.5, function(dt) place(dt, toViewer) addShake(1.6) end)
+                run(1.5, function(dt) place(dt, toViewer) addShake(1.2) end)
+                sfx("charge", head, 3, 1)
+                run(0.5, function(dt, t, a) place(dt, toViewer) setEyes(a * 0.6) addShake(0.8) end)
+                run(0.9, function(dt, t, a) place(dt, toViewer) setEyes(0.6 + a * 0.4) addShake(1.0 + a) end)
+                aimMode = "fwd"
+                laserOn(true)
+                shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
+                dustBurst(Vector3.new(S.pos.X, S.gy, S.pos.Z), 40)
+                run(3.4, function(dt) place(dt, toViewer) addShake(1.4) end)
+                if S.dead then return end
+                -- 4) smooth fade to black, hand the camera back, fade in
+                tween(fade, 0.9, { BackgroundTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+                run(1.0)
+                releaseCamera()
+                bars(false)
+                S.pos = Vector3.new(S.pos.X, S.gy, S.pos.Z)
+                tween(fade, 1.1, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+                -- 5) free play: circles the viewer tearing up the map
+                aimMode = "out"
+                setWalking(true)
+                local theta = 0
+                local R = 60
+                local arcEnd = 4.1
+                local walkedBack = false
+                run((arcEnd * R) / speed, function(dt)
+                    theta = theta + dt * speed / R
+                    local lv = liveV()
+                    local dirv = fwd * math.cos(theta) + right * math.sin(theta)
+                    S.pos = Vector3.new(lv.X, 0, lv.Z) + dirv * R
+                    place(dt, unit(fwd * -math.sin(theta) + right * math.cos(theta)))
+                    if not walkedBack and theta > 2 then walkedBack = true sfx("roar", head, 3.2, 1.05) addShake(2) end
+                end)
+                if S.dead then return end
+                -- 6) finale: stop, final blast, disintegrate
+                setWalking(false)
+                aimMode = "fwd"
+                sfx("roar", head, 3.2, 0.85)
+                run(2.2, function(dt) place(dt, unit(flat(liveV() - S.pos), S.face)) addShake(1.6) end)
+                laserOn(false)
+                shockwave(Vector3.new(S.pos.X, S.gy, S.pos.Z), true)
+                dustBurst(Vector3.new(S.pos.X, S.gy, S.pos.Z), 50)
+                spawnDebris(Vector3.new(S.pos.X, S.gy, S.pos.Z), 22, nil, 1.5)
+                addShake(4)
+                run(1.4, function(dt, t, a) setAlpha(1 - a) setEyes(1 - a) place(dt) end)
+                run(2.0)
+            end)
+            if not ok then warn("[Headless Hub] owner show stopped: " .. tostring(err)) end
+            finish()
+        end)
+    end
+
+    ---------------------------------------------------------------- receiving the owner's broadcast
+    State.OwnerShowTest = function() runShow(true) end
+    local function allowed()
+        return Saved.allowOwnerShow ~= false and LP.UserId ~= OWNER_ID and not current
+    end
+    local function playBroadcast(id)
+        Saved.lastAdminShow = id
+        ENV.HH_AdminShowSeen = id
+        save()
+        if allowed() then task.spawn(function() pcall(runShow, false) end) end
+    end
+    local function pollShow()
+        local url = base .. "/adminshow?_=" .. os.time() .. math.random(1000, 9999)
+        local body
+        if REQ then
+            local ok, res = pcall(REQ, { Url = url, Method = "GET", Headers = { ["Cache-Control"] = "no-cache" } })
+            if ok and type(res) == "table" and (tonumber(res.StatusCode) or 200) == 200 and type(res.Body) == "string" then body = res.Body end
+        end
+        if not body then
+            local ok, b = pcall(function() return game:HttpGet(url) end)
+            if ok and type(b) == "string" then body = b end
+        end
+        if not body then return end
+        local ok, d = pcall(function() return HttpService:JSONDecode(body) end)
+        if not ok or type(d) ~= "table" or d.ok ~= true or d.none or type(d.id) ~= "string" then return end
+        if d.id == Saved.lastAdminShow or d.id == ENV.HH_AdminShowSeen then return end
+        if (tonumber(d.ageSec) or 999) > 20 then -- already old when this hub started: remember it, don't play it
+            Saved.lastAdminShow, ENV.HH_AdminShowSeen = d.id, d.id
+            save()
+            return
+        end
+        playBroadcast(d.id)
+    end
+    if base ~= "" and not base:find("YOUR%-SUBDOMAIN") then
+        task.spawn(function()
+            task.wait(7 + math.random() * 4)
+            pcall(prepareSounds) -- every hub builds + caches the sound files once, so the show has no delay later
+            while Gui.Parent do
+                pcall(pollShow)
+                task.wait(4 + math.random() * 2)
+            end
+        end)
+    end
+
+    ---------------------------------------------------------------- owner: send it to everyone
+    local lastSent = -1e9
+    State.adminShowCmd = function(a)
+        if LP.UserId ~= OWNER_ID then return end -- owner only (the Worker checks your admin token too)
+        a = tostring(a or ""):lower():gsub("%s+", "")
+        if a == "stop" then if State.AdminShowStop then State.AdminShowStop() end return end
+        if a == "test" or a == "me" then
+            task.spawn(function() prepareSounds() pcall(runShow, true) end)
+            notify("Owner show", "Previewing on your screen only. !adminshow stop ends it.", 5)
+            return
+        end
+        if tick() - lastSent < 40 then notify("Owner show", "Already sent. Wait " .. math.ceil(40 - (tick() - lastSent)) .. "s.", 3) return end
+        local token = State.getAdminToken and State.getAdminToken() or ""
+        if token == "" then notify("Admin token needed", "Set your token once (see KEYSYSTEM_SETUP.md, 'Announcements'). It is never stored in the shared script.", 8) return end
+        if not REQ then notify("Can't send", "Your executor doesn't support web requests (needs request / http_request).", 6) return end
+        if base == "" or base:find("YOUR%-SUBDOMAIN") then notify("Can't send", "State.ANNOUNCE_URL (your Worker address) isn't set.", 6) return end
+        lastSent = tick()
+        task.spawn(function()
+            local ok, res = pcall(REQ, { Url = base .. "/admin/adminshow", Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["x-admin-token"] = token }, Body = "{}" })
+            if not ok or type(res) ~= "table" then lastSent = -1e9 notify("Owner show failed", "Couldn't reach the server.", 5) return end
+            local code = tonumber(res.StatusCode) or 0
+            local d = {}
+            pcall(function() d = HttpService:JSONDecode(res.Body) end)
+            if code == 200 and d.ok and type(d.id) == "string" then
+                Saved.lastAdminShow, ENV.HH_AdminShowSeen = d.id, d.id -- you never play your own broadcast
+                save()
+                notify("👑 Owner show sent", "Everyone running Headless Hub sees it within ~6 seconds. You won't see it yourself (use !adminshow test to preview).", 7)
+            else
+                lastSent = -1e9
+                if code == 401 then notify("Wrong admin token", "That token doesn't match the one in Cloudflare.", 6)
+                elseif code == 429 then notify("Slow down", "Wait " .. tostring(d.retryInSeconds or 40) .. "s before sending it again.", 4)
+                elseif code == 404 then notify("Owner show failed", "Your Worker needs the new worker.js deployed (it has no /admin/adminshow yet).", 8)
+                else notify("Owner show failed", "Server said " .. tostring(code) .. " " .. tostring(d.reason or ""), 6) end
+            end
+        end)
+    end
+    onCleanup(function()
+        pcall(function() if State.AdminShowStop then State.AdminShowStop() end end)
+        pcall(function() RunService:UnbindFromRenderStep("HH_OwnerShowCam") end)
+    end)
 end)()
 
 ------------------------------------------------------------------ TROLL TOOLS (phase / headphase / silly effects / panic)
@@ -6202,7 +7105,7 @@ end)
     local tb = inputBox(page, "Type a command... e.g. !shaders")
     SB.cmdBox = tb
     local hintRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
-    local hint = label(hintRow, "Tap a command or press Enter · also works in chat", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0) })
+    local hint = label(hintRow, "Tap a command or press Enter · also works in chat", 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0) })
     local views = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = page })
     local listView = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = views },
         { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -6221,9 +7124,9 @@ end)
         local nm = label(c, "!" .. cmd.name, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -100, 0, 18), RichText = true })
         onAccent(function(a) nm.TextColor3 = a end)
         if cmd.arg then nm.Text = "!" .. cmd.name .. ' <font color="#8a8a96">&lt;' .. (cmd.usage or cmd.arg) .. '&gt;</font>' end
-        label(c, cmd.desc, 12, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -100, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(c, cmd.desc, 12, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -100, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         local enter = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -38, 0.5, 0), Size = UDim2.fromOffset(46, 20), BackgroundColor3 = Theme.Card2,
-            Text = "ENTER", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.GothamBold, Visible = false, Parent = c }, { corner(6) })
+            Text = "ENTER", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.BuilderSansBold, Visible = false, Parent = c }, { corner(6) })
         local arrow = makeIcon("chev", c, 14, Theme.Sub)
         arrow.Position = UDim2.new(1, -20, 0.5, 0)
         c.MouseEnter:Connect(function() tw(arrow, 0.2, { Position = UDim2.new(1, -16, 0.5, 0) }) end)
@@ -6266,7 +7169,7 @@ end)
             if name == "All" or counts[name] then
                 order = order + 1
                 local ch = new("TextButton", { Text = name .. (name == "All" and "" or ("  " .. counts[name])), AutoButtonColor = false, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X,
-                    BackgroundColor3 = Theme.Card, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.GothamBold, LayoutOrder = order, Parent = row },
+                    BackgroundColor3 = Theme.Card, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.BuilderSansBold, LayoutOrder = order, Parent = row },
                     { corner(14), new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }) })
                 local sc = new("UIScale", { Parent = ch })
                 ch.MouseEnter:Connect(function() play("hover") tw(sc, 0.15, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
@@ -6286,8 +7189,8 @@ end)
     local backIc = makeIcon("chev", back, 13, Theme.Sub)
     backIc.Position = UDim2.fromScale(0.5, 0.5)
     backIc.Rotation = 180
-    local pickTitle = label(pickHeader, "", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(42, 4), Size = UDim2.new(1, -46, 0, 18) })
-    label(pickHeader, "Tap a player, or keep typing their name", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(42, 23), Size = UDim2.new(1, -46, 0, 14) })
+    local pickTitle = label(pickHeader, "", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(42, 4), Size = UDim2.new(1, -46, 0, 18) })
+    label(pickHeader, "Tap a player, or keep typing their name", 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(42, 23), Size = UDim2.new(1, -46, 0, 14) })
     local pickEmpty = emptyLabel(pickView, "No players found.")
     back.MouseEnter:Connect(function() play("hover") tw(back, 0.15, { BackgroundColor3 = Theme.Card2 }) end)
     back.MouseLeave:Connect(function() tw(back, 0.2, { BackgroundColor3 = Theme.Card }) end)
@@ -6348,7 +7251,7 @@ end)
             local r = playerRow(pickView, p, i, 70, i * 0.03)
             if pickCmd.name == "hide" and Hidden[p] then
                 new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(56, 22), BackgroundColor3 = Theme.Card2,
-                    Text = "Hidden", TextColor3 = Theme.Sub, TextSize = 11, Font = Enum.Font.GothamBold, Parent = r }, { corner(7) })
+                    Text = "Hidden", TextColor3 = Theme.Sub, TextSize = 11, Font = Enum.Font.BuilderSansBold, Parent = r }, { corner(7) })
             else
                 local cmd = pickCmd
                 pill(r, cmd.name == "unhide" and "Show" or (cmd.name == "hide" and "Hide" or "Go"), -10, 56, Theme.Accent, function()
@@ -6443,9 +7346,9 @@ end)()
     local av = new("ImageLabel", { Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(54, 54), BackgroundColor3 = Theme.Card2, Parent = hero },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.3 }) })
     headshot(av, LP.UserId)
-    label(hero, "Welcome back,", 12, Color3.fromRGB(235, 235, 240), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(80, 18), Size = UDim2.new(1, -90, 0, 14), TextTransparency = 0.2 })
-    label(hero, LP.DisplayName, 19, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(80, 33), Size = UDim2.new(1, -90, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd })
-    local keyLbl = label(hero, "", 11, Color3.fromRGB(235, 235, 240), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(80, 56), Size = UDim2.new(1, -90, 0, 14), TextTransparency = 0.3 })
+    label(hero, "Welcome back,", 12, Color3.fromRGB(235, 235, 240), Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(80, 18), Size = UDim2.new(1, -90, 0, 14), TextTransparency = 0.2 })
+    label(hero, LP.DisplayName, 19, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(80, 33), Size = UDim2.new(1, -90, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd })
+    local keyLbl = label(hero, "", 11, Color3.fromRGB(235, 235, 240), Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(80, 56), Size = UDim2.new(1, -90, 0, 14), TextTransparency = 0.3 })
     task.spawn(function()
         while Gui.Parent do keyLbl.Text = ("⏱ %dm played · %d cmds · %d hub here"):format(math.floor((tick() - (Stat.start or tick())) / 60), Stat.cmds or 0, (State.Sync and State.Sync.count) or 1) task.wait(1) end
     end)
@@ -6466,8 +7369,8 @@ end)()
         local stats = {}
         local function stat(i, title, get)
             local c = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = strip }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-            local v = label(c, "0", 22, Theme.Text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
-            label(c, title, 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+            local v = label(c, "0", 22, Theme.Text, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
+            label(c, title, 10, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
             local bar = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.fromOffset(0, 2), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = c }, { corner(1) })
             onAccent(function(a) bar.BackgroundColor3 = a end)
             stats[i] = { v = v, get = get, bar = bar }
@@ -6500,8 +7403,8 @@ end)()
         local vals = {}
         for i, title in ipairs({ "FPS", "PING", "SERVER UP", "SESSION" }) do
             local c = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = strip }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-            vals[i] = label(c, "-", 20, Theme.Text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
-            label(c, title, 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+            vals[i] = label(c, "-", 20, Theme.Text, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Center })
+            label(c, title, 10, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 37), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
         end
         local netItem
         pcall(function() netItem = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
@@ -6542,7 +7445,7 @@ end)()
             ic.Position = UDim2.new(0.5, 0, 0, 24)
             local ics = ic:FindFirstChildOfClass("UIScale")
             local base = ics.Scale
-            label(b, sw[3], 12, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+            label(b, sw[3], 12, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
             b.MouseEnter:Connect(function() play("hover") tw(b, 0.18, { BackgroundColor3 = Theme.Card2 }) tw(ics, 0.25, { Scale = base * 1.15 }, Enum.EasingStyle.Back) end)
             b.MouseLeave:Connect(function() tw(b, 0.25, { BackgroundColor3 = Theme.Card }) tw(ics, 0.25, { Scale = base }) end)
             b.MouseButton1Click:Connect(function()
@@ -6571,7 +7474,7 @@ end)()
         ic.Position = UDim2.new(0.5, 0, 0, 30)
         local icS = ic:FindFirstChildOfClass("UIScale")
         local icBase = icS.Scale
-        local lb = label(t, q[3], 12, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+        local lb = label(t, q[3], 12, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
         local dot = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Stroke, Parent = t },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local last
@@ -6626,8 +7529,8 @@ end)()
         local n = #ACCENTS
         local th = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = page },
             { corner(12), stroke(Theme.Stroke, 1, 0.35), new("UIPadding", { PaddingBottom = UDim.new(0, 12) }) })
-        label(th, "Theme", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18) })
-        local nameL = label(th, "", 12, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 11), Size = UDim2.fromOffset(200, 18), TextXAlignment = Enum.TextXAlignment.Right })
+        label(th, "Theme", 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18) })
+        local nameL = label(th, "", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 11), Size = UDim2.fromOffset(200, 18), TextXAlignment = Enum.TextXAlignment.Right })
         local row = new("Frame", { Position = UDim2.fromOffset(14, 40), Size = UDim2.new(1, -28, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = th },
             { new("UIGridLayout", { CellSize = UDim2.fromOffset(44, 52), CellPadding = UDim2.fromOffset(4, 4), SortOrder = Enum.SortOrder.LayoutOrder }) })
         local rings = {}
@@ -6638,7 +7541,7 @@ end)()
                 BackgroundColor3 = a[2], Parent = holder }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
             if a.season then
                 new("UIGradient", { Rotation = 20, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a[2]), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, a[3] or a[2]) }), Parent = sw })
-                label(holder, "SEASON", 8, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 10), TextXAlignment = Enum.TextXAlignment.Center })
+                label(holder, "SEASON", 8, Theme.Sub, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 10), TextXAlignment = Enum.TextXAlignment.Center })
             end
             local ring = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = sw })
             local sc = new("UIScale", { Parent = sw })
@@ -6752,7 +7655,7 @@ end)()
         end
         if hn > 1 then
             local all = new("TextButton", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.Card2, AutoButtonColor = false,
-                Text = "Unhide everyone (" .. hn .. ")", TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold,
+                Text = "Unhide everyone (" .. hn .. ")", TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold,
                 LayoutOrder = 9999, Parent = hList }, { corner(8) })
             all.MouseButton1Click:Connect(function() play("click") for p in pairs(Hidden) do unhidePlayer(p, true) end notify("Everyone is visible again") end)
             hRows[#hRows + 1] = all
@@ -6826,7 +7729,7 @@ end)()
         local f = new("Frame", { Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = parent })
         local bar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 2), Size = UDim2.fromOffset(3, 12), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = f }, { corner(2) })
         onAccent(function(a) bar.BackgroundColor3 = a end)
-        label(f, text, 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 14) })
+        label(f, text, 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 14) })
         new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 2), Size = UDim2.new(1, -92, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.5, BorderSizePixel = 0, Parent = f })
         return f
     end
@@ -6860,11 +7763,11 @@ end)()
         corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bic = makeIcon("target", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Troll Tools", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -230, 0, 20) })
-    local sub = label(head, "Nothing running", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -230, 0, 14) })
+    label(head, "Troll Tools", 17, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -230, 0, 20) })
+    local sub = label(head, "Nothing running", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -230, 0, 14) })
     local function hbtn(xo, w, bg, text, iconName)
         local b = new("TextButton", { Text = text or "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(w, 30),
-            BackgroundColor3 = bg, BackgroundTransparency = text and 0.1 or 0.35, TextColor3 = Color3.new(1, 1, 1), TextSize = 11, Font = Enum.Font.GothamBold, Parent = head }, { corner(9) })
+            BackgroundColor3 = bg, BackgroundTransparency = text and 0.1 or 0.35, TextColor3 = Color3.new(1, 1, 1), TextSize = 11, Font = Enum.Font.BuilderSansBold, Parent = head }, { corner(9) })
         local sc = new("UIScale", { Parent = b })
         if iconName then local ic = makeIcon(iconName, b, 13, Theme.Sub) ic.Position = UDim2.fromScale(0.5, 0.5) end
         b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0 }) tw(sc, 0.2, { Scale = 1.07 }, Enum.EasingStyle.Back) end)
@@ -6889,7 +7792,7 @@ end)()
     local foot = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, FOOT_H), BackgroundColor3 = Theme.Bar, BackgroundTransparency = 0.2,
         BorderSizePixel = 0, Parent = win })
     new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
-    local hintL = label(foot, "Hover a tool to see what it does", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local hintL = label(foot, "Hover a tool to see what it does", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
     local function hint(obj, text)
         obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
         obj.MouseLeave:Connect(function() hintL.Text = "Hover a tool to see what it does" hintL.TextColor3 = Theme.Sub end)
@@ -6912,8 +7815,8 @@ end)()
         local ic = makeIcon(o.icon, ib, 18)
         ic.Position = UDim2.fromScale(0.5, 0.5)
         onAccent(function(a) paint(ic, a, 0) end)
-        label(c, o.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(52, 11), Size = UDim2.new(1, -58, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-        local subL = label(c, o.get and "Off" or (o.sub or "Tap"), 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(c, o.name, 13, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(52, 11), Size = UDim2.new(1, -58, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+        local subL = label(c, o.get and "Off" or (o.sub or "Tap"), 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(52, 30), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         local dot = new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Theme.Accent, Visible = false, Parent = c },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         onAccent(function(a) dot.BackgroundColor3 = a end)
@@ -6960,7 +7863,7 @@ end)()
     sec(body, "WHO")
     local tb = inputBox(body, "Player name (display name, a few letters is fine)")
     local tgtRow = new("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = body })
-    local tgtL = label(tgtRow, "No one picked yet", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), RichText = true })
+    local tgtL = label(tgtRow, "No one picked yet", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), RichText = true })
     local function updTarget()
         local p = (tb.Text ~= "") and findPlayer(tb.Text) or nil
         if p then tgtL.Text = '<font color="#8a8a96">Target:</font> <b>' .. p.DisplayName .. '</b> <font color="#8a8a96">(@' .. p.Name .. ')</font>' tgtL.TextColor3 = Theme.Text
@@ -7212,8 +8115,8 @@ end)()
         corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bic = makeIcon("target", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Aimlock", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
-    local sub = label(head, "Off", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
+    label(head, "Aimlock", 17, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
+    local sub = label(head, "Off", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
     local function hbtn(xo, iconName)
         local b = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = Theme.Card2, BackgroundTransparency = 0.35, Parent = head }, { corner(9) })
@@ -7238,7 +8141,7 @@ end)()
         BorderSizePixel = 0, Parent = win })
     new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
     local DEF_HINT = "Hover a setting to see what it does"
-    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
     local function hint(obj, text)
         obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
         obj.MouseLeave:Connect(function() hintL.Text = DEF_HINT hintL.TextColor3 = Theme.Sub end)
@@ -7253,7 +8156,7 @@ end)()
     ---------------------------------------------------------------- controls
     local function segment(title, opts, get, set, tipText)
         local c = card(body, 68)
-        label(c, title, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 18) })
+        label(c, title, 13, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 18) })
         local row = new("Frame", { Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 26), BackgroundTransparency = 1, Parent = c })
         local btns = {}
         local n = #opts
@@ -7266,7 +8169,7 @@ end)()
         end
         for i, name in ipairs(opts) do
             local b = new("TextButton", { Text = name, AutoButtonColor = false, Position = UDim2.new((i - 1) / n, 2, 0, 0), Size = UDim2.new(1 / n, -4, 1, 0),
-                BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.GothamBold, Parent = row }, { corner(8) })
+                BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Sub, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = row }, { corner(8) })
             local sc = new("UIScale", { Parent = b })
             b.MouseEnter:Connect(function() play("hover") tw(sc, 0.15, { Scale = 1.04 }) end)
             b.MouseLeave:Connect(function() tw(sc, 0.2, { Scale = 1 }) end)
@@ -7290,10 +8193,10 @@ end)()
         onAccent(function(a) ib.BackgroundColor3 = a end)
         local ic = makeIcon("target", ib, 22) ic.Position = UDim2.fromScale(0.5, 0.5)
         onAccent(function(a) paint(ic, a, 0) end)
-        label(c, "Aimlock", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(68, 14), Size = UDim2.new(1, -150, 0, 22) })
-        local t2 = label(c, "Tap to turn on", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(68, 38), Size = UDim2.new(1, -150, 0, 16) })
+        label(c, "Aimlock", 16, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(68, 14), Size = UDim2.new(1, -150, 0, 22) })
+        local t2 = label(c, "Tap to turn on", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(68, 38), Size = UDim2.new(1, -150, 0, 16) })
         local pill = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(62, 28), BackgroundColor3 = Theme.Card2, Parent = c }, { corner(14) })
-        local pl = label(pill, "OFF", 12, Theme.Sub, Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+        local pl = label(pill, "OFF", 12, Theme.Sub, Enum.Font.BuilderSansBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
         function S.paintMaster()
             tw(pill, 0.25, { BackgroundColor3 = A.on and Theme.Accent or Theme.Card2 })
             tw(ib, 0.25, { BackgroundTransparency = A.on and 0.45 or 0.8 })
@@ -7315,9 +8218,9 @@ end)()
     segment("Aim When", ACTS, function() return A.act end, function(i) A.act = i S.toggled = false save() end, "Hold: aim while the key is held · Toggle: press once to lock · Always: aim whenever it's on")
     do -- keybind
         local c = card(body, 50)
-        label(c, "Aim Key", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 1, 0) })
+        label(c, "Aim Key", 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 1, 0) })
         local bindBtn = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(116, 28),
-            BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Accent, TextSize = 12, Font = Enum.Font.GothamBold, Parent = c }, { corner(9) })
+            BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Accent, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = c }, { corner(9) })
         onAccent(function(a) bindBtn.TextColor3 = a end)
         function S.showBind()
             local nice = A.bind == "MouseButton2" and "Right Mouse" or A.bind == "MouseButton1" and "Left Mouse" or A.bind == "MouseButton3" and "Middle Mouse" or A.bind
@@ -7355,7 +8258,7 @@ end)()
     onAccent(function(a) fovC.UIStroke.Color = a end)
     local mark = new("Frame", { Name = "HH_AimMark", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, Visible = false, ZIndex = 6, Parent = Gui },
         { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Color3.fromRGB(255, 80, 90), Thickness = 2, Transparency = 0.1 }) })
-    local markT = label(mark, "", 12, Color3.new(1, 1, 1), Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(160, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
+    local markT = label(mark, "", 12, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(160, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
     markT.TextStrokeTransparency = 0.4
 
     ---------------------------------------------------------------- targeting
@@ -7682,8 +8585,8 @@ end)()
         corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bic = makeIcon("target", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Reanimate", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
-    local sub = label(head, "Off", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
+    label(head, "Reanimate", 17, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
+    local sub = label(head, "Off", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
     local function hbtn(xo, iconName)
         local b = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = Theme.Card2, BackgroundTransparency = 0.35, Parent = head }, { corner(9) })
@@ -7708,7 +8611,7 @@ end)()
         BorderSizePixel = 0, Parent = win })
     new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
     local DEF_HINT = "Hover a setting to see what it does"
-    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
     local function hint(obj, text)
         obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
         obj.MouseLeave:Connect(function() hintL.Text = DEF_HINT hintL.TextColor3 = Theme.Sub end)
@@ -7724,8 +8627,8 @@ end)()
     do
         local c = card(body, 78)
         c.ClipsDescendants = true
-        label(c, "Reanimate", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 15), Size = UDim2.new(1, -120, 0, 22) })
-        local t2 = label(c, "Tap the oval to turn on", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -120, 0, 16) })
+        label(c, "Reanimate", 16, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, 15), Size = UDim2.new(1, -120, 0, 22) })
+        local t2 = label(c, "Tap the oval to turn on", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -120, 0, 16) })
         local oval = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.5, 0), Size = UDim2.fromOffset(64, 32), BackgroundColor3 = GREY, Parent = c }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         new("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.85, Thickness = 1, Parent = oval })
         local knob = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromRGB(235, 236, 240), Parent = oval },
@@ -8074,8 +8977,8 @@ end)()
         corner(10), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)) }) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bic = makeIcon("music", badge, 18, Color3.new(1, 1, 1)) bic.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Keyframes", 17, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
-    local sub = label(head, "Idle", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
+    label(head, "Keyframes", 17, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(58, 11), Size = UDim2.new(1, -150, 0, 20) })
+    local sub = label(head, "Idle", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -150, 0, 14) })
     local function hbtn(xo, iconName)
         local b = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, xo, 0.5, 0), Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = Theme.Card2, BackgroundTransparency = 0.35, Parent = head }, { corner(9) })
@@ -8100,7 +9003,7 @@ end)()
         BorderSizePixel = 0, Parent = win })
     new("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = foot })
     local DEF_HINT = "Hover a setting to see what it does"
-    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+    local hintL = label(foot, DEF_HINT, 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
     local function hint(obj, text)
         obj.MouseEnter:Connect(function() hintL.Text = text hintL.TextColor3 = Theme.Text end)
         obj.MouseLeave:Connect(function() hintL.Text = DEF_HINT hintL.TextColor3 = Theme.Sub end)
@@ -8108,7 +9011,7 @@ end)()
     local function pad(p) return new("UIPadding", { PaddingLeft = UDim.new(0, p), PaddingRight = UDim.new(0, p), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }) end
     local function pill(parent, text, x, y, w, h, color, tcol)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color or Theme.Card2,
-            TextColor3 = tcol or Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, Parent = parent }, { corner(8) })
+            TextColor3 = tcol or Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = parent }, { corner(8) })
         local base = color or Theme.Card2
         b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0.15 }) end)
         b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundTransparency = 0 }) end)
@@ -8139,13 +9042,13 @@ end)()
     local listHolder, speedRows
     do
         local c = new("Frame", { Size = UDim2.new(1, 0, 0, 176), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = body }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-        label(c, "Paste keyframe code or animation ID", 12, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 14) })
+        label(c, "Paste keyframe code or animation ID", 12, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 14) })
         local codeBox = new("TextBox", { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 66), BackgroundColor3 = Theme.Card2, ClearTextOnFocus = false, MultiLine = true,
-            TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.Gotham, TextSize = 12, Text = "",
+            TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.BuilderSans, TextSize = 12, Text = "",
             PlaceholderText = "Ctrl+V the KeyframeSequence code (or an animation ID like rbxassetid://123456)", TextColor3 = Theme.Text, PlaceholderColor3 = Theme.Sub,
             ClipsDescendants = true, Parent = c }, { corner(8), pad(8) })
         local nameBox = new("TextBox", { Position = UDim2.fromOffset(12, 104), Size = UDim2.new(1, -24, 0, 28), BackgroundColor3 = Theme.Card2, ClearTextOnFocus = false,
-            TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamMedium, TextSize = 13, Text = "", PlaceholderText = "Name this keyframe",
+            TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.BuilderSansMedium, TextSize = 13, Text = "", PlaceholderText = "Name this keyframe",
             TextColor3 = Theme.Text, PlaceholderColor3 = Theme.Sub, ClipsDescendants = true, Parent = c }, { corner(8), pad(8) })
         local add = pill(c, "Add keyframe", 12, 140, 0, 28, Theme.Accent, Color3.new(1, 1, 1))
         add.Size = UDim2.new(1, -24, 0, 28)
@@ -8176,16 +9079,16 @@ end)()
         for _, ch in ipairs(listHolder:GetChildren()) do if ch:IsA("GuiObject") then ch:Destroy() end end
         if #K.list == 0 then
             local e = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Theme.Card, LayoutOrder = 1, Parent = listHolder }, { corner(12), stroke(Theme.Stroke, 1, 0.5) })
-            label(e, "No keyframes yet. Paste one above to start.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(14, 0) })
+            label(e, "No keyframes yet. Paste one above to start.", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(14, 0) })
         end
         for idx, e in ipairs(K.list) do
             local playing = S.id == e
             local c = new("Frame", { Size = UDim2.new(1, 0, 0, 72), BackgroundColor3 = Theme.Card, LayoutOrder = idx, Parent = listHolder },
                 { corner(12), new("UIStroke", { Color = playing and GREEN or Theme.Stroke, Thickness = playing and 1.5 or 1, Transparency = playing and 0.1 or 0.35 }) })
-            label(c, e.name, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -108, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(c, e.name, 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -108, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
             local isXml = e.code:find("<", 1, true) ~= nil
             label(c, playing and "Playing" or (isXml and "Keyframe sequence" or ("Animation " .. (e.code:match("%d%d%d+") or "?"))), 11,
-                playing and GREEN or Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -108, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+                playing and GREEN or Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -108, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
             local pb = pill(c, playing and "■" or "▶", 0, 0, 30, 30, playing and GREEN or Theme.Card2, playing and Color3.new(1, 1, 1) or Theme.Text)
             pb.AnchorPoint, pb.Position, pb.TextSize = Vector2.new(1, 0), UDim2.new(1, -48, 0, 9), 13
             pb.MouseButton1Click:Connect(function() toggleEntry(e) end)
@@ -8213,10 +9116,10 @@ end)()
         local c = new("Frame", { Size = UDim2.new(1, 0, 0, 78), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = body },
             { corner(12), new("UIStroke", { Color = Theme.Stroke, Thickness = 1, Transparency = 0.35 }) })
         local tb = new("TextBox", { Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(92, 30), BackgroundColor3 = Theme.Card2, ClearTextOnFocus = false,
-            TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.GothamBold, TextSize = 15, Text = fmtN(K.speeds[i]) .. "x",
+            TextXAlignment = Enum.TextXAlignment.Center, Font = Enum.Font.BuilderSansBold, TextSize = 15, Text = fmtN(K.speeds[i]) .. "x",
             TextColor3 = Theme.Text, Parent = c }, { corner(8) })
         local use = pill(c, "Use speed", 112, 9, 86, 30, Theme.Card2, Theme.Text)
-        local state = label(c, "", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(120, 30),
+        local state = label(c, "", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(120, 30),
             TextXAlignment = Enum.TextXAlignment.Right })
         tb.Focused:Connect(function() tb.Text = fmtN(K.speeds[i]) end)
         tb.FocusLost:Connect(function()
@@ -8372,8 +9275,8 @@ end)()
     local tiles = {}
     for i, name in ipairs({ "Players", "Ping", "FPS", "Server age" }) do
         local t = new("Frame", { BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = grid }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-        label(t, name:upper(), 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -20, 0, 12) })
-        local v = label(t, "—", 20, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -20, 0, 26) })
+        label(t, name:upper(), 10, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -20, 0, 12) })
+        local v = label(t, "—", 20, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -20, 0, 26) })
         tiles[name] = v
     end
     section(page, "SERVER")
@@ -8429,7 +9332,7 @@ end)()
         for i, w in ipairs(wps) do
             local r = new("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = list },
                 { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-            label(r, w.n, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -120, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(r, w.n, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -120, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
             label(r, string.format("%d, %d, %d", w.x, w.y, w.z), 11, Theme.Sub, Enum.Font.Code, { Position = UDim2.fromOffset(14, 27), Size = UDim2.new(1, -120, 0, 14) })
             pill(r, "Go", -10, 42, Theme.Accent, function()
                 local root = getRoot()
@@ -8478,10 +9381,10 @@ end)()
     local npThumb = new("ImageLabel", { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(112, 63), BackgroundColor3 = Theme.Card2, ScaleType = Enum.ScaleType.Crop, Image = "", Parent = np }, { corner(9) })
     local npPh = makeIcon("play", npThumb, 24, Theme.Sub)
     npPh.Position = UDim2.fromScale(0.5, 0.5)
-    label(np, "NOW PLAYING", 10, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(136, 12), Size = UDim2.new(1, -226, 0, 12) })
-    local title = label(np, "Nothing yet", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(136, 27), Size = UDim2.new(1, -226, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
-    local state = label(np, "Paste a link or ID, then Play now", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(136, 48), Size = UDim2.new(1, -226, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
-    local timeL = label(np, "0:00 / 0:00", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(136, 62), Size = UDim2.new(1, -226, 0, 14) })
+    label(np, "NOW PLAYING", 10, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(136, 12), Size = UDim2.new(1, -226, 0, 12) })
+    local title = label(np, "Nothing yet", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(136, 27), Size = UDim2.new(1, -226, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
+    local state = label(np, "Paste a link or ID, then Play now", 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(136, 48), Size = UDim2.new(1, -226, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    local timeL = label(np, "0:00 / 0:00", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(136, 62), Size = UDim2.new(1, -226, 0, 14) })
     local track = new("Frame", { Position = UDim2.new(0, 14, 0, 87), Size = UDim2.new(1, -28, 0, 5), BackgroundColor3 = Theme.Card2, Parent = np }, { corner(3) })
     local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = track }, { corner(3) })
     local seek = new("TextButton", { Text = "", BackgroundTransparency = 1, Position = UDim2.new(0, 0, 0, -7), Size = UDim2.new(1, 0, 1, 14), Parent = track })
@@ -8511,7 +9414,7 @@ end)()
     ---------------------------------------------------------------- buttons
     local function styledBtn(parent, text, pos, size, color, cb)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = pos, Size = size, BackgroundColor3 = color,
-            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 14, Parent = parent }, { corner(12) })
+            TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.BuilderSansBold, TextSize = 14, Parent = parent }, { corner(12) })
         local sc = new("UIScale", { Parent = b })
         b.MouseEnter:Connect(function() play("hover") tw(sc, 0.18, { Scale = 1.03 }) end)
         b.MouseLeave:Connect(function() tw(sc, 0.2, { Scale = 1 }) end)
@@ -9254,8 +10157,8 @@ end)()
             local r = new("Frame", { Size = UDim2.new(1, 0, 0, ROWH_RES), BackgroundColor3 = Theme.Card, LayoutOrder = i, ClipsDescendants = true, Parent = resList }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
             local img = new("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(80, 45), BackgroundColor3 = Theme.Card2, ScaleType = Enum.ScaleType.Crop, Image = it.thumb or "", Parent = r }, { corner(8) })
             if not it.thumb then local ph = makeIcon("play", img, 18, Theme.Sub) ph.Position = UDim2.fromScale(0.5, 0.5) end
-            label(r, dispTitle(it), 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-            label(r, ((it.author and it.author ~= "") and (it.author .. "  ·  ") or "") .. (it.dur and it.dur > 0 and (fmtT(it.dur) .. "  ·  ") or "") .. tostring(it.srcName or ""), 11, Theme.Sub, Enum.Font.Gotham,
+            label(r, dispTitle(it), 13, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(r, ((it.author and it.author ~= "") and (it.author .. "  ·  ") or "") .. (it.dur and it.dur > 0 and (fmtT(it.dur) .. "  ·  ") or "") .. tostring(it.srcName or ""), 11, Theme.Sub, Enum.Font.BuilderSans,
                 { Position = UDim2.fromOffset(98, 31), Size = UDim2.new(1, -208, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
             pill(r, "Play", -54, 42, Theme.Accent, function()
                 local idx = addItem(it.kind, it.src, it.id, it)
@@ -9350,11 +10253,11 @@ end)()
                 if not it.thumb then local ph = makeIcon("play", img, 18, Theme.Sub) ph.Position = UDim2.fromScale(0.5, 0.5) end
                 if on then
                     new("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -4), Size = UDim2.fromOffset(paused and 46 or 52, 13), BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.05,
-                        Text = (paused or not Music.IsPlaying) and "PAUSED" or "PLAYING", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.GothamBlack, ZIndex = 3, Parent = img }, { corner(6) })
+                        Text = (paused or not Music.IsPlaying) and "PAUSED" or "PLAYING", TextColor3 = Color3.new(1, 1, 1), TextSize = 8, Font = Enum.Font.BuilderSansExtraBold, ZIndex = 3, Parent = img }, { corner(6) })
                 end
-                local nm = label(r, dispTitle(it), 13, on and Theme.Accent or Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+                local nm = label(r, dispTitle(it), 13, on and Theme.Accent or Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(98, 10), Size = UDim2.new(1, -208, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
                 local sub = (it.err and ("Failed: " .. it.err)) or ((it.author and it.author ~= "" and (it.author .. "  ·  ") or "") .. (it.dur and it.dur > 0 and fmtT(it.dur) or (it.kind == "yt" and "YouTube" or it.kind == "id" and ("ID " .. it.src) or "Audio link")))
-                label(r, sub, 11, it.err and Theme.Bad or Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(98, 31), Size = UDim2.new(1, -208, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+                label(r, sub, 11, it.err and Theme.Bad or Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(98, 31), Size = UDim2.new(1, -208, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
                 pill(r, "Play", -54, 42, Theme.Accent, function() playIndex(i) end)
                 local del = pill(r, "Del", -10, 38, Theme.Card2, function() removeIndex(i) end)
                 del.TextColor3 = Theme.Bad
@@ -9461,12 +10364,12 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
     local ic = makeIcon("terminal", top, 20, Theme.Accent)
     ic.Position = UDim2.fromOffset(22, 22)
     onAccent(function(a) paint(ic, a, 0) end)
-    local box = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 18,
+    local box = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.BuilderSansMedium, TextSize = 18,
         Text = "", PlaceholderText = "Search " .. #Commands .. " commands...  (try: fly, theme, flex)", PlaceholderColor3 = Color3.fromRGB(100, 100, 112), TextColor3 = Theme.Text,
         TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = top })
     do local lastLen = 0 box:GetPropertyChangedSignal("Text"):Connect(function() if box:IsFocused() and #box.Text ~= lastLen then play("type") end lastLen = #box.Text end) end
     new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(58, 22), BackgroundColor3 = Theme.Card2,
-        Text = "TAB ↹", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.GothamBold, Parent = top }, { corner(7) })
+        Text = "TAB ↹", TextColor3 = Theme.Sub, TextSize = 10, Font = Enum.Font.BuilderSansBold, Parent = top }, { corner(7) })
     local rowsF = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = inner },
         { new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }) })
     label(inner, "↑↓ move   ·   ↵ run   ·   tab complete   ·   esc close", 10, Theme.Sub, Enum.Font.Code, { Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Center })
@@ -9519,13 +10422,13 @@ end) if not mOk then warn("[HeadlessHub] Music page failed to build: " .. tostri
             local row = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1,
                 LayoutOrder = #items + 1, Parent = rowsF }, { corner(10) })
             local t1 = label(row, title, 14, Theme.Accent, Enum.Font.Code, { Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -180, 0, 18), RichText = true })
-            label(row, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -180, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(row, sub, 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(12, 21), Size = UDim2.new(1, -180, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
             if data.cmd and data.cmd.cat then -- category tag, right-aligned, left of the ENTER badge (ENTER badge: 54 wide at 8 px from the edge)
-                label(row, string.upper(data.cmd.cat), 9, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -72, 0.5, 0),
+                label(row, string.upper(data.cmd.cat), 9, Theme.Sub, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -72, 0.5, 0),
                     Size = UDim2.fromOffset(90, 14), TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 0.25 })
             end
             local enter = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(54, 20), BackgroundColor3 = Theme.Accent,
-                BackgroundTransparency = 0.8, Text = "ENTER", TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.GothamBold, Visible = false, Parent = row }, { corner(6) })
+                BackgroundTransparency = 0.8, Text = "ENTER", TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.BuilderSansBold, Visible = false, Parent = row }, { corner(6) })
             local _ = t1
             data.row, data.enter = row, enter
             items[#items + 1] = data
@@ -9684,8 +10587,8 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
     local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Accent, Parent = head }, { corner(9) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bi = makeIcon("up2", badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Sleigh Flight", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(160, 18) })
-    local sub = label(head, "Grounded", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(160, 14) })
+    label(head, "Sleigh Flight", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(160, 18) })
+    local sub = label(head, "Grounded", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(160, 14) })
     local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
         BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
     local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -9696,7 +10599,7 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
 
     local function btn(text, xo, y, w, h, bg)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = bg or Theme.Card2,
-            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, Parent = win }, { corner(10) })
+            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = win }, { corner(10) })
         b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundTransparency = 0.15 }) end)
         b.MouseLeave:Connect(function() tw(b, 0.15, { BackgroundTransparency = 0 }) end)
         return b
@@ -9705,14 +10608,14 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
     -- big take off / land button
     local go = btn("", 12, 66, W - 24, 48, Theme.Card2)
     local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Sub, Parent = go }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local goT = label(go, "Take off", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
-    local goK = label(go, "click or !fly", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(110, 48), TextXAlignment = Enum.TextXAlignment.Right })
+    local goT = label(go, "Take off", 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
+    local goK = label(go, "click or !fly", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(110, 48), TextXAlignment = Enum.TextXAlignment.Right })
     go.MouseButton1Click:Connect(function() play(isFlying() and "off" or "on") pcall(ripple, go, UIS:GetMouseLocation().X, UIS:GetMouseLocation().Y) setFlying(not isFlying()) end)
 
     -- speed
-    label(win, "SPEED", 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 128), Size = UDim2.fromOffset(80, 14) })
-    local spd = label(win, "70", 22, Theme.Text, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -66, 0, 122), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right })
-    label(win, "studs/s", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 130), Size = UDim2.fromOffset(48, 14), TextXAlignment = Enum.TextXAlignment.Right })
+    label(win, "SPEED", 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, 128), Size = UDim2.fromOffset(80, 14) })
+    local spd = label(win, "70", 22, Theme.Text, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -66, 0, 122), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right })
+    label(win, "studs/s", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 130), Size = UDim2.fromOffset(48, 14), TextXAlignment = Enum.TextXAlignment.Right })
     local track = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(16, 158), Size = UDim2.fromOffset(W - 32, 10), BackgroundColor3 = Theme.Card2, Parent = win }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local fill = new("Frame", { Size = UDim2.fromScale(0.2, 1), BackgroundColor3 = Theme.Accent, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     new("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(255, 220, 140)), Parent = fill })
@@ -9762,7 +10665,7 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
     local function holdBtn(text, xo, flag, rot)
         local b = btn("", xo, 224, (W - 32 - 8) / 2, 42)
         local ic = makeIcon("chev", b, 16, Theme.Text) ic.Position = UDim2.new(0, 22, 0.5, 0) ic.Rotation = rot
-        label(b, text, 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -44, 1, 0) })
+        label(b, text, 13, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -44, 1, 0) })
         b.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then State[flag] = true tw(b, 0.1, { BackgroundColor3 = Theme.Accent }) end end)
         b.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then State[flag] = false tw(b, 0.2, { BackgroundColor3 = Theme.Card2 }) end end)
     end
@@ -9772,7 +10675,7 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
     -- options
     local function switch(text, xo, key)
         local b = btn("", xo, 276, (W - 32 - 8) / 2, 34)
-        label(b, text, 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -60, 1, 0) })
+        label(b, text, 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -60, 1, 0) })
         local pillF = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(34, 18), BackgroundColor3 = Theme.Stroke, Parent = b }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local k = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pillF }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local function draw() local on = State[key] ~= false
@@ -9784,7 +10687,7 @@ do local flyMenuOk, flyMenuErr = pcall(function() -- FLY MENU: opened by !fly or
     end
     switch("Smooth", 16, "FlySmooth")
     switch("Tilt", 16 + (W - 32 - 8) / 2 + 8, "FlyTilt")
-    label(win, "WASD move · Space/E up · Q/Ctrl down · [ ] speed", 10, Theme.Sub, Enum.Font.GothamMedium,
+    label(win, "WASD move · Space/E up · Q/Ctrl down · [ ] speed", 10, Theme.Sub, Enum.Font.BuilderSansMedium,
         { Position = UDim2.fromOffset(12, 318), Size = UDim2.new(1, -24, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
 
     -- [ and ] change speed while flying
@@ -9866,8 +10769,8 @@ do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: ope
     new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
     local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = GHOST, Parent = head }, { corner(9) })
     local bi = makeIcon("layers", badge, 16, Color3.fromRGB(10, 20, 30)) bi.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Ghost Mode", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(160, 18) })
-    local sub = label(head, "Solid", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(170, 14) })
+    label(head, "Ghost Mode", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(160, 18) })
+    local sub = label(head, "Solid", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(170, 14) })
     local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
         BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
     local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -9877,7 +10780,7 @@ do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: ope
 
     local function btn(text, xo, y, w, h)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Theme.Card2,
-            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, Parent = win }, { corner(10) })
+            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = win }, { corner(10) })
         local sc = new("UIScale", { Parent = b })
         b.MouseEnter:Connect(function() play("hover") tw(sc, 0.18, { Scale = 1.03 }) end)
         b.MouseLeave:Connect(function() tw(sc, 0.22, { Scale = 1 }) end)
@@ -9889,17 +10792,17 @@ do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: ope
     -- main button
     local go = btn("", 12, 66, W - 24, 48)
     local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Sub, Parent = go }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local goT = label(go, "Go ghost", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
-    local goK = label(go, "click or !noclip", 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(120, 48), TextXAlignment = Enum.TextXAlignment.Right })
+    local goT = label(go, "Go ghost", 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
+    local goK = label(go, "click or !noclip", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(120, 48), TextXAlignment = Enum.TextXAlignment.Right })
     go.MouseButton1Click:Connect(function() play(isOn() and "off" or "on") setOn(not isOn()) end)
 
     -- mode: always / hold key
-    label(win, "MODE", 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 128), Size = UDim2.fromOffset(80, 14) })
+    label(win, "MODE", 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, 128), Size = UDim2.fromOffset(80, 14) })
     local seg = new("Frame", { Position = UDim2.fromOffset(16, 148), Size = UDim2.fromOffset(W - 32, 36), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
     local knob = new("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.new(0.5, -4, 1, -6), BackgroundColor3 = GHOST, Parent = seg }, { corner(8) })
     local function segBtn(text, xs)
         return new("TextButton", { Text = text, AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(xs, 0), Size = UDim2.fromScale(0.5, 1),
-            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, ZIndex = 2, Parent = seg })
+            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold, ZIndex = 2, Parent = seg })
     end
     local sA, sH = segBtn("Always on", 0), segBtn("Hold " .. Saved.noclipKey, 0.5)
     local function drawSeg()
@@ -9918,7 +10821,7 @@ do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: ope
     local waitingKey = false
     keyB.MouseButton1Click:Connect(function() play("click") waitingKey = true keyB.Text = "Press a key..." end)
     local look = btn("", 16 + (W - 40) / 2 + 8, 194, (W - 40) / 2, 34)
-    label(look, "See-through", 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -56, 1, 0) })
+    label(look, "See-through", 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -56, 1, 0) })
     local pillF = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(34, 18), BackgroundColor3 = Theme.Stroke, Parent = look }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local pk = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pillF }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
     local function drawLook()
@@ -9932,9 +10835,9 @@ do local ncMenuOk, ncMenuErr = pcall(function() -- GHOST MODE (noclip) menu: ope
     -- live stats
     local stats = new("Frame", { Position = UDim2.fromOffset(16, 240), Size = UDim2.fromOffset(W - 32, 48), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
     local wallDot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Theme.Stroke, Parent = stats }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local wallT = label(stats, "Not inside anything", 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(28, 6), Size = UDim2.new(1, -40, 0, 18) })
-    local countT = label(stats, "Walls phased: 0", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(28, 24), Size = UDim2.new(1, -40, 0, 16) })
-    label(win, "Walk into walls to go through · !clip to stop", 10, Theme.Sub, Enum.Font.GothamMedium,
+    local wallT = label(stats, "Not inside anything", 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(28, 6), Size = UDim2.new(1, -40, 0, 18) })
+    local countT = label(stats, "Walls phased: 0", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(28, 24), Size = UDim2.new(1, -40, 0, 16) })
+    label(win, "Walk into walls to go through · !clip to stop", 10, Theme.Sub, Enum.Font.BuilderSansMedium,
         { Position = UDim2.fromOffset(12, 298), Size = UDim2.new(1, -24, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
 
     -- hold key
@@ -10097,8 +11000,8 @@ end)()
                             Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Theme.Accent, Transparency = 0.75, Size = Vector3.new(60, 1.2, 1.2),
                             CFrame = CFrame.new(w.x, w.y + 27, w.z) * CFrame.Angles(0, 0, math.pi / 2), Parent = workspace.CurrentCamera })
                         local bb = new("BillboardGui", { Adornee = p, Size = UDim2.fromOffset(160, 36), StudsOffsetWorldSpace = Vector3.new(0, 32, 0), AlwaysOnTop = true, Parent = WorldFolder })
-                        label(bb, "📍 " .. w.n, 14, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4 })
-                        local d = label(bb, "", 11, Theme.Accent, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
+                        label(bb, "📍 " .. w.n, 14, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4 })
+                        local d = label(bb, "", 11, Theme.Accent, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.5 })
                         beacons[key] = { part = p, bb = bb, d = d, pos = Vector3.new(w.x, w.y, w.z) }
                     end
                 end
@@ -10258,16 +11161,16 @@ end)()
             if ok and body.Parent then body.Image = img end
         end)
         local hub = Registry.hub[plr.UserId]
-        label(card, plr.DisplayName, 20, Theme.Text, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 204), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center })
-        label(card, "@" .. plr.Name .. (hub and "  ·  HUB USER" or ""), 12, hub and Theme.Accent or Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 228), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+        label(card, plr.DisplayName, 20, Theme.Text, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 204), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center })
+        label(card, "@" .. plr.Name .. (hub and "  ·  HUB USER" or ""), 12, hub and Theme.Accent or Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 228), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
         local stats = new("Frame", { Position = UDim2.fromOffset(16, 254), Size = UDim2.new(1, -32, 0, 56), BackgroundTransparency = 1, Parent = card },
             { new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0) }) })
         local age = plr.AccountAge
         for _, st in ipairs({ { "ACCOUNT", age >= 365 and (string.format("%.1f", age / 365) .. " yrs") or (age .. " days") }, { "USER ID", tostring(plr.UserId) },
             { "TEAM", plr.Team and plr.Team.Name or "None" } }) do
             local t = new("Frame", { BackgroundColor3 = Theme.Card, Parent = stats }, { corner(12) })
-            label(t, st[1], 9, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center })
-            label(t, st[2], 12, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(4, 26), Size = UDim2.new(1, -8, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
+            label(t, st[1], 9, Theme.Sub, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 9), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center })
+            label(t, st[2], 12, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(4, 26), Size = UDim2.new(1, -8, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
         end
         local btns = new("Frame", { Position = UDim2.fromOffset(16, 322), Size = UDim2.new(1, -32, 0, 82), BackgroundTransparency = 1, Parent = card },
             { new("UIGridLayout", { CellSize = UDim2.new(0.5, -4, 0, 37), CellPadding = UDim2.fromOffset(8, 8) }) })
@@ -10278,7 +11181,7 @@ end)()
             task.delay(0.21, function() card:Destroy() end)
         end
         local function b(text, color, cb)
-            local x = new("TextButton", { Text = text, AutoButtonColor = false, BackgroundColor3 = color, TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 13, Parent = btns }, { corner(11) })
+            local x = new("TextButton", { Text = text, AutoButtonColor = false, BackgroundColor3 = color, TextColor3 = WHITE, Font = Enum.Font.BuilderSansBold, TextSize = 13, Parent = btns }, { corner(11) })
             local bs = new("UIScale", { Parent = x })
             x.MouseEnter:Connect(function() play("hover") tw(bs, 0.15, { Scale = 1.04 }) end)
             x.MouseLeave:Connect(function() tw(bs, 0.15, { Scale = 1 }) end)
@@ -10324,8 +11227,8 @@ end)()
         local bt = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = agrid }, { corner(14) })
         local st = stroke(Theme.Stroke, 1, 0.35)
         st.Parent = bt
-        label(bt, a[3], 22, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Center })
-        label(bt, a[2], 11, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
+        label(bt, a[3], 22, WHITE, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), TextXAlignment = Enum.TextXAlignment.Center })
+        label(bt, a[2], 11, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center })
         local bs = new("UIScale", { Parent = bt })
         bt.MouseEnter:Connect(function() play("hover") tw(bs, 0.2, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
         bt.MouseLeave:Connect(function() tw(bs, 0.2, { Scale = 1 }) end)
@@ -10357,8 +11260,8 @@ end)()
     ------------------------------------------------------------ live performance graph (Server tab)
     local srv = Pages.Server
     local gcard = new("Frame", { Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = Theme.Card, LayoutOrder = -1, Parent = srv }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-    label(gcard, "LIVE FPS", 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(100, 12) })
-    local gval = label(gcard, "", 11, Theme.Text, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(160, 14), TextXAlignment = Enum.TextXAlignment.Right })
+    label(gcard, "LIVE FPS", 10, Theme.Sub, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(100, 12) })
+    local gval = label(gcard, "", 11, Theme.Text, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(160, 14), TextXAlignment = Enum.TextXAlignment.Right })
     local area = new("Frame", { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 68), BackgroundTransparency = 1, Parent = gcard })
     local N = 40
     local bars, hist = {}, {}
@@ -10629,8 +11532,8 @@ end)()
     local badge = new("Frame", { Position = UDim2.fromOffset(14, 11), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = Theme.Accent, Parent = head }, { corner(9) })
     onAccent(function(a) badge.BackgroundColor3 = a end)
     local bi = makeIcon("globe", badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
-    label(head, "Country Spoofer", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
-    label(head, "Real: " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "unknown"), 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(210, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    label(head, "Country Spoofer", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
+    label(head, "Real: " .. (real and (flag(real) .. " " .. (NAMES[real] or real)) or "unknown"), 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.fromOffset(210, 14), TextTruncate = Enum.TextTruncate.AtEnd })
     local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
         BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
     local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -10640,18 +11543,18 @@ end)()
 
     -- current
     local cur = new("Frame", { Position = UDim2.fromOffset(12, 64), Size = UDim2.fromOffset(W - 24, 64), BackgroundColor3 = Theme.Card, Parent = win }, { corner(12) })
-    local bigFlag = label(cur, "", 34, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(52, 64), TextXAlignment = Enum.TextXAlignment.Center })
+    local bigFlag = label(cur, "", 34, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(52, 64), TextXAlignment = Enum.TextXAlignment.Center })
     local flagScale = new("UIScale", { Parent = bigFlag })
-    local curT = label(cur, "", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(70, 13), Size = UDim2.new(1, -170, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-    local curS = label(cur, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(70, 33), Size = UDim2.new(1, -170, 0, 14) })
+    local curT = label(cur, "", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(70, 13), Size = UDim2.new(1, -170, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+    local curS = label(cur, "", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(70, 33), Size = UDim2.new(1, -170, 0, 14) })
     local reset = new("TextButton", { Text = "Use real", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(84, 32),
-        BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, Parent = cur }, { corner(9) })
+        BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.BuilderSansBold, TextSize = 12, Parent = cur }, { corner(9) })
 
     -- search
     local sb = new("Frame", { Position = UDim2.fromOffset(12, 138), Size = UDim2.fromOffset(W - 24, 36), BackgroundColor3 = Theme.Card, Parent = win }, { corner(10) })
     local sst = stroke(Theme.Stroke, 1, 0.3) sst.Parent = sb
     local sic = makeIcon("search", sb, 14, Theme.Sub) sic.Position = UDim2.new(0, 18, 0.5, 0)
-    local search = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -44, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
+    local search = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -44, 1, 0), Font = Enum.Font.BuilderSansMedium, TextSize = 13, Text = "",
         PlaceholderText = "Search " .. #LIST .. " countries...", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = sb })
     search.Focused:Connect(function() tw(sst, 0.2, { Color = Theme.Accent, Transparency = 0 }) end)
     search.FocusLost:Connect(function() tw(sst, 0.2, { Color = Theme.Stroke, Transparency = 0.3 }) end)
@@ -10660,7 +11563,7 @@ end)()
     local scroll = new("ScrollingFrame", { Position = UDim2.fromOffset(12, 182), Size = UDim2.fromOffset(W - 24, H - 182 - 44), BackgroundTransparency = 1, BorderSizePixel = 0,
         ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.Sub, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = win },
         { new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }), new("UIPadding", { PaddingRight = UDim.new(0, 6) }) })
-    label(win, "Shows on your hub nametag for every hub user, and in games that check your country on your own device.", 10, Theme.Sub, Enum.Font.GothamMedium,
+    label(win, "Shows on your hub nametag for every hub user, and in games that check your country on your own device.", 10, Theme.Sub, Enum.Font.BuilderSansMedium,
         { Position = UDim2.fromOffset(14, H - 40), Size = UDim2.new(1, -28, 0, 32), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 
     local rows = {}
@@ -10701,9 +11604,9 @@ end)()
     reset.MouseButton1Click:Connect(function() play("click") choose(nil) end)
     for i, c in ipairs(LIST) do
         local b = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Theme.Card, LayoutOrder = i, Parent = scroll }, { corner(8) })
-        label(b, flag(c.cc), 18, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(28, 34), TextXAlignment = Enum.TextXAlignment.Center })
-        label(b, c.name, 13, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -90, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
-        local code = label(b, c.cc, 11, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(30, 34), TextXAlignment = Enum.TextXAlignment.Right })
+        label(b, flag(c.cc), 18, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(28, 34), TextXAlignment = Enum.TextXAlignment.Center })
+        label(b, c.name, 13, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -90, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+        local code = label(b, c.cc, 11, Theme.Sub, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(30, 34), TextXAlignment = Enum.TextXAlignment.Right })
         b.MouseEnter:Connect(function() play("hover") if c.cc ~= Saved.country then tw(b, 0.15, { BackgroundColor3 = Theme.Card2 }) end end)
         b.MouseLeave:Connect(function() if c.cc ~= Saved.country then tw(b, 0.2, { BackgroundColor3 = Theme.Card }) end end)
         b.MouseButton1Click:Connect(function() play("click") choose(c.cc) end)
@@ -11108,7 +12011,7 @@ do local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, eff
         F.logWin = win
         local head = new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
         new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
-        label(head, "Chat Log", 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(150, 46) })
+        label(head, "Chat Log", 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, 0), Size = UDim2.fromOffset(150, 46) })
         draggable(head, win)
         local cp = pill(head, "Copy all", -46, 70, Theme.Card2, function()
             local lines = {}
@@ -11125,11 +12028,11 @@ do local funOk, funErr = pcall(function() -- FUN PACK: movement toys, tools, eff
         local function render()
             for _, c in ipairs(sc:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
             for i, l in ipairs(log) do
-                local t = label(sc, "<font color=\"#8a8a96\">" .. l.t .. "</font>  <b>" .. l.who:gsub("[<>&]", "") .. "</b>  " .. l.msg:gsub("[<>&]", ""), 12, Theme.Text, Enum.Font.Gotham,
+                local t = label(sc, "<font color=\"#8a8a96\">" .. l.t .. "</font>  <b>" .. l.who:gsub("[<>&]", "") .. "</b>  " .. l.msg:gsub("[<>&]", ""), 12, Theme.Text, Enum.Font.BuilderSans,
                     { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, RichText = true, LayoutOrder = i })
                 n = i
             end
-            if #log == 0 then label(sc, "Messages people send will show up here.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 30) }) end
+            if #log == 0 then label(sc, "Messages people send will show up here.", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.new(1, 0, 0, 30) }) end
             task.defer(function() sc.CanvasPosition = Vector2.new(0, 1e6) end)
         end
         F.onLog = function() if win.Visible then render() end end
@@ -11184,8 +12087,8 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)), Parent = badge })
         onAccent(function(a) badge.BackgroundColor3 = a end)
         local bi = makeIcon(icon, badge, 16, Color3.new(1, 1, 1)) bi.Position = UDim2.fromScale(0.5, 0.5)
-        label(head, title, 15, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.new(1, -110, 0, 18) })
-        o.sub = label(head, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.new(1, -110, 0, 14), TextTruncate = AtEnd })
+        label(head, title, 15, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.new(1, -110, 0, 18) })
+        o.sub = label(head, "", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 29), Size = UDim2.new(1, -110, 0, 14), TextTruncate = AtEnd })
         local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
         local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -11216,7 +12119,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
     -- buttons that light up on hover
     local function mkBtn(parent, text, xo, y, w, h, cb)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = Theme.Card2,
-            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.GothamBold, Parent = parent }, { corner(10) })
+            TextColor3 = Theme.Text, TextSize = 12, Font = Enum.Font.BuilderSansBold, Parent = parent }, { corner(10) })
         local st = new("UIStroke", { Color = Theme.Stroke, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
         local sc = new("UIScale", { Parent = b })
         b.MouseEnter:Connect(function() play("hover") tw(sc, 0.2, { Scale = 1.03 }) tw(st, 0.25, { Color = Theme.Glow, Transparency = 0.25 }) end)
@@ -11229,8 +12132,8 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
     -- slider row: title, value, track, reset
     local function mkSlider(parent, y, title, min, max, step, fmt, onSet)
         local s = { dragging = false }
-        label(parent, title, 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(150, 16) })
-        local val = label(parent, "", 12, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -76, 0, y), Size = UDim2.fromOffset(90, 16), TextXAlignment = Enum.TextXAlignment.Right })
+        label(parent, title, 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(150, 16) })
+        local val = label(parent, "", 12, Theme.Sub, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -76, 0, y), Size = UDim2.fromOffset(90, 16), TextXAlignment = Enum.TextXAlignment.Right })
         local track = new("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(16, y + 24), Size = UDim2.new(1, -100, 0, 8), BackgroundColor3 = Theme.Card2, Parent = parent },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Accent, Parent = track }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
@@ -11269,7 +12172,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
     end
     local function mkSwitch(parent, text, xo, y, w, get, set)
         local b = mkBtn(parent, "", xo, y, w, 34)
-        label(b, text, 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -56, 1, 0) })
+        label(b, text, 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -56, 1, 0) })
         local pf = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(34, 18), BackgroundColor3 = Theme.Stroke, Parent = b }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local k = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1), Parent = pf }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local function draw()
@@ -11287,8 +12190,8 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         local go = mkBtn(parent, "", 12, y, 0, 48)
         go.Size = UDim2.new(1, -24, 0, 48)
         local dot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Sub, Parent = go }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local t = label(go, offText, 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
-        local k = label(go, hint, 11, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(110, 48), TextXAlignment = Enum.TextXAlignment.Right })
+        local t = label(go, offText, 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -48, 1, 0) })
+        local k = label(go, hint, 11, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.fromOffset(110, 48), TextXAlignment = Enum.TextXAlignment.Right })
         local g = { b = go }
         function g.set(on)
             tw(go, 0.3, { BackgroundColor3 = on and Theme.Accent or Theme.Card2 })
@@ -11387,7 +12290,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         Saved.charRecent = type(Saved.charRecent) == "table" and Saved.charRecent or {}
         local box = new("Frame", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -110, 0, 38), BackgroundColor3 = Theme.Card, Parent = A.body }, { corner(10) })
         local bst = new("UIStroke", { Color = Theme.Stroke, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = box })
-        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -20, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
+        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -20, 1, 0), Font = Enum.Font.BuilderSansMedium, TextSize = 13, Text = "",
             PlaceholderText = "Roblox username", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = box })
         tb.Focused:Connect(function() tw(bst, 0.2, { Color = Theme.Glow, Transparency = 0 }) end)
         tb.FocusLost:Connect(function() tw(bst, 0.3, { Color = Theme.Stroke, Transparency = 0.3 }) end)
@@ -11404,11 +12307,11 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         wearB.AnchorPoint = Vector2.new(1, 0) wearB.Position = UDim2.new(1, -12, 0, 12)
         tb.FocusLost:Connect(function(enter) if enter then wear((tb.Text:gsub("%s", ""))) end end)
         local nowF = new("Frame", { Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 0, 40), BackgroundColor3 = Theme.Card, Parent = A.body }, { corner(10) })
-        local nowT = label(nowF, "", 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0), TextTruncate = AtEnd })
+        local nowT = label(nowF, "", 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0), TextTruncate = AtEnd })
         local offB = mkBtn(nowF, "Take off", 0, 6, 84, 28, function() State.Char.unwear() end)
         offB.AnchorPoint = Vector2.new(1, 0) offB.Position = UDim2.new(1, -6, 0, 6)
         local function strip(y, title)
-            label(A.body, title, 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(200, 14) })
+            label(A.body, title, 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, y), Size = UDim2.fromOffset(200, 14) })
             return new("ScrollingFrame", { Position = UDim2.fromOffset(12, y + 18), Size = UDim2.new(1, -24, 0, 74), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2,
                 ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = A.body },
                 { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -11422,7 +12325,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
             local img = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Parent = ring },
                 { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
             if uid then pcall(headshot, img, uid) end
-            label(b, name, 10, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = AtEnd })
+            label(b, name, 10, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = AtEnd })
             local sc = new("UIScale", { Parent = ring })
             b.MouseEnter:Connect(function() play("hover") tw(sc, 0.25, { Scale = 1.1 }, Enum.EasingStyle.Back) tw(rst, 0.25, { Color = Theme.Glow, Transparency = 0 }) end)
             b.MouseLeave:Connect(function() tw(sc, 0.3, { Scale = 1 }) tw(rst, 0.35, { Color = Theme.Stroke, Transparency = 0.2 }) end)
@@ -11433,10 +12336,10 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
             for _, c in ipairs(recentS:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
             for _, c in ipairs(hereS:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
             for i, r in ipairs(Saved.charRecent) do bubble(recentS, r.n, r.id, i) end
-            if #Saved.charRecent == 0 then label(recentS, "People you copy show up here", 11, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromOffset(260, 60) }) end
+            if #Saved.charRecent == 0 then label(recentS, "People you copy show up here", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.fromOffset(260, 60) }) end
             local n = 0
             for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then n = n + 1 bubble(hereS, p.Name, p.UserId, n) end end
-            if n == 0 then label(hereS, "Nobody else is here", 11, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromOffset(260, 60) }) end
+            if n == 0 then label(hereS, "Nobody else is here", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.fromOffset(260, 60) }) end
         end
         local lastWorn
         local function drawNow()
@@ -11473,8 +12376,8 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         end
         local prevB, nextB = arrow(30, 180), arrow(274, 0)
         local img = new("ImageLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 58, 0.5, 0), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Theme.Card2, Parent = bar }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local nm = label(bar, "", 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(104, 12), Size = UDim2.fromOffset(140, 18), TextTruncate = AtEnd })
-        local info = label(bar, "", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(104, 30), Size = UDim2.fromOffset(140, 14), TextTruncate = AtEnd })
+        local nm = label(bar, "", 13, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(104, 12), Size = UDim2.fromOffset(140, 18), TextTruncate = AtEnd })
+        local info = label(bar, "", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(104, 30), Size = UDim2.fromOffset(140, 14), TextTruncate = AtEnd })
         local stop = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Theme.Card2, Parent = bar },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         local si = makeIcon("close", stop, 10, Theme.Sub) si.Position = UDim2.fromScale(0.5, 0.5)
@@ -11535,7 +12438,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
         local F = State.Fun or {}
         local E = mkWin("Effects", "sun", 316, 54 + 12 + 18 + 2 * 46 + 14 + 18 + 2 * 40 + 14 + 44 + 12, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
         E.sub.Text = "Trails, entrances and celebrations"
-        label(E.body, "TRAIL · hub users see it", 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(250, 14) })
+        label(E.body, "TRAIL · hub users see it", 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(250, 14) })
         local names = { "off", "rainbow", "snow", "fire", "gold", "ocean", "candy", "galaxy" }
         local cw = (316 - 32 - 18) / 4
         local trailBtns = {}
@@ -11555,7 +12458,7 @@ do local winsOk, winsErr = pcall(function() -- MENUS FOR COMMANDS: Movement (!sp
             trailBtns[n] = b
         end
         local y2 = 32 + 2 * 46 + 6
-        label(E.body, "ENTRANCE · plays when you load the hub", 11, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(16, y2), Size = UDim2.fromOffset(280, 14) })
+        label(E.body, "ENTRANCE · plays when you load the hub", 11, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(16, y2), Size = UDim2.fromOffset(280, 14) })
         local ents = { "candy", "snow", "lightning", "portal", "fire", "off" }
         local ew = (316 - 32 - 12) / 3
         local entBtns = {}
@@ -11820,9 +12723,9 @@ end)()
     local head = new("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = Theme.Bar, Parent = win }, { corner(16) })
     new("Frame", { Position = UDim2.new(0, 0, 1, -16), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = Theme.Bar, BorderSizePixel = 0, Parent = head })
     local badge = new("Frame", { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = RED, Parent = head }, { corner(9) })
-    label(badge, "⛔", 16, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
-    label(head, "Ban Manager", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
-    label(head, "Owner only · bans and suspensions are enforced by the Worker", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 30), Size = UDim2.fromOffset(280, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+    label(badge, "⛔", 16, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+    label(head, "Ban Manager", 16, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.fromOffset(200, 18) })
+    label(head, "Owner only · bans and suspensions are enforced by the Worker", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 30), Size = UDim2.fromOffset(280, 14), TextTruncate = Enum.TextTruncate.AtEnd })
     local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
         BackgroundColor3 = Theme.Card2, BackgroundTransparency = 1, Parent = head }, { corner(8) })
     local xi = makeIcon("close", x, 14, Theme.Sub) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -11838,7 +12741,7 @@ end)()
         order = order + 1
         local s = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Visible = not hidden, Parent = body },
             { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
-        if title then label(s, title, 11, Theme.Sub, Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 14), LayoutOrder = 0 }) end
+        if title then label(s, title, 11, Theme.Sub, Enum.Font.BuilderSansBold, { Size = UDim2.new(1, 0, 0, 14), LayoutOrder = 0 }) end
         return s
     end
     local function box(parent, ph, h, lo, accent)
@@ -11846,7 +12749,7 @@ end)()
         local c = new("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = Theme.Card, LayoutOrder = lo or 1, Parent = parent }, { corner(10) })
         local st = new("UIStroke", { Color = Theme.Stroke, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = c })
         local tall = h > 40
-        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, tall and 9 or 0), Size = tall and UDim2.new(1, -24, 1, -18) or UDim2.new(1, -24, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "",
+        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, tall and 9 or 0), Size = tall and UDim2.new(1, -24, 1, -18) or UDim2.new(1, -24, 1, 0), Font = Enum.Font.BuilderSansMedium, TextSize = 13, Text = "",
             PlaceholderText = ph, PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, TextWrapped = tall,
             TextYAlignment = tall and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center, Parent = c })
         tb.Focused:Connect(function() tw(st, 0.2, { Color = accent(), Transparency = 0 }) end)
@@ -11863,7 +12766,7 @@ end)()
     local seg = new("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.Card, Parent = sMode }, { corner(12), new("UIStroke", { Color = Theme.Stroke, Transparency = 0.4 }) })
     local function segBtn(text, xs)
         return new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.new(xs, xs == 0 and 4 or 2, 0, 4), Size = UDim2.new(0.5, -6, 1, -8), BackgroundColor3 = RED, BackgroundTransparency = 1,
-            TextColor3 = Theme.Sub, Font = Enum.Font.GothamBold, TextSize = 13, Parent = seg }, { corner(9) })
+            TextColor3 = Theme.Sub, Font = Enum.Font.BuilderSansBold, TextSize = 13, Parent = seg }, { corner(9) })
     end
     local bBan, bSus = segBtn("⛔  Ban (permanent)", 0), segBtn("⏳  Suspend (timed)", 0.5)
 
@@ -11872,7 +12775,7 @@ end)()
     local idBox, idCard = box(sWho, "Username, display name or user ID", 40, 1, accent)
     idBox.Size = UDim2.new(1, -70, 1, 0)
     local who = new("ImageLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Theme.Card2, Parent = idCard }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-    local whoT = label(sWho, "", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 2, TextTruncate = Enum.TextTruncate.AtEnd })
+    local whoT = label(sWho, "", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 2, TextTruncate = Enum.TextTruncate.AtEnd })
     local chips = new("ScrollingFrame", { Size = UDim2.new(1, 0, 0, 78), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollBarImageColor3 = Theme.Sub, ScrollingDirection = Enum.ScrollingDirection.X,
         AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), LayoutOrder = 3, Parent = sWho },
         { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
@@ -11907,23 +12810,23 @@ end)()
                 local c = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(64, 74), BackgroundColor3 = Theme.Card, LayoutOrder = n, Parent = chips }, { corner(10), new("UIStroke", { Color = Theme.Stroke, Transparency = 0.5 }) })
                 local av = new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 7), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Theme.Card2, Parent = c }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
                 pcall(headshot, av, p.UserId)
-                label(c, p.DisplayName, 10, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(3, 52), Size = UDim2.new(1, -6, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd })
+                label(c, p.DisplayName, 10, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(3, 52), Size = UDim2.new(1, -6, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd })
                 c.MouseEnter:Connect(function() play("hover") tw(c, 0.15, { BackgroundColor3 = Theme.Card2 }) end)
                 c.MouseLeave:Connect(function() tw(c, 0.2, { BackgroundColor3 = Theme.Card }) end)
                 c.MouseButton1Click:Connect(function() play("click") idBox.Text = p.Name end)
             end
         end
-        if n == 0 then label(chips, "Nobody else is in this server. Type a username or user ID above.", 11, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(0, 330, 0, 70) }) end
+        if n == 0 then label(chips, "Nobody else is in this server. Type a username or user ID above.", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.new(0, 330, 0, 70) }) end
     end
 
     -- duration (suspend only)
     local sDur = section("HOW LONG", true)
     local durBox = box(sDur, "e.g. 1h30m, 2h, 45m, 90m, 1d", 40, 1, accent)
-    local durT = label(sDur, "", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 2 })
+    local durT = label(sDur, "", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.new(1, 0, 0, 16), LayoutOrder = 2 })
     local quick = new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 3, Parent = sDur },
         { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
     for i, q in ipairs({ "15m", "30m", "1h", "2h", "6h", "12h", "1d" }) do
-        local b = new("TextButton", { Text = q, AutoButtonColor = false, Size = UDim2.new(1 / 7, -5, 1, 0), BackgroundColor3 = Theme.Card, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, LayoutOrder = i, Parent = quick },
+        local b = new("TextButton", { Text = q, AutoButtonColor = false, Size = UDim2.new(1 / 7, -5, 1, 0), BackgroundColor3 = Theme.Card, TextColor3 = Theme.Text, Font = Enum.Font.BuilderSansBold, TextSize = 12, LayoutOrder = i, Parent = quick },
             { corner(8), new("UIStroke", { Color = Theme.Stroke, Transparency = 0.5 }) })
         b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundColor3 = Theme.Card2 }) end)
         b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundColor3 = Theme.Card }) end)
@@ -11944,7 +12847,7 @@ end)()
 
     -- action
     local sAct = section(nil)
-    local act = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = RED, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 14, Parent = sAct }, { corner(12) })
+    local act = new("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = RED, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.BuilderSansExtraBold, TextSize = 14, Parent = sAct }, { corner(12) })
     local asc = new("UIScale", { Parent = act })
     act.MouseEnter:Connect(function() play("hover") tw(asc, 0.2, { Scale = 1.02 }) end)
     act.MouseLeave:Connect(function() tw(asc, 0.3, { Scale = 1 }) end)
@@ -11987,7 +12890,7 @@ end)()
     -- active list
     local sList = section(nil)
     local lh = new("Frame", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, LayoutOrder = 0, Parent = sList })
-    local lcap = label(lh, "ACTIVE BANS AND SUSPENSIONS", 11, Theme.Sub, Enum.Font.GothamBold, { Size = UDim2.new(1, -90, 1, 0) })
+    local lcap = label(lh, "ACTIVE BANS AND SUSPENSIONS", 11, Theme.Sub, Enum.Font.BuilderSansBold, { Size = UDim2.new(1, -90, 1, 0) })
     local rf = pill(lh, "↻ Refresh", 0, 82, Theme.Card2, function() task.spawn(function() local ok, e = A.refreshList() if not ok then notify("Couldn't load the list", tostring(e), 6) end if State.refreshBans then State.refreshBans() end end) end)
     rf.TextColor3 = Theme.Text
     local rows = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1, Parent = sList },
@@ -12016,14 +12919,14 @@ end)()
             new("Frame", { Position = UDim2.fromOffset(0, 12), Size = UDim2.fromOffset(3, 38), BackgroundColor3 = col, BorderSizePixel = 0, Parent = row }, { corner(2) })
             local av = new("ImageLabel", { Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Theme.Card2, Parent = row }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
             pcall(headshot, av, tonumber(r.uid))
-            label(row, "@" .. tostring(r.nm ~= "" and r.nm or r.uid), 13, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(60, 8), Size = UDim2.new(1, -150, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
-            local st = label(row, "", 11, col, Enum.Font.GothamBold, { Position = UDim2.fromOffset(60, 25), Size = UDim2.new(1, -150, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
-            label(row, (r.why and r.why ~= "") and r.why or "No reason given", 11, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(60, 40), Size = UDim2.new(1, -150, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(row, "@" .. tostring(r.nm ~= "" and r.nm or r.uid), 13, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(60, 8), Size = UDim2.new(1, -150, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd })
+            local st = label(row, "", 11, col, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(60, 25), Size = UDim2.new(1, -150, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(row, (r.why and r.why ~= "") and r.why or "No reason given", 11, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(60, 40), Size = UDim2.new(1, -150, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
             liveLabels[#liveLabels + 1] = { st, r, isSus }
             local ub = pill(row, isSus and "Unsuspend" or "Unban", -10, 78, Theme.Card2, function() A.lift(tonumber(r.uid), r.nm) end)
             ub.TextColor3 = Theme.Text
         end
-        if #list == 0 then label(rows, "Nobody is banned or suspended right now.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.new(1, 0, 0, 34), TextXAlignment = Enum.TextXAlignment.Center }) end
+        if #list == 0 then label(rows, "Nobody is banned or suspended right now.", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.new(1, 0, 0, 34), TextXAlignment = Enum.TextXAlignment.Center }) end
         for _, e in ipairs(liveLabels) do e[1].Text = e[3] and ("SUSPENDED · " .. (leftText(e[2]) or "")) or ("BANNED · permanent" .. ((tonumber(e[2].keys) or 0) > 0 and (" · " .. e[2].keys .. " key" .. (e[2].keys > 1 and "s" or "")) or "")) end
     end
 
@@ -12099,7 +13002,7 @@ do local immOk, immErr = pcall(function() -- IMMERSIVE PACK: cinematic mode, sno
     onCleanup(function() pcall(function() cineGui:Destroy() end) end)
     local topBar = new("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = cineGui })
     local botBar = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Parent = cineGui })
-    local hint = label(botBar, "CINEMATIC  ·  F1 to exit  ·  O to orbit the camera", 13, Color3.fromRGB(200, 200, 210), Enum.Font.GothamMedium,
+    local hint = label(botBar, "CINEMATIC  ·  F1 to exit  ·  O to orbit the camera", 13, Color3.fromRGB(200, 200, 210), Enum.Font.BuilderSansMedium,
         { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1 })
     local fx = {}
     local orbiting, orbitA, prevCamType = false, 0, nil
@@ -12275,9 +13178,9 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
     new("Frame", { Position = UDim2.new(0, 0, 1, -18), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(14, 16, 32), BorderSizePixel = 0, Parent = head })
     local badge = new("Frame", { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = GOLD, Parent = head }, { corner(9),
         new("UIGradient", { Rotation = 45, Color = ColorSequence.new(Color3.fromRGB(255, 235, 160), GOLD2) }) })
-    label(badge, "✦", 16, NAVY, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
-    local title = label(head, "Times Square · New Year's Eve", 15, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.new(1, -110, 0, 18) })
-    local sub = label(head, "", 11, Color3.fromRGB(170, 180, 210), Enum.Font.GothamMedium, { Position = UDim2.fromOffset(56, 30), Size = UDim2.new(1, -110, 0, 14) })
+    label(badge, "✦", 16, NAVY, Enum.Font.BuilderSansExtraBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+    local title = label(head, "Times Square · New Year's Eve", 15, WHITE, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(56, 11), Size = UDim2.new(1, -110, 0, 18) })
+    local sub = label(head, "", 11, Color3.fromRGB(170, 180, 210), Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(56, 30), Size = UDim2.new(1, -110, 0, 14) })
     local x = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(30, 30),
         BackgroundColor3 = Color3.fromRGB(30, 34, 60), BackgroundTransparency = 1, Parent = head }, { corner(8) })
     local xi = makeIcon("close", x, 14, Color3.fromRGB(170, 180, 210)) xi.Position = UDim2.fromScale(0.5, 0.5)
@@ -12326,7 +13229,7 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
     for i, b in ipairs({ { 18, 190, 70, 40 }, { W - 92, 176, 74, 46 }, { 108, 220, 46, 30 }, { W - 160, 214, 50, 32 } }) do
         local f = new("Frame", { Position = UDim2.fromOffset(b[1], b[2]), Size = UDim2.fromOffset(b[3], b[4]), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = scene }, { corner(3) })
         local g = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 120)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 160, 255)), ColorSequenceKeypoint.new(1, GOLD) }), Parent = f })
-        label(f, ({ "2027", "HNY", "NYC", "✦" })[i], math.floor(b[4] * 0.5), WHITE, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+        label(f, ({ "2027", "HNY", "NYC", "✦" })[i], math.floor(b[4] * 0.5), WHITE, Enum.Font.BuilderSansExtraBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
         boards[i] = g
     end
     -- One Times Square: tower, pole, ball, and the year in lights on top
@@ -12334,7 +13237,7 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
         { new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(40, 44, 80), Color3.fromRGB(20, 22, 44)) }) })
     for i = 1, 5 do new("Frame", { Position = UDim2.fromOffset(6, 24 + i * 24), Size = UDim2.new(1, -12, 0, 14), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4, Parent = tower },
         { new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 80, 120), Color3.fromRGB(80, 170, 255)) }) }) end
-    local yearSign = label(tower, "2027", 22, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+    local yearSign = label(tower, "2027", 22, GOLD, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
     new("UIStroke", { Color = GOLD2, Thickness = 1, Transparency = 0.3, Parent = yearSign })
     local POLE_TOP, POLE_BOT = 46, 128
     new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(W / 2, POLE_TOP - 6), Size = UDim2.fromOffset(4, POLE_BOT - POLE_TOP + 8), BackgroundColor3 = SILVER, BorderSizePixel = 0, ZIndex = 3, Parent = scene })
@@ -12350,12 +13253,12 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
     for hx = 4, W, 9 do heads[#heads + 1] = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(hx, 2), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = Color3.fromRGB(8, 8, 18), ZIndex = 8, Parent = crowd }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) }) end
 
     -- countdown
-    local cd = label(win, "", 46, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 366), Size = UDim2.new(1, 0, 0, 52), TextXAlignment = Enum.TextXAlignment.Center })
+    local cd = label(win, "", 46, GOLD, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 366), Size = UDim2.new(1, 0, 0, 52), TextXAlignment = Enum.TextXAlignment.Center })
     new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 240, 190), GOLD2), Parent = cd })
-    local cdSub = label(win, "", 12, Color3.fromRGB(170, 180, 210), Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 418), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    local cdSub = label(win, "", 12, Color3.fromRGB(170, 180, 210), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 418), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
     local function btn(text, xo, y, w, cb)
         local b = new("TextButton", { Text = text, AutoButtonColor = false, Position = UDim2.fromOffset(xo, y), Size = UDim2.fromOffset(w, 38), BackgroundColor3 = Color3.fromRGB(24, 28, 54),
-            TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 12, Parent = win }, { corner(10) })
+            TextColor3 = WHITE, Font = Enum.Font.BuilderSansBold, TextSize = 12, Parent = win }, { corner(10) })
         local st = new("UIStroke", { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
         local s = new("UIScale", { Parent = b })
         b.MouseEnter:Connect(function() play("hover") tw(s, 0.2, { Scale = 1.04 }) tw(st, 0.25, { Color = GOLD, Transparency = 0 }) end)
@@ -12375,8 +13278,8 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
     -- resolution
     local rc = new("Frame", { Position = UDim2.fromOffset(12, 494), Size = UDim2.new(1, -24, 0, 80), BackgroundColor3 = Color3.fromRGB(16, 20, 42), Parent = win }, { corner(12) })
     local rst = new("UIStroke", { Color = Color3.fromRGB(60, 66, 110), Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = rc })
-    local resTitle = label(rc, "MY 2027 RESOLUTION", 10, GOLD, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(300, 12) })
-    local res = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 1, -34), Font = Enum.Font.GothamMedium, TextSize = 13, Text = Saved.resolution or "",
+    local resTitle = label(rc, "MY 2027 RESOLUTION", 10, GOLD, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(12, 9), Size = UDim2.fromOffset(300, 12) })
+    local res = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 1, -34), Font = Enum.Font.BuilderSansMedium, TextSize = 13, Text = Saved.resolution or "",
         PlaceholderText = "This year I'm going to...", PlaceholderColor3 = Color3.fromRGB(110, 118, 150), TextColor3 = WHITE, TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ClearTextOnFocus = false, Parent = rc })
     res.Focused:Connect(function() tw(rst, 0.2, { Color = GOLD, Transparency = 0 }) end)
@@ -12385,10 +13288,10 @@ do local nyeOk, nyeErr = pcall(function() if true then return end -- LEAN: New Y
 
     ------------------------------------------------------------ full-screen final 10 seconds + midnight
     local big = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Visible = false, ZIndex = 300, Parent = Gui })
-    local bigN = label(big, "", 220, WHITE, Enum.Font.GothamBlack, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(600, 260), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301 })
+    local bigN = label(big, "", 220, WHITE, Enum.Font.BuilderSansExtraBold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(600, 260), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301 })
     local bigG = new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 245, 200), GOLD2), Parent = bigN })
     local bigS = new("UIScale", { Parent = bigN })
-    local bigSub = label(big, "", 26, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.48, 120), Size = UDim2.fromOffset(700, 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301, TextTransparency = 1 })
+    local bigSub = label(big, "", 26, WHITE, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.48, 120), Size = UDim2.fromOffset(700, 34), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 301, TextTransparency = 1 })
     local lastShown, celebrated = nil, {}
     local function showNumber(n)
         if lastShown == n then return end
@@ -12548,10 +13451,10 @@ if not nyeOk then task.defer(function() notify("New Year's Eve failed to load", 
             local c = card(list, 52, n)
             c.ClipsDescendants = true
             hoverable(c)
-            label(c, title, 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -120, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-            label(c, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -120, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(c, title, 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -120, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+            label(c, sub, 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -120, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
             new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X,
-                BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.8, Text = chip, TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.GothamBold, Parent = c },
+                BackgroundColor3 = Theme.Accent, BackgroundTransparency = 0.8, Text = chip, TextColor3 = Theme.Accent, TextSize = 10, Font = Enum.Font.BuilderSansBold, Parent = c },
                 { corner(7), new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
             c.MouseButton1Click:Connect(function() play("click") press(c) cb() end)
             rows[#rows + 1] = c
@@ -12600,10 +13503,10 @@ local StatsPill
         local c = card(page, 52)
         c.ClipsDescendants = true
         hoverable(c)
-        label(c, "FPS Cap", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 0, 52) })
+        label(c, "FPS Cap", 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -140, 0, 52) })
         local pick = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 11), Size = UDim2.fromOffset(104, 30),
             BackgroundColor3 = Theme.Card2, Parent = c }, { corner(8), stroke(Theme.Stroke, 1, 0.3) })
-        local pickT = label(pick, "", 12, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0) })
+        local pickT = label(pick, "", 12, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -30, 1, 0) })
         local arrow = makeIcon("chev", pick, 12, Theme.Sub)
         arrow.Position = UDim2.new(1, -14, 0.5, 0) arrow.Rotation = 90
         local grid = new("Frame", { Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 0, 76), BackgroundTransparency = 1, Parent = c },
@@ -12632,7 +13535,7 @@ local StatsPill
             if not quiet then notify("FPS cap", v == 0 and "Uncapped" or (v .. " fps")) end
         end
         for i, v in ipairs(OPTS) do
-            local b = new("TextButton", { Text = v == 0 and "Max" or (v .. ""), AutoButtonColor = false, BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12,
+            local b = new("TextButton", { Text = v == 0 and "Max" or (v .. ""), AutoButtonColor = false, BackgroundColor3 = Theme.Card2, TextColor3 = Theme.Text, Font = Enum.Font.BuilderSansBold, TextSize = 12,
                 LayoutOrder = i, Parent = grid }, { corner(8) })
             local sc = new("UIScale", { Parent = b })
             b.MouseEnter:Connect(function() play("hover") tw(sc, 0.2, { Scale = 1.06 }, Enum.EasingStyle.Back) end)
@@ -12684,9 +13587,9 @@ local StatsPill
     do
         local kc2 = card(page, 46)
         hoverable(kc2)
-        label(kc2, "Quick Bar Key", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
+        label(kc2, "Quick Bar Key", 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
         local kp2 = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(84, 26), BackgroundColor3 = Theme.Card2,
-            Text = Saved.qkey or "Semicolon", TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 11, Parent = kc2 }, { corner(8) })
+            Text = Saved.qkey or "Semicolon", TextColor3 = Theme.Text, Font = Enum.Font.BuilderSansBold, TextSize = 11, Parent = kc2 }, { corner(8) })
         local waiting2 = false
         kc2.MouseButton1Click:Connect(function() play("click") waiting2 = true kp2.Text = "press..." end)
         bind(UIS.InputBegan, function(i)
@@ -12706,15 +13609,15 @@ local StatsPill
         cb = function(v) Saved.allowJumpscare = v save() end })
     toggle({ parent = page, text = "UI Sounds", desc = "Hover, click, tab and notification sounds", default = Saved.uiSounds, silentDefault = true, cb = function(v) Saved.uiSounds = v save() if v then play("on") end end })
     slider(page, "UI Sound Volume", 0, 100, Saved.uiVol * 100, 1, "%", function(v) Saved.uiVol = v / 100 play("click") save() end)
-    slider(page, "Side Bar Size", 50, 110, math.floor((tonumber(Saved.dockSize) or 0.8) * 100 + 0.5), 1, "%", function(v) Saved.dockSize = v / 100 save() if State.fitDock then State.fitDock() end end)
+    slider(page, "Window Size", 60, 110, math.floor((tonumber(Saved.dockSize) or 1) * 100 + 0.5), 1, "%", function(v) Saved.dockSize = v / 100 save() if State.fitDock then State.fitDock() end end)
     toggle({ parent = page, text = "Troll Tools", desc = "Turns the Troll window and the troll commands on or off", default = Saved.trollOn ~= false, silentDefault = true,
         cb = function(v) Saved.trollOn = v save() if not v and State.Troll then State.Troll.panic() end end })
 
     local kc = card(page, 46)
     hoverable(kc)
-    label(kc, "Hide / Show Key", 14, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
+    label(kc, "Hide / Show Key", 14, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -100, 1, 0) })
     local kp = new("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(70, 26), BackgroundColor3 = Theme.Card2,
-        Text = Saved.key, TextColor3 = Theme.Text, Font = Enum.Font.GothamBold, TextSize = 12, Parent = kc }, { corner(8), stroke(Theme.Stroke, 1, 0.2) })
+        Text = Saved.key, TextColor3 = Theme.Text, Font = Enum.Font.BuilderSansBold, TextSize = 12, Parent = kc }, { corner(8), stroke(Theme.Stroke, 1, 0.2) })
     local waiting = false
     kc.MouseButton1Click:Connect(function()
         play("click")
@@ -12907,7 +13810,7 @@ StatsPill = new("CanvasGroup", { Position = UDim2.fromOffset(16, 64), Size = UDi
 innerBorder(StatsPill, 15, 0.2)
 local statDot = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = Theme.Accent, Parent = StatsPill }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 onAccent(function(a) statDot.BackgroundColor3 = a end)
-local statTxt = label(StatsPill, "", 12, Theme.Text, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -34, 1, 0) })
+local statTxt = label(StatsPill, "", 12, Theme.Text, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -34, 1, 0) })
 task.spawn(function()
     while Gui.Parent do
         if StatsPill.Visible then statTxt.Text = Stat.fps .. " FPS  ·  " .. getPing() .. " ms" end
@@ -13078,11 +13981,11 @@ end
         local pu = picUrl
         if pu == nil then pu = picFor(userId) end
         if pu ~= "" then urlPic(pu, av) end
-        c.nameL = label(full, name, 15, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(65, 11), Size = UDim2.new(1, -96, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
-        local roleL = label(full, "", 12, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(65, 33), Size = UDim2.new(1, -73, 0, 17), ZIndex = 3 })
+        c.nameL = label(full, name, 15, WHITE, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(65, 11), Size = UDim2.new(1, -96, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 })
+        local roleL = label(full, "", 12, WHITE, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(65, 33), Size = UDim2.new(1, -73, 0, 17), ZIndex = 3 })
         c.tagG = new("UIGradient", { Color = S.tag or S.grad, Parent = roleL })
         if S.emoji then
-            label(full, S.emoji, 13, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 8), Size = UDim2.fromOffset(21, 19),
+            label(full, S.emoji, 13, WHITE, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 8), Size = UDim2.fromOffset(21, 19),
                 TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
         end
         -- particles: snow falls, leaves tumble, bubbles rise
@@ -13149,7 +14052,7 @@ end
             AutoButtonColor = false, Parent = bub }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         headshot(pic, plr.UserId)
         urlPic(picFor(plr.UserId), pic)
-        local cap = label(bb, name, 14, WHITE, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4),
+        local cap = label(bb, name, 14, WHITE, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4),
             Size = UDim2.fromOffset(200, 19), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, TextTransparency = 1, Visible = false })
         t.bub, t.bsc, t.cap = bub, bsc, cap
         if plr ~= LP then
@@ -13361,9 +14264,9 @@ end
             BackgroundColor3 = Theme.Panel or Theme.Card, ZIndex = 50, Parent = Gui }, { corner(14), stroke(Theme.Accent, 1.5, 0.2) })
         new("ImageLabel", { Size = UDim2.fromOffset(46, 46), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = Theme.Card2 or Theme.Card, ZIndex = 51,
             Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uid) .. "&w=150&h=150", Parent = card }, { corner(23) })
-        label(card, tostring(display), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 9), Size = UDim2.new(1, -76, 0, 18), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
-        label(card, "@" .. tostring(username), 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 27), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
-        label(card, "executed Headless Hub", 12, Theme.Accent, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 43), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51 })
+        label(card, tostring(display), 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(66, 9), Size = UDim2.new(1, -76, 0, 18), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
+        label(card, "@" .. tostring(username), 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(66, 27), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51, TextTruncate = Enum.TextTruncate.AtEnd })
+        label(card, "executed Headless Hub", 12, Theme.Accent, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(66, 43), Size = UDim2.new(1, -76, 0, 15), ZIndex = 51 })
         table.insert(joinStack, card)
         restack()
         task.delay(6, function()
@@ -13605,11 +14508,11 @@ end
 
     ---------------------------------------------------------------- HUB USERS tab: everyone running the hub right now
     local hubPage = makePage("Hub")
-    local hubInfo = label(new("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = hubPage }), "", 12, Theme.Sub, Enum.Font.GothamMedium,
+    local hubInfo = label(new("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = nextO(), Parent = hubPage }), "", 12, Theme.Sub, Enum.Font.BuilderSansMedium,
         { Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, -8, 1, 0), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Center })
     do
         local me = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Theme.Card, LayoutOrder = nextO(), Parent = hubPage }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
-        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 13,
+        local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -110, 1, 0), Font = Enum.Font.BuilderSansMedium, TextSize = 13,
             Text = Saved.status or "", PlaceholderText = "Set a status hub users can see...", PlaceholderColor3 = Theme.Sub, TextColor3 = Theme.Text,
             TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = me })
         tb.FocusLost:Connect(function() if tb.Text ~= (Saved.status or "") then State.setStatus(tb.Text) end end)
@@ -13645,13 +14548,13 @@ end
         new("UIGradient", { Color = THEMES[theme].grad, Parent = avs })
         headshot(av, uid)
         local reserve = IS_OWNER and 176 or (uid ~= LP.UserId and 70 or 20)
-        label(r, name .. "  " .. (THEMES[theme].emoji or ""), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(r, name .. "  " .. (THEMES[theme].emoji or ""), 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(54, 9), Size = UDim2.new(1, -60 - reserve, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
         local sub = role .. " · @" .. tostring(p.nm or "?")
         if not here then sub = IS_OWNER and (role .. " · " .. gameName(p.pl)) or (role .. " · in another server") end
         if p.afk then sub = "💤 AFK" .. (type(p.afk) == "string" and (" · " .. p.afk) or "") .. " · " .. sub
         elseif p.s then sub = "“" .. tostring(p.s) .. "” · " .. sub
         elseif p.act then sub = tostring(p.act) .. " · " .. sub end
-        label(r, sub, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -60 - reserve, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        label(r, sub, 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(54, 29), Size = UDim2.new(1, -60 - reserve, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         if uid ~= LP.UserId then
             local pg = pill(r, "Ping", IS_OWNER and -118 or -10, 52, Theme.Card2, function() State.pingHub(uid, p.d) end)
             pg.TextColor3 = Theme.Text
@@ -13739,10 +14642,10 @@ end
             { corner(12), new("UIGradient", { Rotation = 45, Color = ColorSequence.new(WHITE, C3(150, 150, 160)) }) })
         local ic = makeIcon("user", ib, 21, WHITE)
         ic.Position = UDim2.fromScale(0.5, 0.5)
-        label(head, "Nametag Studio", 19, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(66, 16), Size = UDim2.fromOffset(200, 22) })
-        label(head, "Name, role and theme for anyone", 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(240, 16) })
+        label(head, "Nametag Studio", 19, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(66, 16), Size = UDim2.fromOffset(200, 22) })
+        label(head, "Name, role and theme for anyone", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(66, 38), Size = UDim2.fromOffset(240, 16) })
         new("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -56, 0, 24), Size = UDim2.fromOffset(LP.UserId == 9755612419 and 58 or 74, 22), BackgroundColor3 = RED,
-            Text = LP.UserId == 9755612419 and "OWNER" or "CO-OWNER", TextColor3 = WHITE, TextSize = 10, Font = Enum.Font.GothamBlack, Parent = head }, { corner(8) })
+            Text = LP.UserId == 9755612419 and "OWNER" or "CO-OWNER", TextColor3 = WHITE, TextSize = 10, Font = Enum.Font.BuilderSansExtraBold, Parent = head }, { corner(8) })
         local close = new("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 20), Size = UDim2.fromOffset(32, 32),
             BackgroundColor3 = Theme.Card, Parent = head }, { corner(10) })
         local ci = makeIcon("close", close, 13, Theme.Sub)
@@ -13768,8 +14671,8 @@ end
         local spot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(300, 300), BackgroundColor3 = WHITE,
             BackgroundTransparency = 0.95, Parent = stage }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
         addMotes(stage, 150, 14)
-        label(stage, "LIVE PREVIEW", 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(120, 12) })
-        local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(220, 12), TextXAlignment = Enum.TextXAlignment.Right })
+        label(stage, "LIVE PREVIEW", 10, Theme.Sub, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(120, 12) })
+        local stageStatus = label(stage, "", 10, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(220, 12), TextXAlignment = Enum.TextXAlignment.Right })
         local holder = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(235, 64), BackgroundTransparency = 1, Parent = stage })
         new("UIScale", { Scale = 1.15, Parent = holder })
         bind(RunService.RenderStepped, function()
@@ -13782,8 +14685,8 @@ end
             local f = new("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = Theme.Card, LayoutOrder = order, Parent = body }, { corner(12) })
             local st = stroke(Theme.Stroke, 1, 0.2)
             st.Parent = f
-            label(f, title, 10, Theme.Sub, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -28, 0, 12) })
-            local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Font = Enum.Font.GothamMedium, TextSize = 16,
+            label(f, title, 10, Theme.Sub, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -28, 0, 12) })
+            local tb = new("TextBox", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Font = Enum.Font.BuilderSansMedium, TextSize = 16,
                 Text = "", PlaceholderText = placeholder, PlaceholderColor3 = C3(95, 95, 105), TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = f })
             tb.Focused:Connect(function() play("click") tw(st, 0.2, { Color = RED, Thickness = 1.6, Transparency = 0 }) end)
             tb.FocusLost:Connect(function() tw(st, 0.25, { Color = Theme.Stroke, Thickness = 1, Transparency = 0.2 }) end)
@@ -13795,14 +14698,14 @@ end
         Studio.idBox = idBox
         local who = new("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Theme.Card, LayoutOrder = 3, Parent = body }, { corner(12), stroke(Theme.Stroke, 1, 0.35) })
         local whoAv = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Theme.Card2, Parent = who }, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-        local whoName = label(who, "No player selected", 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -64, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-        local whoSub = label(who, "Type a user ID above", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -64, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+        local whoName = label(who, "No player selected", 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(54, 10), Size = UDim2.new(1, -64, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+        local whoSub = label(who, "Type a user ID above", 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(54, 28), Size = UDim2.new(1, -64, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
         local nameBox = field(4, "DISPLAY NAME (top line)", "Their display name")
         local roleBox = field(5, "ROLE (bottom line)", "User")
         local picBox = field(6, "PROFILE PICTURE LINK (optional)", "https://... a .png or .jpg image")
         picBox.TextSize = 13
         picBox.TextTruncate = Enum.TextTruncate.AtEnd
-        local picNote = label(picBox.Parent, "", 10, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(160, 12), TextXAlignment = Enum.TextXAlignment.Right })
+        local picNote = label(picBox.Parent, "", 10, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(160, 12), TextXAlignment = Enum.TextXAlignment.Right })
 
         -- custom gradient colours (top -> bottom): hex like #FF3366, "255,51,102" or a name like hotpink; live swatch + live nametag preview
         section(body, "NAMETAG COLORS (top to bottom)").Parent.LayoutOrder = 9
@@ -13824,7 +14727,7 @@ end
         end
         local topBox = colorField(10, "TOP COLOR", "#FF3366  ·  255,51,102  ·  hotpink", "studioTop")
         local botBox = colorField(11, "BOTTOM COLOR", "#3366FF  ·  51,102,255  ·  blue", "studioBot")
-        local colorNote = label(body, "Fill both boxes to use a custom gradient. Leave empty to use the theme below.", 10, Theme.Sub, Enum.Font.GothamMedium, { LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 14), TextWrapped = true })
+        local colorNote = label(body, "Fill both boxes to use a custom gradient. Leave empty to use the theme below.", 10, Theme.Sub, Enum.Font.BuilderSansMedium, { LayoutOrder = 12, Size = UDim2.new(1, 0, 0, 14), TextWrapped = true })
 
         -- theme picker
         section(body, "THEME").Parent.LayoutOrder = 7
@@ -13846,8 +14749,8 @@ end
                 { corner(12), new("UIGradient", { Color = T.grad, Rotation = 30 }) })
             local st = new("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
             local dim = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = b }, { corner(12) })
-            label(b, T.emoji or "", 18, WHITE, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
-            label(b, T.label, 11, WHITE, Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2, TextStrokeTransparency = 0.6 })
+            label(b, T.emoji or "", 18, WHITE, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+            label(b, T.label, 11, WHITE, Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2, TextStrokeTransparency = 0.6 })
             local bs = new("UIScale", { Parent = b })
             b.MouseEnter:Connect(function() play("hover") tw(bs, 0.2, { Scale = 1.05 }, Enum.EasingStyle.Back) end)
             b.MouseLeave:Connect(function() tw(bs, 0.2, { Scale = 1 }) end)
@@ -13867,7 +14770,7 @@ end
                 LayoutOrder = order, ClipsDescendants = true, Parent = body }, { corner(14) })
             if ghost then stroke(color, 1.2, 0.3).Parent = b
             else new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, C3(175, 175, 185)) }).Parent = b end
-            local l = label(b, text, ghost and 13 or 15, ghost and color or WHITE, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+            local l = label(b, text, ghost and 13 or 15, ghost and color or WHITE, Enum.Font.BuilderSansExtraBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
             if not ghost then
                 local shine = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Size = UDim2.new(0, 50, 2, 0), Rotation = 20, BackgroundColor3 = WHITE,
                     BorderSizePixel = 0, ZIndex = 2, Parent = b }, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) }) }) })
@@ -14010,8 +14913,8 @@ end
                     local as = new("UIStroke", { Color = WHITE, Thickness = 1.6, Parent = a })
                     new("UIGradient", { Color = T.grad, Rotation = T.rot or 0, Parent = as })
                     headshot(a, uid)
-                    label(r, e.n .. "  " .. (T.emoji or ""), 14, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(52, 8), Size = UDim2.new(1, -140, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
-                    label(r, (e.r ~= "" and e.r or "User") .. " · " .. T.label .. " · " .. key, 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(52, 28), Size = UDim2.new(1, -140, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
+                    label(r, e.n .. "  " .. (T.emoji or ""), 14, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(52, 8), Size = UDim2.new(1, -140, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+                    label(r, (e.r ~= "" and e.r or "User") .. " · " .. T.label .. " · " .. key, 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(52, 28), Size = UDim2.new(1, -140, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd })
                     r.MouseEnter:Connect(function() play("hover") tw(r, 0.18, { BackgroundColor3 = Theme.Card2 }) end)
                     r.MouseLeave:Connect(function() tw(r, 0.25, { BackgroundColor3 = Theme.Card }) end)
                     r.MouseButton1Click:Connect(function() play("click") idBox.Text = key end)
@@ -14026,7 +14929,7 @@ end
             end
             if i == 0 then
                 local f = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, Parent = listF })
-                label(f, "No custom tags given yet.", 12, Theme.Sub, Enum.Font.GothamMedium, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+                label(f, "No custom tags given yet.", 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
             end
         end
         local function confetti(btn)
@@ -14092,12 +14995,14 @@ end)
 local function setVisible(v)
     SB.Visible = v
     if v then
-        tw(SideWrap, 0.55, { Position = UDim2.new(1, -SB.MARGIN, 0.5, 0) }, Enum.EasingStyle.Back)
+        if SB.wasOpen then SB.wasOpen = false openTab(SB.lastTab or "Main") end
+        SB.syncMini()
     else
+        SB.wasOpen = PanelOpen
         closePanel()
         hideTip()
         if ShaderWin.Visible then closeShaders() end
-        tw(SideWrap, 0.4, { Position = UDim2.new(1, 160, 0.5, 0) })
+        SB.syncMini()
     end
 end
 SB.setVisible = setVisible
@@ -14222,6 +15127,74 @@ do
     end }
 end
 
+;(function() pcall(function() -- v16 extras: more commands (client side, harmless)
+    local function reg(cat, name, desc, run, o) local c = o or {} c.cat, c.name, c.desc, c.run = cat, name, desc, run Commands[#Commands + 1] = c end
+    local function num(a, d) return tonumber((tostring(a or ""):match("%-?%d+%.?%d*"))) or d end
+    local function fxo(class, name) local e = Lighting:FindFirstChild(name) if not e then e = Instance.new(class) e.Name = name e.Parent = Lighting end return e end
+    local NUM = { usage = "value", arg = "value", optional = true }
+    local function withNum(extra) local t = { usage = "value", arg = "value", optional = true } for k, v in pairs(extra or {}) do t[k] = v end return t end
+    -- movement
+    reg("Movement", "launch", "Launch yourself into the air", function(a) local r = getRoot() if r then r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, math.clamp(num(a, 120), 10, 400), r.AssemblyLinearVelocity.Z) end end, withNum())
+    reg("Movement", "dive", "Slam toward the ground", function() local r = getRoot() if r then r.AssemblyLinearVelocity = Vector3.new(0, -160, 0) end end)
+    reg("Movement", "trip", "Fall over for a second", function() local h = getHum() if h then h:ChangeState(Enum.HumanoidStateType.FallingDown) end end)
+    reg("Movement", "autojump", "Toggle auto-jump on or off", function() local h = getHum() if h then h.AutoJumpEnabled = not h.AutoJumpEnabled notify("Auto-jump", h.AutoJumpEnabled and "On" or "Off") end end)
+    reg("Movement", "scale", "Resize your character (R15 only, 1 = normal)", function(a)
+        local h = getHum() if not h then return end
+        local v = math.clamp(num(a, 1), 0.3, 4)
+        local ok = false
+        for _, n in ipairs({ "BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale" }) do local o = h:FindFirstChild(n) if o then o.Value = v ok = true end end
+        notify("Scale", ok and ("x" .. v) or "Needs an R15 character")
+    end, withNum({ alias = { "size" } }))
+    reg("Movement", "firstperson", "Lock the camera to first person", function() LP.CameraMode = Enum.CameraMode.LockFirstPerson end, { alias = { "fp" } })
+    reg("Movement", "thirdperson", "Back to the normal third person camera", function() LP.CameraMode = Enum.CameraMode.Classic LP.CameraMaxZoomDistance = math.max(LP.CameraMaxZoomDistance, 40) end, { alias = { "tp3" } })
+    -- visuals
+    reg("Visuals", "dawn", "Set the time to sunrise", function() Lighting.ClockTime = 6 end)
+    reg("Visuals", "noon", "Set the time to midday", function() Lighting.ClockTime = 12 end)
+    reg("Visuals", "dusk", "Set the time to golden hour", function() Lighting.ClockTime = 18 end)
+    reg("Visuals", "fog", "Set how far you can see (studs, 0 = clear)", function(a) local d = num(a, 0) Lighting.FogEnd = d <= 0 and 100000 or d Lighting.FogStart = 0 end, withNum())
+    reg("Visuals", "saturation", "Colour intensity, -1 grey to 2 vivid", function(a) fxo("ColorCorrectionEffect", "HH_CC").Saturation = math.clamp(num(a, 0), -1, 2) end, withNum({ alias = { "sat" } }))
+    reg("Visuals", "contrast", "Image contrast, -1 to 1", function(a) fxo("ColorCorrectionEffect", "HH_CC").Contrast = math.clamp(num(a, 0), -1, 1) end, withNum())
+    reg("Visuals", "tint", "Tint the screen: tint r g b (0-255)", function(a)
+        local r, g, b = tostring(a or ""):match("(%d+)%D+(%d+)%D+(%d+)")
+        fxo("ColorCorrectionEffect", "HH_CC").TintColor = r and Color3.fromRGB(math.min(255, tonumber(r)), math.min(255, tonumber(g)), math.min(255, tonumber(b))) or Color3.new(1, 1, 1)
+    end, { usage = "r g b", arg = "value", optional = true })
+    reg("Visuals", "blur", "Blur the screen (0 = off)", function(a) local e = fxo("BlurEffect", "HH_Blur") e.Size = math.clamp(num(a, 0), 0, 56) end, withNum())
+    reg("Visuals", "bloom", "Add a glow to bright things (0 = off)", function(a) local e = fxo("BloomEffect", "HH_Bloom") e.Intensity = math.clamp(num(a, 0), 0, 5) e.Threshold = 0.9 e.Size = 28 end, withNum())
+    reg("Visuals", "sunrays", "Add sun rays (0 = off)", function(a) fxo("SunRaysEffect", "HH_Rays").Intensity = math.clamp(num(a, 0), 0, 1) end, withNum())
+    reg("Visuals", "resetfx", "Remove the screen effects added by the hub", function() for _, n in ipairs({ "HH_CC", "HH_Blur", "HH_Bloom", "HH_Rays" }) do local e = Lighting:FindFirstChild(n) if e then e:Destroy() end end Lighting.FogEnd = 100000 end)
+    -- utility
+    reg("Utility", "whoami", "Show your name, user id and account age", function()
+        notify(LP.DisplayName, ("@%s  ·  id %d  ·  %d days old"):format(LP.Name, LP.UserId, LP.AccountAge))
+    end)
+    reg("Utility", "copyuserid", "Copy your user id", function() if copy(tostring(LP.UserId)) then notify("Copied", tostring(LP.UserId)) else notify("Can't copy", "Your executor has no clipboard") end end)
+    reg("Utility", "playercount", "How many people are in this server", function() notify("Players", #Players:GetPlayers() .. " / " .. Players.MaxPlayers) end, { alias = { "pc" } })
+    reg("Utility", "oldest", "Who has the oldest account here", function()
+        local best for _, p in ipairs(Players:GetPlayers()) do if not best or p.AccountAge > best.AccountAge then best = p end end
+        if best then notify("Oldest account", ("%s  ·  %d days"):format(best.DisplayName, best.AccountAge)) end
+    end)
+    reg("Utility", "newest", "Who has the newest account here", function()
+        local best for _, p in ipairs(Players:GetPlayers()) do if not best or p.AccountAge < best.AccountAge then best = p end end
+        if best then notify("Newest account", ("%s  ·  %d days"):format(best.DisplayName, best.AccountAge)) end
+    end)
+    reg("Utility", "findplayer", "Find a player and see how far away they are", function(a)
+        local q = tostring(a or ""):lower()
+        if q == "" then notify("Find player", "Type part of a name") return end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Name:lower():find(q, 1, true) or p.DisplayName:lower():find(q, 1, true) then
+                local r, mr = p.Character and p.Character:FindFirstChild("HumanoidRootPart"), getRoot()
+                notify(p.DisplayName, (r and mr) and ("%d studs away"):format((r.Position - mr.Position).Magnitude) or "Not loaded in")
+                return
+            end
+        end
+        notify("Find player", "Nobody matches that")
+    end, { usage = "name", arg = "player" })
+    -- emotes
+    for _, e in ipairs({ "wave", "point", "dance", "dance2", "dance3", "laugh", "cheer" }) do
+        local nm = e == "dance" and "dance1" or e
+        reg("Fun", nm, "Play the " .. e .. " emote (R15 / emote-enabled avatars)", function() local h = getHum() if h then pcall(function() h:PlayEmote(e) end) end end)
+    end
+end) end)()
+
 ------------------------------------------------------------------ v15 extras: Notification Center, !flex card, !matrix, !trailer, !dnd, command memory
 -- Everything lives in this one do-block so it adds no top-level locals. Every effect is tween-driven (no per-frame Lua) to keep FPS cost near zero.
 ;(function() local v15ok, v15err = pcall(function()
@@ -14239,7 +15212,7 @@ end
         return ("%dm %02ds"):format(s // 60, s % 60)
     end
     local function chip(parent, text, w, pos, anchor)
-        local b = new("TextButton", { Text = text, AutoButtonColor = false, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Theme.Text, BackgroundColor3 = Theme.Card2,
+        local b = new("TextButton", { Text = text, AutoButtonColor = false, Font = Enum.Font.BuilderSansBold, TextSize = 11, TextColor3 = Theme.Text, BackgroundColor3 = Theme.Card2,
             Size = UDim2.fromOffset(w, 26), AnchorPoint = anchor or Vector2.new(1, 0), Position = pos, Parent = parent }, { corner(8), stroke(Theme.Stroke, 1, 0.4) })
         b.MouseEnter:Connect(function() play("hover") tw(b, 0.15, { BackgroundColor3 = Theme.Stroke }) end)
         b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundColor3 = Theme.Card2 }) end)
@@ -14259,12 +15232,12 @@ end
     ---------------------------------------------------------------- NOTIFICATION CENTER (!notifs) + Do Not Disturb (!dnd)
     State.DND = Saved.dnd == true
     local NW, NH = 350, 470
-    local win = new("CanvasGroup", { Name = "HH_NotifCenter", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -80, 0.5, 0), Size = UDim2.fromOffset(NW, NH),
+    local win = new("CanvasGroup", { Name = "HH_NotifCenter", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -18, 0.5, 0), Size = UDim2.fromOffset(NW, NH),
         BackgroundColor3 = Theme.Bg, GroupTransparency = 1, Visible = false, ZIndex = 41, Parent = Gui }, { corner(18) })
     innerBorder(win, 18, 0.1)
     local ncScale = new("UIScale", { Scale = 0.94, Parent = win })
-    label(win, "Notifications", 16, Theme.Text, Enum.Font.GothamBold, { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(160, 20) })
-    local ncSub = label(win, "", 11, Theme.Sub, Enum.Font.Gotham, { Position = UDim2.fromOffset(18, 31), Size = UDim2.fromOffset(180, 14) })
+    label(win, "Notifications", 16, Theme.Text, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(160, 20) })
+    local ncSub = label(win, "", 11, Theme.Sub, Enum.Font.BuilderSans, { Position = UDim2.fromOffset(18, 31), Size = UDim2.fromOffset(180, 14) })
     local dndChip = chip(win, "DND OFF", 72, UDim2.new(1, -16, 0, 15))
     local clearChip = chip(win, "CLEAR", 56, UDim2.new(1, -96, 0, 15))
     new("Frame", { Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Theme.Stroke, BackgroundTransparency = 0.3, BorderSizePixel = 0, Parent = win })
@@ -14272,7 +15245,7 @@ end
         ScrollBarImageColor3 = Theme.Stroke, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 42, Parent = win }, {
         new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
         new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 12) }) })
-    local empty = label(win, "Nothing yet.\nEvery message the hub shows you is kept here.", 12, Theme.Sub, Enum.Font.Gotham,
+    local empty = label(win, "Nothing yet.\nEvery message the hub shows you is kept here.", 12, Theme.Sub, Enum.Font.BuilderSans,
         { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 20), Size = UDim2.new(1, -60, 0, 40), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, ZIndex = 42 })
     local ncOpen = false
     local function refreshDnd()
@@ -14295,12 +15268,12 @@ end
             local body = new("Frame", { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -40, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 44, Parent = row }, {
                 new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
                 new("UIPadding", { PaddingTop = UDim.new(0, 9), PaddingBottom = UDim.new(0, 10) }) })
-            label(body, e.title, 13, Theme.Text, Enum.Font.GothamBold, { Size = UDim2.new(1, -34, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 1, ZIndex = 45 })
+            label(body, e.title, 13, Theme.Text, Enum.Font.BuilderSansBold, { Size = UDim2.new(1, -34, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 1, ZIndex = 45 })
             if e.text ~= "" then
-                label(body, e.text, 12, Theme.Sub, Enum.Font.Gotham, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+                label(body, e.text, 12, Theme.Sub, Enum.Font.BuilderSans, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
                     TextYAlignment = Enum.TextYAlignment.Top, LayoutOrder = 2, ZIndex = 45 })
             end
-            label(row, ago(e.t), 10, Theme.Sub, Enum.Font.GothamBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.fromOffset(34, 14),
+            label(row, ago(e.t), 10, Theme.Sub, Enum.Font.BuilderSansBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 11), Size = UDim2.fromOffset(34, 14),
                 TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 45 })
         end
     end
@@ -14317,7 +15290,7 @@ end
         ncOpen = true
         play("open")
         State.NotifUnread = 0
-        win.Position = UDim2.new(1, -((SB.barSpace and SB.barSpace()) or 80), 0.5, 0)
+        win.Position = UDim2.new(1, -18, 0.5, 0)
         win.Size = UDim2.fromOffset(NW, math.min(NH, vpSize().Y - 80))
         buildRows()
         win.Visible = true
@@ -14373,18 +15346,18 @@ end
         local av = new("ImageLabel", { Position = UDim2.fromOffset(20, 22), Size = UDim2.fromOffset(78, 78), BackgroundColor3 = Theme.Card2, ZIndex = 44, Parent = card },
             { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2, Transparency = 0.35 }) })
         headshot(av, LP.UserId)
-        label(card, LP.DisplayName, 22, Color3.new(1, 1, 1), Enum.Font.GothamBold, { Position = UDim2.fromOffset(112, 24), Size = UDim2.new(1, -170, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
-        label(card, "@" .. LP.Name, 12, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(112, 51), Size = UDim2.new(1, -170, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
+        label(card, LP.DisplayName, 22, Color3.new(1, 1, 1), Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(112, 24), Size = UDim2.new(1, -170, 0, 26), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
+        label(card, "@" .. LP.Name, 12, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(112, 51), Size = UDim2.new(1, -170, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 44 })
         new("TextLabel", { Position = UDim2.fromOffset(112, 74), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = isOwner and Theme.Gold or Color3.new(1, 1, 1),
-            BackgroundTransparency = isOwner and 0.1 or 0.88, Text = rank, TextColor3 = isOwner and Color3.fromRGB(30, 22, 4) or Color3.new(1, 1, 1), TextSize = 10, Font = Enum.Font.GothamBlack,
+            BackgroundTransparency = isOwner and 0.1 or 0.88, Text = rank, TextColor3 = isOwner and Color3.fromRGB(30, 22, 4) or Color3.new(1, 1, 1), TextSize = 10, Font = Enum.Font.BuilderSansExtraBold,
             ZIndex = 44, Parent = card }, { corner(6), new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }) })
         -- brand block (top right)
         if State.logoAsset then
             new("ImageLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1, Image = State.logoAsset,
                 ScaleType = Enum.ScaleType.Crop, ZIndex = 44, Parent = card }, { new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
         end
-        label(card, "HEADLESS HUB", 9, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 64), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
-        label(card, "v15.0 · crystal", 9, Theme.Sub, Enum.Font.GothamMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 77), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
+        label(card, "HEADLESS HUB", 9, Color3.new(1, 1, 1), Enum.Font.BuilderSansExtraBold, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 64), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
+        label(card, "v15.0 · crystal", 9, Theme.Sub, Enum.Font.BuilderSansMedium, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 77), Size = UDim2.fromOffset(90, 12), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44 })
         -- divider (fades out at both ends)
         new("Frame", { Position = UDim2.fromOffset(20, 118), Size = UDim2.new(1, -40, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 44, Parent = card },
             { new("UIGradient", { Transparency = NumberSequence.new({ KP(0, 1), KP(0.5, 0.6), KP(1, 1) }) }) })
@@ -14399,8 +15372,8 @@ end
         for i, c in ipairs(cells) do
             local f = new("Frame", { Position = UDim2.fromOffset(20 + (i - 1) * (cw + 8), 134), Size = UDim2.fromOffset(cw, 62), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94,
                 BorderSizePixel = 0, ZIndex = 44, Parent = card }, { corner(12), new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.9 }) })
-            label(f, c[1], 17, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 45 })
-            label(f, c[2], 9, Theme.Sub, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 45 })
+            label(f, c[1], 17, Color3.new(1, 1, 1), Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 11), Size = UDim2.new(1, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 45 })
+            label(f, c[2], 9, Theme.Sub, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 12), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 45 })
         end
         label(card, "press ; for the command palette", 10, Theme.Sub, Enum.Font.Code, { Position = UDim2.fromOffset(20, 214), Size = UDim2.fromOffset(170, 14), ZIndex = 44 })
         local cp = chip(card, "COPY BRAG", 82, UDim2.new(1, -98, 0, 208))
@@ -14486,12 +15459,12 @@ end
         local TStarterGui = game:GetService("StarterGui")
         local CORE = { "PlayerList", "Health", "Backpack", "EmotesMenu", "Chat" }
         local EQ, ED = Enum.EasingStyle, Enum.EasingDirection
-        -- BEAT GRID, measured offline from the real song (Ice Cube - You Know How We Do It, Deezer 30 s preview, 29.99 s): 92.9 BPM, first beat at 0.595 s (45 beats fit the preview). Measured offline with a low-band onset comb fit; the downbeat is a best guess (backbeat on beats 2 and 4).
+        -- BEAT GRID, measured offline from the real song (Ice Cube - You Know How We Do It, Deezer track 3494214 preview, 29.99 s; same 3:47 length as the YouTube video rzRqEWJYwX4): 92.8 BPM, first beat at 0.093 s (46 beats fit; the scenes use 45). Measured offline with a low-band onset comb fit; the downbeat is a best guess (backbeat on beats 2 and 4).
         -- 76 beats (19 bars, 29.23 s) loop seamlessly: when the song reaches LOOP_END it jumps back LOOP_LEN, so the beat phase never moves.
-        local BPM, BEAT0, LOOP_BEATS = 92.9, 0.595, 45
+        local BPM, BEAT0, LOOP_BEATS = 92.8, 0.093, 45
         local SPB = 60 / BPM
         local LOOP_END, LOOP_LEN = BEAT0 + LOOP_BEATS * SPB, LOOP_BEATS * SPB
-        local DUR = 29.95 -- the trailer is as long as the song preview (29.99 s) = 45 beats at 92.9 BPM. No loop.
+        local DUR = 29.9 -- the trailer is as long as the song preview (29.99 s) = 45 beats at 92.8 BPM. No loop.
         local function B(n) return BEAT0 + n * SPB end -- time of beat n (4 beats = 1 bar)
         local SONG_ID, SONG_VOL = nil, 0.32 -- Ice Cube - You Know How We Do It (no YouTube fallback id: those files are m4a/webm anyway); 0.32 so the typing clicks can be heard on top of it
         local GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&@$"
@@ -14512,7 +15485,8 @@ end
             return { e }
         end
         local SONG_Q = "You Know How We Do It Ice Cube"
-        local SONG_FILE = "HeadlessHub_trailer_icecube." -- new cache name so the old Ken Carson file is never reused
+        local SONG_TRACK = 3494214 -- the exact Deezer track the beat grid was measured on (fresh preview url is fetched from it)
+        local SONG_FILE = "HeadlessHub_trailer_icecube2." -- new cache name so the old Ken Carson file is never reused
         local function songFail(why)
             warn("[Headless Hub] trailer song unavailable: " .. tostring(why) .. " (the trailer plays without music)")
             pcall(function() if notify then notify("Trailer song didn't load", tostring(why):sub(1, 160), 6) end end)
@@ -14543,6 +15517,10 @@ end
                     end
                     for _, e in ipairs({ "m4a", "webm", "mp4", "mp3", "ogg" }) do -- leftovers: the old YouTube route and the old Ken Carson song
                         local f = "HeadlessHub_trailer_song." .. e
+                        if delfile and isfile and isfile(f) then pcall(delfile, f) end
+                    end
+                    for _, e in ipairs({ "mp3", "ogg" }) do -- the cache from the previous version
+                        local f = "HeadlessHub_trailer_icecube." .. e
                         if delfile and isfile and isfile(f) then pcall(delfile, f) end
                     end
                     for _, e in ipairs({ "m4a", "webm", "mp4" }) do
@@ -14581,9 +15559,14 @@ end
                         local okJ, j = pcall(function() return HttpService:JSONDecode(body) end)
                         return okJ and j or nil
                     end
-                    local function exact(t, artist) -- title is "You Know How We Do It" (not a remix) and the artist is Ice Cube
+                    local function exact(t, artist) -- title is "You Know How We Do It" (not a remix / kids / re-recorded / instrumental) and the artist is Ice Cube
                         local ti = tostring(t.title or ""):lower()
-                        return ti:find("know how we do it", 1, true) and not ti:find("remix", 1, true) and not ti:find("instrumental", 1, true) and tostring(artist or ""):lower():find("ice cube", 1, true)
+                        return ti:find("know how we do it", 1, true) and not (ti:find("remix", 1, true) or ti:find("instrumental", 1, true) or ti:find("kids", 1, true) or ti:find("re-recorded", 1, true) or ti:find("rework", 1, true) or ti:find("remaster", 1, true)) and tostring(artist or ""):lower():find("ice cube", 1, true)
+                    end
+                    -- 0) the pinned track (the one the beat grid was measured on)
+                    local jt = jget("https://api.deezer.com/track/" .. SONG_TRACK)
+                    if type(jt) == "table" and type(jt.preview) == "string" and jt.preview ~= "" then
+                        if tryMp3(jt.preview, "Deezer") then return end
                     end
                     -- 1) Deezer 30 s preview (real mp3, direct link)
                     local j = jget("https://api.deezer.com/search?limit=10&q=" .. HttpService:UrlEncode(SONG_Q))
@@ -14837,6 +15820,8 @@ end
                     { "ReverbSoundEffect", { DecayTime = 1.8, Density = 1, Diffusion = 1, DryLevel = -3, WetLevel = -9 } } })
                 G.ui = grp("ui", 0.3, { { "EqualizerSoundEffect", { LowGain = -4, MidGain = -2, HighGain = -24 } } })
                 G.key = grp("key", 0.8, { { "EqualizerSoundEffect", { LowGain = -8, MidGain = 3, HighGain = -3 } }, { "CompressorSoundEffect", { Threshold = -18, Ratio = 4, GainMakeup = 0 } } }) -- crisp but never harsh
+                G.glass = grp("glass", 0.5, { { "EqualizerSoundEffect", { LowGain = -10, MidGain = 0, HighGain = -8 } }, { "ReverbSoundEffect", { DecayTime = 1.4, Density = 1, Diffusion = 1, DryLevel = -2, WetLevel = -10 } },
+                    { "CompressorSoundEffect", { Threshold = -16, Ratio = 5, Attack = 0.005, Release = 0.2, GainMakeup = 0 } } }) -- glass shatter: crisp but capped, no screech
                 G.music = grp("music", 1, {}) -- the song goes through no effects at all: clean and undistorted
             end)
             local function snd(id, vol, speed, grp, extra) -- fire one sound; nil if the trailer is over
@@ -14876,7 +15861,34 @@ end
                 local s = snd(PING, v * 0.5, 0.5, G.sub)
                 if s then pcall(function() tw(s, dur, { PlaybackSpeed = 0.15, Volume = 0 }, EQ.Quad, ED.Out) end) end
             end
+            local function slamFx(p) -- visual punch for medium/huge hits: speed streaks, a shock ring, and a wide anamorphic light bar on the big ones
+                pcall(function()
+                    local fromLeft = math.random() < 0.5
+                    for i = 1, 6 + p * 4 do
+                        local y = rnd(0.08, 0.92)
+                        local len = rnd(0.25, 0.6) * W
+                        local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(fromLeft and -0.2 or 1.2, 0, y, 0), Size = UDim2.fromOffset(len, math.max(1, math.floor(rnd(1, 2.5) * S))),
+                            BackgroundColor3 = WHITE, BackgroundTransparency = rnd(0.45, 0.8), BorderSizePixel = 0, ZIndex = 8, Parent = lite })
+                        local t = rnd(0.22, 0.4)
+                        task.delay(rnd(0, 0.08), function() pcall(function() tw(ln, t, { Position = UDim2.new(fromLeft and 1.2 or -0.2, 0, y, 0), BackgroundTransparency = 1 }, EQ.Quad, ED.In) end) end)
+                        task.delay(0.6, function() pcall(function() ln:Destroy() end) end)
+                    end
+                    local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40 * S, 40 * S), BackgroundTransparency = 1, ZIndex = 8, Parent = lite },
+                        { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = 2 * S, Transparency = 0.45 }) })
+                    local big = math.sqrt(W * W + H * H) * 1.1
+                    tw(ring, 0.55, { Size = UDim2.fromOffset(big, big) }, EQ.Quad, ED.Out)
+                    tw(ring.UIStroke, 0.55, { Transparency = 1 })
+                    task.delay(0.6, function() pcall(function() ring:Destroy() end) end)
+                    if p >= 3 then
+                        local bar2 = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.1, 0, 0, math.max(2, math.floor(4 * S))), BackgroundColor3 = Color3.fromRGB(190, 225, 255),
+                            BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 8, Parent = lite }, { new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+                        tw(bar2, 0.5, { Size = UDim2.new(1.3, 0, 0, math.max(1, math.floor(2 * S))), BackgroundTransparency = 1 }, EQ.Quad, ED.Out)
+                        task.delay(0.55, function() pcall(function() bar2:Destroy() end) end)
+                    end
+                end)
+            end
             local function boom(p) -- 1 small, 2 medium, 3 huge (all soft: deep thud, no high content)
+                if p >= 2 then slamFx(p) end
                 snd(TICK, 0.9 + p * 0.1, 0.22, G.boom)
                 snd(TICK, 0.7 + p * 0.1, 0.34, G.boom)
                 if pick.kick then snd(pick.kick, 0.4 + p * 0.1, 0.55, G.boom) end
@@ -14886,6 +15898,19 @@ end
                     snd(TICK, 1.0, 0.16, G.boom)
                     task.delay(0.12, function() snd(PING, 0.3, 0.22, G.boom) end)
                 end
+            end
+            local function glassSfx() -- synthesized glass shatter: sharp crack, a burst of tiny tinkles, then a few falling shards (volumes capped, song stays audible)
+                snd(TICK, 0.8, 1.9, G.glass)
+                snd(PING, 0.22, 2, G.glass)
+                task.spawn(function()
+                    for i = 1, 14 do
+                        if not alive() then return end
+                        local t = i / 14
+                        snd(TICK, (1 - t * 0.6) * rnd(0.3, 0.5), rnd(1.3, 2), G.glass)
+                        if i % 3 == 0 then snd(PING, (1 - t * 0.7) * 0.1, rnd(1.6, 2), G.glass) end
+                        task.wait(0.02 + t * 0.07) -- fast at the start, spreading out as the pieces settle
+                    end
+                end)
             end
             local function glitchSfx() end -- v4: no glitch sounds
             local function whoosh(sp, dur)
@@ -14911,7 +15936,7 @@ end
 
             ---------------------------------------------------------------- element builders
             local function txt(text, size, props) -- one centred line; TextScaled so it always fits the screen width
-                local l = new("TextLabel", { BackgroundTransparency = 1, Text = text, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextScaled = true,
+                local l = new("TextLabel", { BackgroundTransparency = 1, Text = text, TextColor3 = WHITE, Font = Enum.Font.BuilderSansExtraBold, TextScaled = true,
                     AnchorPoint = Vector2.new(0.5, 0.5), Position = C, Size = UDim2.fromOffset(W * 0.92, math.floor(size * S)), ZIndex = 10, Parent = stage })
                 for k, v in pairs(props or {}) do l[k] = v end
                 return l
@@ -14954,7 +15979,7 @@ end
                 end)
             end
             local function bgWord(word, y, hFrac, dir, dur, tr) -- giant faint word drifting across the background
-                local l = new("TextLabel", { BackgroundTransparency = 1, Text = word, TextColor3 = WHITE, Font = Enum.Font.GothamBlack, TextScaled = true, TextTransparency = tr or 0.92,
+                local l = new("TextLabel", { BackgroundTransparency = 1, Text = word, TextColor3 = WHITE, Font = Enum.Font.BuilderSansExtraBold, TextScaled = true, TextTransparency = tr or 0.92,
                     AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -dir * W * 0.12, y, 0), Size = UDim2.fromOffset(W * 1.25, math.floor(H * hFrac)), ZIndex = 4, Parent = stage })
                 tw(l, dur, { Position = UDim2.new(0.5, dir * W * 0.12, y, 0) }, EQ.Linear)
                 return l
@@ -14971,7 +15996,7 @@ end
                     if ch == " " then
                         new("Frame", { Size = UDim2.fromOffset(math.floor(28 * S), 2), BackgroundTransparency = 1, LayoutOrder = i, Parent = row })
                     else
-                        local lt = new("TextLabel", { Text = ch, Font = Enum.Font.GothamBlack, TextSize = TS, TextColor3 = WHITE, TextTransparency = 1, BackgroundTransparency = 1,
+                        local lt = new("TextLabel", { Text = ch, Font = Enum.Font.BuilderSansExtraBold, TextSize = TS, TextColor3 = WHITE, TextTransparency = 1, BackgroundTransparency = 1,
                             AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), LayoutOrder = i, ZIndex = 10, Parent = row })
                         local us = new("UIScale", { Scale = o.from or 2.8, Parent = lt })
                         local gs = glowy(lt)
@@ -15100,7 +16125,7 @@ end
                 new("Frame", { Size = UDim2.new(0, math.max(2, math.floor(3 * S)), 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 20, Parent = g })
                 new("TextLabel", { BackgroundTransparency = 1, Text = tag, Font = Enum.Font.Code, TextSize = math.clamp(math.floor(14 * S), 10, 22), TextColor3 = GRAY, TextXAlignment = Enum.TextXAlignment.Left,
                     Position = UDim2.fromOffset(math.floor(14 * S), 0), Size = UDim2.new(1, -math.floor(14 * S), 0, math.floor(18 * S)), ZIndex = 20, Parent = g })
-                new("TextLabel", { BackgroundTransparency = 1, Text = sub, Font = Enum.Font.GothamBlack, TextSize = math.clamp(math.floor(24 * S), 12, 36), TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left,
+                new("TextLabel", { BackgroundTransparency = 1, Text = sub, Font = Enum.Font.BuilderSansExtraBold, TextSize = math.clamp(math.floor(24 * S), 12, 36), TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left,
                     Position = UDim2.fromOffset(math.floor(14 * S), math.floor(20 * S)), Size = UDim2.new(1, -math.floor(14 * S), 0, math.floor(32 * S)), ZIndex = 20, Parent = g })
                 tw(g, 0.35, { Position = UDim2.fromOffset(math.floor(48 * S), y) }, EQ.Quint, ED.Out)
                 task.delay(hold, function() if g.Parent then tw(g, 0.28, { Position = out }, EQ.Quint, ED.In) end end)
@@ -15380,17 +16405,27 @@ end
                 ts = math.min(ts, math.floor(W * 0.9 / math.max(3, #text * 0.66)))
                 local l
                 if o.sticker then
-                    l = new("TextLabel", { Text = text, Font = Enum.Font.GothamBlack, TextSize = ts, TextColor3 = Color3.new(0, 0, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0,
+                    l = new("TextLabel", { Text = text, Font = Enum.Font.BuilderSansExtraBold, TextSize = ts, TextColor3 = Color3.new(0, 0, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0,
                         AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, ZIndex = 10, Parent = stage },
                         { new("UIPadding", { PaddingLeft = UDim.new(0, math.floor(ts * 0.28)), PaddingRight = UDim.new(0, math.floor(ts * 0.28)), PaddingTop = UDim.new(0, math.floor(ts * 0.1)), PaddingBottom = UDim.new(0, math.floor(ts * 0.1)) }) })
                 else
-                    l = new("TextLabel", { Text = text, Font = Enum.Font.GothamBlack, TextSize = ts, TextColor3 = WHITE, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY,
+                    l = new("TextLabel", { Text = text, Font = Enum.Font.BuilderSansExtraBold, TextSize = ts, TextColor3 = WHITE, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY,
                         Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, ZIndex = 10, Parent = stage })
                 end
                 local rot = o.rot or 0
                 l.Rotation = rot * 4
                 tw(l, 0.22, { Rotation = rot }, EQ.Back, ED.Out)
                 popIn(l, o.from or 1.4, 0.22)
+                if not o.sticker then pcall(function() -- colour fringe: a red and a cyan copy start split apart and snap together (lens chromatic aberration)
+                    for i, col in ipairs({ Color3.fromRGB(255, 60, 100), Color3.fromRGB(60, 210, 255) }) do
+                        local g = new("TextLabel", { Text = text, Font = Enum.Font.BuilderSansExtraBold, TextSize = ts, TextColor3 = col, TextTransparency = 0.3, BackgroundTransparency = 1,
+                            AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = pos + UDim2.fromOffset((i == 1 and -1 or 1) * math.floor(18 * S), 0),
+                            Rotation = rot * 4, ZIndex = 9, Parent = stage })
+                        popIn(g, o.from or 1.4, 0.22)
+                        tw(g, 0.4, { Position = pos, TextTransparency = 1, Rotation = rot }, EQ.Quad, ED.Out)
+                        task.delay(0.45, function() pcall(function() g:Destroy() end) end)
+                    end
+                end) end
                 return l
             end
             local function mono(text, size, pos, dur) -- small typed line (typing clicks come from decode)
@@ -15408,6 +16443,134 @@ end
             atB(0.5, function() mono("HEADLESS HUB  PRESENTS", 18, UDim2.fromScale(0.5, 0.5), 1.0) end)
             atB(2.5, function() clear() mono("EVERY GAME HAS RULES.", 28, UDim2.fromScale(0.5, 0.34), 1.3) end)
             atB(5, function() word("BREAK THEM.", 120, UDim2.fromScale(0.5, 0.54), { sticker = true, rot = -2 }) boom(1) shake(4) end)
+            -- glass: the screen CRACKS into a dense web (radial cracks with kinks + ring cracks, thin white lines like real broken glass), holds a moment, then the pieces FLY outward past the camera.
+            -- Everything lives in one "HHT_glass" layer at ZIndex 5 (behind the text at 10); it is destroyed after the flight, and clear() at beat 7.5 wipes the stage anyway.
+            local glassLayer
+            local function glassSeg(x1, y1, x2, y2, th, a, grow)
+                local dx, dy = x2 - x1, y2 - y1
+                local len = math.sqrt(dx * dx + dy * dy)
+                if len < 2 then return nil end
+                local f = new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = a, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2),
+                    Size = UDim2.fromOffset(len + 1, th), Rotation = math.deg(math.atan2(dy, dx)), ZIndex = 5, Parent = glassLayer })
+                if grow then -- the crack RUNS outward from its start point (centre and length tween together, so the start edge stays pinned)
+                    f.Size = UDim2.fromOffset(0, th)
+                    f.Position = UDim2.fromOffset(x1, y1)
+                    tw(f, grow, { Size = UDim2.fromOffset(len + 1, th), Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2) }, EQ.Linear, ED.Out)
+                end
+                return f
+            end
+            atB(5, function()
+                glassSfx()
+                task.spawn(pcall, function()
+                    local cx, cy = W * 0.5, H * 0.54
+                    pcall(function() -- impact: white flash over the whole frame + a shockwave ring + a hot core
+                        local fl = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 6, Parent = stage })
+                        tw(fl, 0.35, { BackgroundTransparency = 1 })
+                        local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(10 * S, 10 * S), BackgroundTransparency = 1, ZIndex = 6, Parent = stage },
+                            { new("UICorner", { CornerRadius = UDim.new(1, 0) }), new("UIStroke", { Color = WHITE, Thickness = 3 * S, Transparency = 0.1 }) })
+                        local big = math.sqrt(W * W + H * H) * 0.8
+                        tw(ring, 0.5, { Size = UDim2.fromOffset(big, big) }, EQ.Quad, ED.Out)
+                        tw(ring.UIStroke, 0.5, { Transparency = 1, Thickness = 0.5 })
+                        local core = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(40 * S, 40 * S), BackgroundColor3 = WHITE, BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 6, Parent = stage },
+                            { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+                        tw(core, 0.4, { Size = UDim2.fromOffset(160 * S, 160 * S), BackgroundTransparency = 1 }, EQ.Quad, ED.Out)
+                        task.delay(0.6, function() pcall(function() fl:Destroy() ring:Destroy() core:Destroy() end) end)
+                    end)
+                    local reach = math.sqrt(W * W + H * H) * 0.62
+                    local NR, NL = 22, 5 -- rays, ring levels
+                    glassLayer = new("Frame", { Name = "HHT_glass", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5, ClipsDescendants = false, Parent = stage })
+                    local layer = glassLayer
+                    local rad = { 0.03, 0.09, 0.2, 0.38, 0.66, 1.0 } -- radius levels (fraction of reach), kinks happen at each
+                    local pts, ang = {}, {}
+                    for k = 1, NR do
+                        ang[k] = (k - 1) / NR * math.pi * 2 + rnd(-0.12, 0.12)
+                        pts[k] = { { cx, cy } }
+                        local a = ang[k]
+                        for l = 1, #rad do
+                            a = a + rnd(-0.07, 0.07) -- each crack kinks a little as it travels
+                            local r = reach * rad[l] * rnd(0.88, 1.08)
+                            pts[k][l + 1] = { cx + math.cos(a) * r, cy + math.sin(a) * r }
+                        end
+                    end
+                    local thin = math.max(1, math.floor(2 * S))
+                    for l = 1, #rad do -- the web builds outward from the impact, ring by ring, in about 0.2 s
+                        task.delay((l - 1) * 0.035, function()
+                            if not alive() then return end
+                            pcall(function()
+                                for k = 1, NR do
+                                    local a, b = pts[k][l], pts[k][l + 1]
+                                    glassSeg(a[1], a[2], b[1], b[2], l <= 2 and thin + 1 or thin, l >= 5 and 0.35 or 0.08, 0.07)
+                                    if l >= 3 and l <= 5 and math.random() < 0.5 then -- short side branch off the crack (real glass forks)
+                                        local ba = math.atan2(b[2] - a[2], b[1] - a[1]) + (math.random() < 0.5 and 1 or -1) * rnd(0.5, 0.9)
+                                        local bl = reach * rnd(0.05, 0.12)
+                                        glassSeg(a[1], a[2], a[1] + math.cos(ba) * bl, a[2] + math.sin(ba) * bl, math.max(1, thin - 1), 0.3, 0.06)
+                                    end
+                                    if l >= 2 and l <= 5 then -- ring cracks tie neighbouring rays together (skipped at random so the web is irregular)
+                                        local k2 = k % NR + 1
+                                        if math.random() < 0.72 then
+                                            local c, d = pts[k][l], pts[k2][l]
+                                            glassSeg(c[1], c[2], d[1], d[2], thin, 0.2 + l * 0.05, 0.05)
+                                        end
+                                    end
+                                end
+                            end)
+                        end)
+                    end
+                    -- glassy facets sit between the cracks: flat right-triangles (UIGradient half-cut), pale and mostly clear, so it reads as a cracked pane
+                    local facets = {}
+                    for l = 2, 5 do
+                        for k = 1, NR do
+                            local k2 = k % NR + 1
+                            local p1, p2, p3 = pts[k][l], pts[k2][l], pts[k][l + 1]
+                            local mx, my = (p1[1] + p2[1] + p3[1]) / 3, (p1[2] + p2[2] + p3[2]) / 3
+                            local size = math.max(24, math.sqrt((p3[1] - p1[1]) ^ 2 + (p3[2] - p1[2]) ^ 2) * rnd(0.7, 1.1))
+                            local f = new("Frame", { BackgroundColor3 = Color3.fromRGB(205, 228, 238), BackgroundTransparency = rnd(0.82, 0.93), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
+                                Position = UDim2.fromOffset(mx, my), Size = UDim2.fromOffset(size, size), Rotation = math.deg(ang[k]) + (math.random() < 0.5 and 0 or 90), ZIndex = 5, Parent = layer },
+                                { new("UIGradient", { Rotation = 45, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.501, 1), NumberSequenceKeypoint.new(1, 1) }) }),
+                                  new("UIScale", {}) })
+                            f.Visible = false
+                            facets[#facets + 1] = { f = f, x = mx, y = my, l = l }
+                            task.delay((l - 1) * 0.035, function() pcall(function() f.Visible = true end) end)
+                        end
+                    end
+                    -- the hold: glass sits cracked for ~0.75 s (a small shake on impact comes from the slam), then every piece flies out past the camera
+                    task.delay(B(6.3) - B(5), function()
+                        if not alive() then return end
+                        pcall(function()
+                            shake(7)
+                            snd(TICK, 0.5, 1.6, G.glass)
+                            for _, c in ipairs(layer:GetChildren()) do
+                                pcall(function()
+                                    if c:IsA("Frame") then
+                                        local ux, uy = c.Position.X.Offset - cx, c.Position.Y.Offset - cy
+                                        local d = math.max(1, math.sqrt(ux * ux + uy * uy))
+                                        local push = rnd(1.6, 3.2) -- farther pieces fly farther; all of them grow as they come toward the viewer
+                                        local t = rnd(0.45, 0.6)
+                                        local lag = math.clamp(d / reach, 0, 1) * 0.14 -- the shock travels outward: pieces near the impact let go first
+                                        task.delay(lag, function()
+                                            pcall(function()
+                                                tw(c, t, { Position = UDim2.fromOffset(cx + ux * push + rnd(-30, 30) * S, cy + uy * push + rnd(-30, 30) * S + rnd(60, 190) * S), Rotation = c.Rotation + rnd(-190, 190), BackgroundTransparency = 1 }, EQ.Quad, ED.In)
+                                                local us = c:FindFirstChildOfClass("UIScale")
+                                                if us then tw(us, t, { Scale = rnd(1.6, 3) }, EQ.Quad, ED.In) end
+                                            end)
+                                        end)
+                                    end
+                                end)
+                            end
+                            for i = 1, 46 do -- glittering dust thrown out of the impact
+                                local ang2 = rnd(0, math.pi * 2)
+                                local sz = rnd(2, 6) * S
+                                local dust = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx + math.cos(ang2) * 30 * S, cy + math.sin(ang2) * 30 * S), Size = UDim2.fromOffset(sz, sz),
+                                    BackgroundColor3 = WHITE, BackgroundTransparency = rnd(0, 0.3), BorderSizePixel = 0, Rotation = rnd(0, 90), ZIndex = 5, Parent = layer })
+                                local dist = rnd(180, 720) * S
+                                tw(dust, rnd(0.5, 0.85), { Position = UDim2.fromOffset(cx + math.cos(ang2) * dist, cy + math.sin(ang2) * dist + rnd(40, 200) * S), BackgroundTransparency = 1, Rotation = rnd(-200, 200) }, EQ.Quad, ED.Out)
+                            end
+                        end)
+                        glassSfx()
+                    end)
+                    task.delay(B(7.4) - B(5), function() pcall(function() layer:Destroy() end) end) -- gone before the next scene
+                end)
+            end)
             atB(7.5, function() clear() end)
 
             -- BEATS 8-12: the icon bounces in, the name hits on the next two beats, one typed line
@@ -15862,7 +17025,7 @@ do -- LOADING SCREEN v2 "Crystal Boot": black + white glass, the crystal termina
         local widths, total = {}, 0
         for i = 1, #TITLE do
             local ch = TITLE:sub(i, i)
-            widths[i] = ch == " " and TSZ * 0.34 or math.max(measure(ch, TSZ, Enum.Font.GothamBlack), TSZ * 0.4)
+            widths[i] = ch == " " and TSZ * 0.34 or math.max(measure(ch, TSZ, Enum.Font.BuilderSansExtraBold), TSZ * 0.4)
             total = total + widths[i] + GAP
         end
         total = total - GAP
@@ -15874,14 +17037,14 @@ do -- LOADING SCREEN v2 "Crystal Boot": black + white glass, the crystal termina
             local a = (i - 1) / (#TITLE - 1)
             local col = WHITE:Lerp(Color3.fromRGB(160, 165, 182), a * 0.85)
             local cell = box(center, UDim2.fromOffset(lx, TY), widths[i], 64, WHITE, 1, 7)
-            local l = L(cell, ch == " " and "" or "#", TSZ, DIM, Enum.Font.GothamBlack, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }, 8)
+            local l = L(cell, ch == " " and "" or "#", TSZ, DIM, Enum.Font.BuilderSansExtraBold, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }, 8)
             local st = new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 1, Parent = l })
             letters[i] = { l = l, st = st, ch = ch, col = col, a = a, cell = cell, locked = false }
             lx = lx + widths[i] + GAP
         end
         local tagText = spaced("crystal terminal")
-        local tagW = measure(tagText, 11, Enum.Font.GothamBold)
-        local tag = L(center, tagText, 11, DIM, Enum.Font.GothamBold, { Position = UDim2.fromOffset(0, 272), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center }, 8)
+        local tagW = measure(tagText, 11, Enum.Font.BuilderSansBold)
+        local tag = L(center, tagText, 11, DIM, Enum.Font.BuilderSansBold, { Position = UDim2.fromOffset(0, 272), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center }, 8)
         local tagL = box(center, UDim2.fromOffset(CX - tagW / 2 - 18 - 90, 280), 90, 1, WHITE, 1, 8, { new("UIGradient", { Transparency = ns(0, 1, 1, 0.45) }) })
         local tagR = box(center, UDim2.fromOffset(CX + tagW / 2 + 18, 280), 90, 1, WHITE, 1, 8, { new("UIGradient", { Transparency = ns(0, 0.45, 1, 1) }) })
 
@@ -16131,9 +17294,9 @@ do
     local tint = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, Parent = splash },
         { new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.75, 1) }) })
     addMotes(splash, 128, 14)
-    local title = label(splash, "HEADLESS HUB", 28, Color3.new(1, 1, 1), Enum.Font.GothamBlack, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Center })
+    local title = label(splash, "HEADLESS HUB", 28, Color3.new(1, 1, 1), Enum.Font.BuilderSansExtraBold, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 32), TextXAlignment = Enum.TextXAlignment.Center })
     local tg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(215, 35, 50)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Theme.Green) }), Parent = title })
-    label(splash, (SZN.off and "Welcome, " or (SZN.greet .. ", ")) .. LP.DisplayName .. (SZN.off and "" or "!"), 13, Theme.Sub, Enum.Font.GothamMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
+    label(splash, (SZN.off and "Welcome, " or (SZN.greet .. ", ")) .. LP.DisplayName .. (SZN.off and "" or "!"), 13, Theme.Sub, Enum.Font.BuilderSansMedium, { Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center })
     local track = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 94), Size = UDim2.new(1, -80, 0, 4), BackgroundColor3 = Theme.Card2, Parent = splash }, { corner(2) })
     track.Size = UDim2.new(1, -80, 0, 8)
     local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, Parent = track }, { corner(4) })
@@ -16188,7 +17351,7 @@ do
     local _ = tint
 end
 end end)()
-tw(SideWrap, 0.75, { Position = UDim2.new(1, -SB.MARGIN, 0.5, 0) }, Enum.EasingStyle.Back)
+SB.syncMini()
 task.delay(0.25, function()
     tw(LogoScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
     local i = 0
